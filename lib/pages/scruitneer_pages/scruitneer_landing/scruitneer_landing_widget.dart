@@ -8,6 +8,7 @@ import '/index.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'package:simple_gradient_text/simple_gradient_text.dart';
 import 'scruitneer_landing_model.dart';
 export 'scruitneer_landing_model.dart';
@@ -48,6 +49,8 @@ class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<FFAppState>();
+
     return FutureBuilder<List<EventsRow>>(
       future: EventsTable().queryRows(
         queryFn: (q) => q.eqOrNull(
@@ -487,6 +490,53 @@ class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
                                                   ],
                                                 ),
                                               ),
+                                              if (false)
+                                                FFButtonWidget(
+                                                  onPressed: () async {
+                                                    FFAppState()
+                                                            .userChoosenEvent =
+                                                        upComingEventsItem
+                                                            .eventUid!;
+                                                    safeSetState(() {});
+
+                                                    context.pushNamed(
+                                                      WeightCheckWidget
+                                                          .routeName,
+                                                      queryParameters: {
+                                                        'eventID':
+                                                            serializeParam(
+                                                          FFAppState()
+                                                              .userChoosenEvent,
+                                                          ParamType.String,
+                                                        ),
+                                                      }.withoutNulls,
+                                                    );
+                                                  },
+                                                  text: 'Weight Check',
+                                                  options: FFButtonOptions(
+                                                    height: 30.0,
+                                                    padding:
+                                                        EdgeInsetsDirectional
+                                                            .fromSTEB(0.0, 0.0,
+                                                                0.0, 0.0),
+                                                    iconPadding:
+                                                        EdgeInsetsDirectional
+                                                            .fromSTEB(0.0, 0.0,
+                                                                0.0, 0.0),
+                                                    color: FlutterFlowTheme.of(
+                                                            context)
+                                                        .secondaryBackground,
+                                                    textStyle: TextStyle(
+                                                      color:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .primaryText,
+                                                    ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            8.0),
+                                                  ),
+                                                ),
                                             ],
                                           ),
                                         ),

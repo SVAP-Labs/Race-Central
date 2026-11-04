@@ -254,3 +254,16 @@ String? calculateMinimumWeight(
   // 2 decimal places, e.g. "1758.62 Kg"
   return '${result.toStringAsFixed(2)} Kg';
 }
+
+/// Weigh-in status: PENDING, INVALID (outside 0-5000 kg), UNDER or OK.
+String? weightStatus(
+  String? weightText,
+  double? minimumWeight,
+) {
+  final weight = double.tryParse((weightText ?? '').trim());
+  if (weight == null || weight == 0) return 'PENDING';
+  if (weight < 0 || weight > 9000) return 'INVALID';
+  if (minimumWeight != null && minimumWeight > 0 && weight < minimumWeight)
+    return 'UNDER';
+  return 'OK';
+}

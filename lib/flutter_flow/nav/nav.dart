@@ -652,6 +652,16 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ParamType.bool,
             ),
           ),
+        ),
+        FFRoute(
+          name: WeightCheckWidget.routeName,
+          path: WeightCheckWidget.routePath,
+          builder: (context, params) => WeightCheckWidget(
+            eventID: params.getParam(
+              'eventID',
+              ParamType.String,
+            ),
+          ),
         )
       ].map((r) => r.toRoute(appStateNotifier)).toList(),
       observers: ffNavigatorObservers,

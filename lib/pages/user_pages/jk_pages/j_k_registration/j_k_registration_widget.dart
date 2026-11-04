@@ -3246,7 +3246,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       ),
                                                                       options:
                                                                           _model
-                                                                              .psallCategoryNumbers,
+                                                                              .psAvailableNumber,
                                                                       onChanged:
                                                                           (val) =>
                                                                               safeSetState(() => _model.no1DropDownValue = val),

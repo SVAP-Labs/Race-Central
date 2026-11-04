@@ -1,5 +1,5 @@
 import '/flutter_flow/flutter_flow_util.dart';
-import '/pages/user_pages/function_pages/track_info/track_stat/track_stat_widget.dart';
+import '/pages/user_pages/function_pages/results/track_info/track_stat/track_stat_widget.dart';
 import 'trackdetails_widget.dart' show TrackdetailsWidget;
 import 'package:flutter/material.dart';
 

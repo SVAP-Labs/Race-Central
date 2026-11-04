@@ -49,7 +49,7 @@ export '/pages/s_o_m_pages/s_o_m_approved/s_o_m_approved_widget.dart'
     show SOMApprovedWidget;
 export '/pages/user_pages/function_pages/entry_list/of_entry_list_page/of_entry_list_page_widget.dart'
     show OfEntryListPageWidget;
-export '/pages/user_pages/function_pages/track_info/trackdetails/trackdetails_widget.dart'
+export '/pages/user_pages/function_pages/results/track_info/trackdetails/trackdetails_widget.dart'
     show TrackdetailsWidget;
 export '/pages/user_pages/function_pages/schedule/schedule_page/schedule_page_widget.dart'
     show SchedulePageWidget;
@@ -79,3 +79,4 @@ export '/pages/user_pages/01_vehicle_scrutiny_pages/two_wheeler_scrutiny/two_whe
     show TwoWheelerScrutinyWidget;
 export '/pages/user_pages/01_vehicle_scrutiny_pages/onemake4_w_scrutiny_form/onemake4_w_scrutiny_form_widget.dart'
     show Onemake4WScrutinyFormWidget;
+export '/weight_check/weight_check_widget.dart' show WeightCheckWidget;

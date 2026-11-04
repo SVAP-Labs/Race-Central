@@ -1574,7 +1574,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                         .max,
                                                                 children: [
                                                                   Text(
-                                                                    'Kart : ',
+                                                                    'Vehicle : ',
                                                                     style: FlutterFlowTheme.of(
                                                                             context)
                                                                         .bodyMedium

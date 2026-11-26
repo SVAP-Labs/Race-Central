@@ -4071,66 +4071,6 @@ class _SOMApprovedWidgetState extends State<SOMApprovedWidget> {
                                   ),
                                   FFButtonWidget(
                                     onPressed: () async {
-                                      await EntryApplicationsTable().update(
-                                        data: {
-                                          'fmsci_license_number': _model
-                                              .fmsciLicenseTextController.text,
-                                          'entry_num1': int.tryParse(
-                                                  (_model.no1DropDownValue!)) ??
-                                              0,
-                                          'entry_payment_mode':
-                                              _model.feePayModeDropDownValue,
-                                          'entry_trans_date': supaSerialize<
-                                              DateTime>(_model.datePicked1 !=
-                                                  null
-                                              ? _model.datePicked1
-                                              : sOMApprovedEventRegistrationsRow
-                                                  ?.paidAt),
-                                          'entry_fee_amount':
-                                              sOMApprovedEventRegistrationsRow
-                                                          ?.category ==
-                                                      'Junior'
-                                                  ? _model
-                                                      .juniorRadioButtonValue
-                                                  : _model
-                                                      .amountRadioButtonValue,
-                                          'fee_utr': _model
-                                              .feeUTRTextFieldTextController
-                                              .text,
-                                          'tyre_payment_mode':
-                                              _model.tyrePaymentModeValue,
-                                          'tyre_utr_number':
-                                              _model.textController4.text,
-                                          'tyre_dot': supaSerialize<
-                                              DateTime>(_model.datePicked2 !=
-                                                  null
-                                              ? _model.datePicked2
-                                              : sOMApprovedEventRegistrationsRow
-                                                  ?.tyrePaymentTime),
-                                          'som_remarks': valueOrDefault<String>(
-                                            _model
-                                                .somRemarksTextFieldTextController
-                                                .text,
-                                            'No Remarks',
-                                          ),
-                                          'team_FMSCI_license': _model
-                                              .teamfmsciLicenseTextController
-                                              .text,
-                                          'fee_verified': valueOrDefault<bool>(
-                                            _model.feeSwitchListTileValue,
-                                            false,
-                                          ),
-                                          'tyre_fee_verified':
-                                              valueOrDefault<bool>(
-                                            _model.tyreFeeSwitchListTileValue,
-                                            false,
-                                          ),
-                                        },
-                                        matchingRows: (rows) => rows.eqOrNull(
-                                          'id',
-                                          sOMApprovedEventRegistrationsRow?.id,
-                                        ),
-                                      );
                                       await EventRegistrationsTable().update(
                                         data: {
                                           'entry_number': int.tryParse(

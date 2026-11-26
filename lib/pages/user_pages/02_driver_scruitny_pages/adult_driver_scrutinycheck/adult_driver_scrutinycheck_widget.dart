@@ -9,6 +9,7 @@ import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/pages/scruitneer_pages/sealing_pages/components/signature_component/signature_component_widget.dart';
+import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/index.dart';
@@ -3849,140 +3850,207 @@ class _AdultDriverScrutinycheckWidgetState
                               } else {
                                 return FFButtonWidget(
                                   onPressed: () async {
-                                    await DriverScrutinyTable().update(
-                                      data: {
-                                        'helmet_serial_number': _model
-                                            .helmetSerialNumberTextController
-                                            .text,
-                                        'overalls_standard':
-                                            _model.overallProtStandardValue,
-                                        'overalls_serial_number': _model
-                                            .overallProtSerialNumberTextController
-                                            .text,
-                                        'gloves_standard':
-                                            _model.glovesStandardValue,
-                                        'shoes_standard':
-                                            _model.shoesStandardValue,
-                                        'body_protection_standard':
-                                            _model.fhrStandardValue,
-                                        'body_protection_serial_number': _model
-                                            .fhrSerialNumberTextController.text,
-                                        'driverSignature': _model.psSignature !=
-                                                    null &&
-                                                _model.psSignature != ''
-                                            ? _model.psSignature
-                                            : adultDriverScrutinycheckDriverScrutinyRow
-                                                ?.driverSignature,
-                                        'scrutinised_by':
-                                            currentUserDisplayName,
-                                        'passed': valueOrDefault<bool>(
-                                          _model.workSwitchListTileValue,
-                                          false,
-                                        ),
-                                        'scrutinised_at':
-                                            supaSerialize<DateTime>(
-                                                getCurrentTimestamp),
-                                        'remarks': _model
-                                            .remarksTextFieldTextController
-                                            .text,
-                                        'helmet_standard':
-                                            _model.helmetStandardValue,
-                                        'isHelmetChecked': valueOrDefault<bool>(
-                                          _model.helmetCheckboxValue,
-                                          false,
-                                        ),
-                                        'isOverallsChecked':
-                                            valueOrDefault<bool>(
-                                          _model.overallsCheckboxValue,
-                                          false,
-                                        ),
-                                        'isGlovesChecked': valueOrDefault<bool>(
-                                          _model.glovesCheckboxValue,
-                                          false,
-                                        ),
-                                        'isShoesChecked': valueOrDefault<bool>(
-                                          _model.shoesCheckboxValue,
-                                          false,
-                                        ),
-                                        'isBodyProtChecked':
-                                            valueOrDefault<bool>(
-                                          _model.fhrbodyProtectCheckboxValue,
-                                          false,
-                                        ),
-                                        'socks_standard':
-                                            _model.socksStandardValue,
-                                        'undergarments_standard':
-                                            _model.undergarmentsStandardValue,
-                                        'balaclava_standard':
-                                            _model.balaclavaStandardValue,
-                                      },
-                                      matchingRows: (rows) => rows.eqOrNull(
-                                        'id',
-                                        widget.driverScrutinyID,
-                                      ),
+                                    _model.customGearSerialscheck =
+                                        await actions.checkDuplicateGearSerials(
+                                      widget.eventRegID!,
+                                      _model.helmetSerialNumberTextController
+                                          .text,
+                                      _model
+                                          .overallProtSerialNumberTextController
+                                          .text,
+                                      '',
+                                      '',
+                                      _model.fhrSerialNumberTextController.text,
+                                      true,
                                     );
-                                    await EventRegistrationsTable().update(
-                                      data: {
-                                        'driverOK': valueOrDefault<bool>(
-                                          _model.workSwitchListTileValue,
-                                          false,
+                                    if (_model.customGearSerialscheck != null &&
+                                        _model.customGearSerialscheck != '') {
+                                      await showDialog(
+                                        context: context,
+                                        builder: (alertDialogContext) {
+                                          return WebViewAware(
+                                            child: AlertDialog(
+                                              title: Text('Double Gear Entry'),
+                                              content: Text(_model
+                                                  .customGearSerialscheck!),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(
+                                                          alertDialogContext),
+                                                  child: Text('Ok'),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        },
+                                      );
+                                      await showDialog(
+                                        context: context,
+                                        builder: (alertDialogContext) {
+                                          return WebViewAware(
+                                            child: AlertDialog(
+                                              title:
+                                                  Text('Changes Not Saved !!'),
+                                              content: Text(
+                                                  'Due to Gear Duplication ! Any changes made are not saved .'),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(
+                                                          alertDialogContext),
+                                                  child: Text('Ok'),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        },
+                                      );
+                                    } else {
+                                      await DriverScrutinyTable().update(
+                                        data: {
+                                          'helmet_serial_number': _model
+                                              .helmetSerialNumberTextController
+                                              .text,
+                                          'overalls_standard':
+                                              _model.overallProtStandardValue,
+                                          'overalls_serial_number': _model
+                                              .overallProtSerialNumberTextController
+                                              .text,
+                                          'gloves_standard':
+                                              _model.glovesStandardValue,
+                                          'shoes_standard':
+                                              _model.shoesStandardValue,
+                                          'body_protection_standard':
+                                              _model.fhrStandardValue,
+                                          'body_protection_serial_number':
+                                              _model
+                                                  .fhrSerialNumberTextController
+                                                  .text,
+                                          'driverSignature': _model
+                                                          .psSignature !=
+                                                      null &&
+                                                  _model.psSignature != ''
+                                              ? _model.psSignature
+                                              : adultDriverScrutinycheckDriverScrutinyRow
+                                                  ?.driverSignature,
+                                          'scrutinised_by':
+                                              currentUserDisplayName,
+                                          'passed': valueOrDefault<bool>(
+                                            _model.workSwitchListTileValue,
+                                            false,
+                                          ),
+                                          'scrutinised_at':
+                                              supaSerialize<DateTime>(
+                                                  getCurrentTimestamp),
+                                          'remarks': _model
+                                              .remarksTextFieldTextController
+                                              .text,
+                                          'helmet_standard':
+                                              _model.helmetStandardValue,
+                                          'isHelmetChecked':
+                                              valueOrDefault<bool>(
+                                            _model.helmetCheckboxValue,
+                                            false,
+                                          ),
+                                          'isOverallsChecked':
+                                              valueOrDefault<bool>(
+                                            _model.overallsCheckboxValue,
+                                            false,
+                                          ),
+                                          'isGlovesChecked':
+                                              valueOrDefault<bool>(
+                                            _model.glovesCheckboxValue,
+                                            false,
+                                          ),
+                                          'isShoesChecked':
+                                              valueOrDefault<bool>(
+                                            _model.shoesCheckboxValue,
+                                            false,
+                                          ),
+                                          'isBodyProtChecked':
+                                              valueOrDefault<bool>(
+                                            _model.fhrbodyProtectCheckboxValue,
+                                            false,
+                                          ),
+                                          'socks_standard':
+                                              _model.socksStandardValue,
+                                          'undergarments_standard':
+                                              _model.undergarmentsStandardValue,
+                                          'balaclava_standard':
+                                              _model.balaclavaStandardValue,
+                                        },
+                                        matchingRows: (rows) => rows.eqOrNull(
+                                          'id',
+                                          widget.driverScrutinyID,
                                         ),
-                                      },
-                                      matchingRows: (rows) => rows.eqOrNull(
-                                        'id',
-                                        widget.eventRegID,
-                                      ),
-                                    );
-                                    _model.queriedOKNOK =
-                                        await EventRegistrationsTable()
-                                            .queryRows(
-                                      queryFn: (q) => q.eqOrNull(
-                                        'id',
-                                        widget.eventRegID,
-                                      ),
-                                    );
-                                    if ((_model.queriedOKNOK?.firstOrNull
-                                                ?.kartOK ==
-                                            true) &&
-                                        (_model.queriedOKNOK?.firstOrNull
-                                                ?.driverOK ==
-                                            true)) {
+                                      );
                                       await EventRegistrationsTable().update(
                                         data: {
-                                          'isScrutineerOK': true,
+                                          'driverOK': valueOrDefault<bool>(
+                                            _model.workSwitchListTileValue,
+                                            false,
+                                          ),
                                         },
                                         matchingRows: (rows) => rows.eqOrNull(
                                           'id',
                                           widget.eventRegID,
                                         ),
                                       );
-                                    } else {
-                                      await EventRegistrationsTable().update(
-                                        data: {
-                                          'isScrutineerOK': false,
-                                        },
-                                        matchingRows: (rows) => rows.eqOrNull(
+                                      _model.queriedOKNOK =
+                                          await EventRegistrationsTable()
+                                              .queryRows(
+                                        queryFn: (q) => q.eqOrNull(
                                           'id',
                                           widget.eventRegID,
+                                        ),
+                                      );
+                                      if ((_model.queriedOKNOK?.firstOrNull
+                                                  ?.kartOK ==
+                                              true) &&
+                                          (_model.queriedOKNOK?.firstOrNull
+                                                  ?.driverOK ==
+                                              true)) {
+                                        await EventRegistrationsTable().update(
+                                          data: {
+                                            'isScrutineerOK': true,
+                                          },
+                                          matchingRows: (rows) => rows.eqOrNull(
+                                            'id',
+                                            widget.eventRegID,
+                                          ),
+                                        );
+                                      } else {
+                                        await EventRegistrationsTable().update(
+                                          data: {
+                                            'isScrutineerOK': false,
+                                          },
+                                          matchingRows: (rows) => rows.eqOrNull(
+                                            'id',
+                                            widget.eventRegID,
+                                          ),
+                                        );
+                                      }
+
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Saved !',
+                                            style: TextStyle(
+                                              color:
+                                                  FlutterFlowTheme.of(context)
+                                                      .primaryText,
+                                            ),
+                                          ),
+                                          duration:
+                                              Duration(milliseconds: 4000),
+                                          backgroundColor:
+                                              FlutterFlowTheme.of(context)
+                                                  .primary,
                                         ),
                                       );
                                     }
-
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Saved !',
-                                          style: TextStyle(
-                                            color: FlutterFlowTheme.of(context)
-                                                .primaryText,
-                                          ),
-                                        ),
-                                        duration: Duration(milliseconds: 4000),
-                                        backgroundColor:
-                                            FlutterFlowTheme.of(context)
-                                                .primary,
-                                      ),
-                                    );
 
                                     safeSetState(() {});
                                   },

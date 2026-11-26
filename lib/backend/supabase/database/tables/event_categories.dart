@@ -85,4 +85,10 @@ class EventCategoriesRow extends SupabaseDataRow {
 
   bool? get isTurboAllowed => getField<bool>('isTurboAllowed');
   set isTurboAllowed(bool? value) => setField<bool>('isTurboAllowed', value);
+
+  bool? get driverSharing => getField<bool>('driver_sharing');
+  set driverSharing(bool? value) => setField<bool>('driver_sharing', value);
+
+  String? get fuelFee => getField<String>('fuel_fee');
+  set fuelFee(String? value) => setField<String>('fuel_fee', value);
 }

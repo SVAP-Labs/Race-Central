@@ -34,4 +34,7 @@ class EventEntriesRow extends SupabaseDataRow {
 
   DateTime? get createdAt => getField<DateTime>('created_at');
   set createdAt(DateTime? value) => setField<DateTime>('created_at', value);
+
+  String? get coDriverName => getField<String>('co_driver_name');
+  set coDriverName(String? value) => setField<String>('co_driver_name', value);
 }

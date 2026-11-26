@@ -115,7 +115,7 @@ class _Auth2CreateProfileWidgetState extends State<Auth2CreateProfileWidget>
                 children: [
                   Padding(
                     padding:
-                        EdgeInsetsDirectional.fromSTEB(0.0, 70.0, 0.0, 25.0),
+                        EdgeInsetsDirectional.fromSTEB(0.0, 60.0, 0.0, 15.0),
                     child: Container(
                       width: double.infinity,
                       height: 70.0,
@@ -123,52 +123,57 @@ class _Auth2CreateProfileWidgetState extends State<Auth2CreateProfileWidget>
                         borderRadius: BorderRadius.circular(16.0),
                       ),
                       alignment: AlignmentDirectional(0.0, 0.0),
-                      child: Row(
+                      child: Column(
                         mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8.0),
-                            child: Image.asset(
-                              'assets/images/Copy.png',
-                              width: 50.0,
-                              height: 50.0,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          GradientText(
-                            'Race Central',
-                            style: FlutterFlowTheme.of(context)
-                                .displaySmall
-                                .override(
-                                  font: GoogleFonts.interTight(
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .displaySmall
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .displaySmall
-                                        .fontStyle,
-                                  ),
-                                  color: FlutterFlowTheme.of(context).info,
-                                  fontSize: 38.0,
-                                  letterSpacing: 0.0,
-                                  fontWeight: FlutterFlowTheme.of(context)
-                                      .displaySmall
-                                      .fontWeight,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .displaySmall
-                                      .fontStyle,
+                          Row(
+                            mainAxisSize: MainAxisSize.max,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8.0),
+                                child: Image.asset(
+                                  'assets/images/Copy.png',
+                                  width: 50.0,
+                                  height: 50.0,
+                                  fit: BoxFit.cover,
                                 ),
-                            colors: [
-                              FlutterFlowTheme.of(context).secondaryText,
-                              FlutterFlowTheme.of(context).accent1,
-                              FlutterFlowTheme.of(context).secondaryText
-                            ],
-                            gradientDirection: GradientDirection.ltr,
-                            gradientType: GradientType.linear,
+                              ),
+                              GradientText(
+                                'Race Central',
+                                style: FlutterFlowTheme.of(context)
+                                    .displaySmall
+                                    .override(
+                                      font: GoogleFonts.interTight(
+                                        fontWeight: FlutterFlowTheme.of(context)
+                                            .displaySmall
+                                            .fontWeight,
+                                        fontStyle: FlutterFlowTheme.of(context)
+                                            .displaySmall
+                                            .fontStyle,
+                                      ),
+                                      color: FlutterFlowTheme.of(context).info,
+                                      fontSize: 38.0,
+                                      letterSpacing: 0.0,
+                                      fontWeight: FlutterFlowTheme.of(context)
+                                          .displaySmall
+                                          .fontWeight,
+                                      fontStyle: FlutterFlowTheme.of(context)
+                                          .displaySmall
+                                          .fontStyle,
+                                    ),
+                                colors: [
+                                  FlutterFlowTheme.of(context).secondaryText,
+                                  FlutterFlowTheme.of(context).accent1,
+                                  FlutterFlowTheme.of(context).secondaryText
+                                ],
+                                gradientDirection: GradientDirection.ltr,
+                                gradientType: GradientType.linear,
+                              ),
+                            ].divide(SizedBox(width: 5.0)),
                           ),
-                        ].divide(SizedBox(width: 5.0)),
+                        ],
                       ),
                     ),
                   ),

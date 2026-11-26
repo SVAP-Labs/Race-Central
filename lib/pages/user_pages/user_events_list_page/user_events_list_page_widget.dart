@@ -1289,23 +1289,23 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                                     ParamType.String,
                                                                                   ),
                                                                                   'banner': serializeParam(
-                                                                                    _model.selectedEvent?.firstOrNull?.eventBanner,
+                                                                                    cardEventsRow.eventBanner,
                                                                                     ParamType.String,
                                                                                   ),
                                                                                   'lateFeeDate': serializeParam(
-                                                                                    _model.selectedEvent?.firstOrNull?.evenLateFeeDate,
+                                                                                    cardEventsRow.evenLateFeeDate,
                                                                                     ParamType.DateTime,
                                                                                   ),
                                                                                   'eventpColour': serializeParam(
-                                                                                    _model.selectedEvent?.firstOrNull?.eventPColour,
+                                                                                    cardEventsRow.eventPColour,
                                                                                     ParamType.String,
                                                                                   ),
                                                                                   'eventpText': serializeParam(
-                                                                                    _model.selectedEvent?.firstOrNull?.eventPText,
+                                                                                    cardEventsRow.eventPText,
                                                                                     ParamType.String,
                                                                                   ),
                                                                                   'paymentQR': serializeParam(
-                                                                                    _model.selectedEvent?.firstOrNull?.paymentQR,
+                                                                                    cardEventsRow.paymentQR,
                                                                                     ParamType.String,
                                                                                   ),
                                                                                 }.withoutNulls,
@@ -1543,23 +1543,23 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                                       ParamType.String,
                                                                                     ),
                                                                                     'banner': serializeParam(
-                                                                                      _model.selectedEvent?.firstOrNull?.eventBanner,
+                                                                                      cardEventsRow.eventBanner,
                                                                                       ParamType.String,
                                                                                     ),
                                                                                     'lateFeeDate': serializeParam(
-                                                                                      _model.selectedEvent?.firstOrNull?.evenLateFeeDate,
+                                                                                      cardEventsRow.evenLateFeeDate,
                                                                                       ParamType.DateTime,
                                                                                     ),
                                                                                     'eventpColour': serializeParam(
-                                                                                      _model.selectedEvent?.firstOrNull?.eventPColour,
+                                                                                      cardEventsRow.eventPColour,
                                                                                       ParamType.String,
                                                                                     ),
                                                                                     'eventpText': serializeParam(
-                                                                                      _model.selectedEvent?.firstOrNull?.eventPText,
+                                                                                      cardEventsRow.eventPText,
                                                                                       ParamType.String,
                                                                                     ),
                                                                                     'paymentQR': serializeParam(
-                                                                                      _model.selectedEvent?.firstOrNull?.paymentQR,
+                                                                                      cardEventsRow.paymentQR,
                                                                                       ParamType.String,
                                                                                     ),
                                                                                   }.withoutNulls,

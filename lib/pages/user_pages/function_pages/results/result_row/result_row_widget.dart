@@ -83,7 +83,10 @@ class _ResultRowWidgetState extends State<ResultRowWidget> {
                     alignment: AlignmentDirectional(0.0, 0.0),
                     child: Text(
                       valueOrDefault<String>(
-                        '${widget.rank?.toString()}',
+                        '${valueOrDefault<String>(
+                          widget.rank?.toString(),
+                          'NA',
+                        )}',
                         'NA',
                       ),
                       style: FlutterFlowTheme.of(context).labelLarge.override(

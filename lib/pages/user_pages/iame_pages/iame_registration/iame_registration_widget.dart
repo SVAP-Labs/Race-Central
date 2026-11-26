@@ -2,6 +2,7 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/supabase.dart';
+import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_radio_button.dart';
@@ -104,6 +105,15 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
             .cast<String>();
         safeSetState(() {});
       }
+      safeSetState(() {
+        _model.entryFeeRadioButtonValueController?.value = true.toString();
+      });
+      safeSetState(() {
+        _model.tyreFeeRadioButtonValueController?.value = true.toString();
+      });
+      safeSetState(() {
+        _model.fuelFeeRadioButtonValueController?.value = true.toString();
+      });
     });
 
     _model.fmsciLicenseFocusNode ??= FocusNode();
@@ -147,7 +157,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
       }(currentUserDocument!.eventEmegencyDetails.emergencyPhone),
       '+91',
     ));
-    _model.textFieldFocusNode1 ??= FocusNode();
+    _model.textFieldFocusNode ??= FocusNode();
 
     _model.emergencycontactTextFieldTextController1 ??= TextEditingController(
         text: (String var1) {
@@ -167,7 +177,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
 
     _model.entrantFmsciFocusNode ??= FocusNode();
 
-    _model.textFieldFocusNode2 ??= FocusNode();
+    _model.paymentRefernceFocusNode ??= FocusNode();
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -256,30 +266,26 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
               title: Text(
                 'Event Entry Form',
                 style: FlutterFlowTheme.of(context).headlineMedium.override(
-                  font: GoogleFonts.interTight(
-                    fontWeight:
-                        FlutterFlowTheme.of(context).headlineMedium.fontWeight,
-                    fontStyle:
-                        FlutterFlowTheme.of(context).headlineMedium.fontStyle,
-                  ),
-                  color: colorFromCssString(
-                    widget.eventpText!,
-                    defaultColor: Colors.black,
-                  ),
-                  fontSize: 22.0,
-                  letterSpacing: 0.0,
-                  fontWeight:
-                      FlutterFlowTheme.of(context).headlineMedium.fontWeight,
-                  fontStyle:
-                      FlutterFlowTheme.of(context).headlineMedium.fontStyle,
-                  shadows: [
-                    Shadow(
-                      color: FlutterFlowTheme.of(context).secondaryText,
-                      offset: Offset(2.0, 2.0),
-                      blurRadius: 2.0,
-                    )
-                  ],
-                ),
+                      font: GoogleFonts.interTight(
+                        fontWeight: FlutterFlowTheme.of(context)
+                            .headlineMedium
+                            .fontWeight,
+                        fontStyle: FlutterFlowTheme.of(context)
+                            .headlineMedium
+                            .fontStyle,
+                      ),
+                      color: colorFromCssString(
+                        widget.eventpText!,
+                        defaultColor: Colors.black,
+                      ),
+                      fontSize: 22.0,
+                      letterSpacing: 0.0,
+                      fontWeight: FlutterFlowTheme.of(context)
+                          .headlineMedium
+                          .fontWeight,
+                      fontStyle:
+                          FlutterFlowTheme.of(context).headlineMedium.fontStyle,
+                    ),
               ),
               actions: [],
               centerTitle: false,
@@ -1873,7 +1879,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                         ),
                                         Container(
                                           width: 100.0,
-                                          height: 100.0,
+                                          height: 500.0,
                                           decoration: BoxDecoration(),
                                         ),
                                       ].addToStart(SizedBox(height: 10.0)),
@@ -4931,7 +4937,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   controller: _model
                                                                       .textController10,
                                                                   focusNode: _model
-                                                                      .textFieldFocusNode1,
+                                                                      .textFieldFocusNode,
                                                                   autofocus:
                                                                       false,
                                                                   enabled: true,
@@ -5849,7 +5855,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                       ),
                                       Container(
                                         width: 100.0,
-                                        height: 100.0,
+                                        height: 300.0,
                                         decoration: BoxDecoration(),
                                       ),
                                     ],
@@ -8081,6 +8087,105 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                         ),
                                                   ),
                                                 ),
+                                                RichText(
+                                                  textScaler:
+                                                      MediaQuery.of(context)
+                                                          .textScaler,
+                                                  text: TextSpan(
+                                                    children: [
+                                                      TextSpan(
+                                                        text: 'GST No : ',
+                                                        style:
+                                                            FlutterFlowTheme.of(
+                                                                    context)
+                                                                .bodyMedium
+                                                                .override(
+                                                                  font:
+                                                                      GoogleFonts
+                                                                          .inter(
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .bold,
+                                                                    fontStyle: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .bodyMedium
+                                                                        .fontStyle,
+                                                                  ),
+                                                                  color: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .accent1,
+                                                                  letterSpacing:
+                                                                      0.0,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  fontStyle: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontStyle,
+                                                                ),
+                                                      ),
+                                                      TextSpan(
+                                                        text: '33AAPCR4112C1ZS',
+                                                        style:
+                                                            FlutterFlowTheme.of(
+                                                                    context)
+                                                                .bodyMedium
+                                                                .override(
+                                                                  font:
+                                                                      GoogleFonts
+                                                                          .inter(
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .bold,
+                                                                    fontStyle: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .bodyMedium
+                                                                        .fontStyle,
+                                                                  ),
+                                                                  letterSpacing:
+                                                                      0.0,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  fontStyle: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontStyle,
+                                                                ),
+                                                      )
+                                                    ],
+                                                    style: FlutterFlowTheme.of(
+                                                            context)
+                                                        .bodyMedium
+                                                        .override(
+                                                          font:
+                                                              GoogleFonts.inter(
+                                                            fontWeight:
+                                                                FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .bodyMedium
+                                                                    .fontWeight,
+                                                            fontStyle:
+                                                                FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .bodyMedium
+                                                                    .fontStyle,
+                                                          ),
+                                                          letterSpacing: 0.0,
+                                                          fontWeight:
+                                                              FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .bodyMedium
+                                                                  .fontWeight,
+                                                          fontStyle:
+                                                              FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .bodyMedium
+                                                                  .fontStyle,
+                                                        ),
+                                                  ),
+                                                ),
                                               ].divide(SizedBox(height: 8.0)),
                                             ),
                                           ),
@@ -8139,7 +8244,10 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                             child: Column(
                                               mainAxisSize: MainAxisSize.max,
                                               crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
+                                                  (FFCrossAxisAlignment.center)
+                                                      .flutterValue,
+                                              textBaseline:
+                                                  TextBaseline.alphabetic,
                                               children: [
                                                 SelectionArea(
                                                     child: Text(
@@ -8284,14 +8392,311 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                               child: Column(
                                                 mainAxisSize: MainAxisSize.max,
                                                 children: [
+                                                  RichText(
+                                                    textScaler:
+                                                        MediaQuery.of(context)
+                                                            .textScaler,
+                                                    text: TextSpan(
+                                                      children: [
+                                                        TextSpan(
+                                                          text:
+                                                              'Fee Breakdown (Inclusive of GST)',
+                                                          style: TextStyle(),
+                                                        )
+                                                      ],
+                                                      style:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .bodyMedium
+                                                              .override(
+                                                                font:
+                                                                    GoogleFonts
+                                                                        .inter(
+                                                                  fontWeight: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontWeight,
+                                                                  fontStyle: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontStyle,
+                                                                ),
+                                                                letterSpacing:
+                                                                    0.0,
+                                                                fontWeight: FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .bodyMedium
+                                                                    .fontWeight,
+                                                                fontStyle: FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .bodyMedium
+                                                                    .fontStyle,
+                                                              ),
+                                                    ),
+                                                  ),
+                                                  FlutterFlowRadioButton(
+                                                    options: [
+                                                      'Entry Fee - ₹ ${getCurrentTimestamp < widget.lateFeeDate! ? containerEventCategoriesRow?.entryFee : containerEventCategoriesRow?.lateEntryFee}'
+                                                    ].toList(),
+                                                    onChanged: (val) =>
+                                                        safeSetState(() {}),
+                                                    controller: _model
+                                                            .entryFeeRadioButtonValueController ??=
+                                                        FormFieldController<
+                                                                String>(
+                                                            'Entry Fee - ₹ ${getCurrentTimestamp < widget.lateFeeDate! ? containerEventCategoriesRow?.entryFee : containerEventCategoriesRow?.lateEntryFee}'),
+                                                    optionHeight: 32.0,
+                                                    textStyle: FlutterFlowTheme
+                                                            .of(context)
+                                                        .labelMedium
+                                                        .override(
+                                                          font:
+                                                              GoogleFonts.inter(
+                                                            fontWeight:
+                                                                FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .labelMedium
+                                                                    .fontWeight,
+                                                            fontStyle:
+                                                                FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .labelMedium
+                                                                    .fontStyle,
+                                                          ),
+                                                          letterSpacing: 0.0,
+                                                          fontWeight:
+                                                              FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .labelMedium
+                                                                  .fontWeight,
+                                                          fontStyle:
+                                                              FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .labelMedium
+                                                                  .fontStyle,
+                                                        ),
+                                                    selectedTextStyle:
+                                                        FlutterFlowTheme.of(
+                                                                context)
+                                                            .bodyMedium
+                                                            .override(
+                                                              font: GoogleFonts
+                                                                  .inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontStyle: FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .bodyMedium
+                                                                    .fontStyle,
+                                                              ),
+                                                              letterSpacing:
+                                                                  0.0,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              fontStyle:
+                                                                  FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontStyle,
+                                                            ),
+                                                    buttonPosition:
+                                                        RadioButtonPosition
+                                                            .left,
+                                                    direction: Axis.vertical,
+                                                    radioButtonColor:
+                                                        FlutterFlowTheme.of(
+                                                                context)
+                                                            .tertiary,
+                                                    inactiveRadioButtonColor:
+                                                        FlutterFlowTheme.of(
+                                                                context)
+                                                            .secondaryText,
+                                                    toggleable: false,
+                                                    horizontalAlignment:
+                                                        WrapAlignment.start,
+                                                    verticalAlignment:
+                                                        WrapCrossAlignment
+                                                            .start,
+                                                  ),
+                                                  FlutterFlowRadioButton(
+                                                    options: [
+                                                      'Tyre Fee - ₹ ${containerEventCategoriesRow?.tyreFee}'
+                                                    ].toList(),
+                                                    onChanged: (val) =>
+                                                        safeSetState(() {}),
+                                                    controller: _model
+                                                            .tyreFeeRadioButtonValueController ??=
+                                                        FormFieldController<
+                                                                String>(
+                                                            'Tyre Fee - ₹ ${containerEventCategoriesRow?.tyreFee}'),
+                                                    optionHeight: 32.0,
+                                                    textStyle: FlutterFlowTheme
+                                                            .of(context)
+                                                        .labelMedium
+                                                        .override(
+                                                          font:
+                                                              GoogleFonts.inter(
+                                                            fontWeight:
+                                                                FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .labelMedium
+                                                                    .fontWeight,
+                                                            fontStyle:
+                                                                FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .labelMedium
+                                                                    .fontStyle,
+                                                          ),
+                                                          letterSpacing: 0.0,
+                                                          fontWeight:
+                                                              FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .labelMedium
+                                                                  .fontWeight,
+                                                          fontStyle:
+                                                              FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .labelMedium
+                                                                  .fontStyle,
+                                                        ),
+                                                    selectedTextStyle:
+                                                        FlutterFlowTheme.of(
+                                                                context)
+                                                            .bodyMedium
+                                                            .override(
+                                                              font: GoogleFonts
+                                                                  .inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontStyle: FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .bodyMedium
+                                                                    .fontStyle,
+                                                              ),
+                                                              letterSpacing:
+                                                                  0.0,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              fontStyle:
+                                                                  FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontStyle,
+                                                            ),
+                                                    buttonPosition:
+                                                        RadioButtonPosition
+                                                            .left,
+                                                    direction: Axis.vertical,
+                                                    radioButtonColor:
+                                                        FlutterFlowTheme.of(
+                                                                context)
+                                                            .tertiary,
+                                                    inactiveRadioButtonColor:
+                                                        FlutterFlowTheme.of(
+                                                                context)
+                                                            .secondaryText,
+                                                    toggleable: false,
+                                                    horizontalAlignment:
+                                                        WrapAlignment.start,
+                                                    verticalAlignment:
+                                                        WrapCrossAlignment
+                                                            .start,
+                                                  ),
+                                                  FlutterFlowRadioButton(
+                                                    options: [
+                                                      'Fuel Fee - ₹ ${containerEventCategoriesRow?.fuelFee}'
+                                                    ].toList(),
+                                                    onChanged: (val) =>
+                                                        safeSetState(() {}),
+                                                    controller: _model
+                                                            .fuelFeeRadioButtonValueController ??=
+                                                        FormFieldController<
+                                                                String>(
+                                                            'Fuel Fee - ₹ ${containerEventCategoriesRow?.fuelFee}'),
+                                                    optionHeight: 32.0,
+                                                    textStyle: FlutterFlowTheme
+                                                            .of(context)
+                                                        .labelMedium
+                                                        .override(
+                                                          font:
+                                                              GoogleFonts.inter(
+                                                            fontWeight:
+                                                                FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .labelMedium
+                                                                    .fontWeight,
+                                                            fontStyle:
+                                                                FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .labelMedium
+                                                                    .fontStyle,
+                                                          ),
+                                                          letterSpacing: 0.0,
+                                                          fontWeight:
+                                                              FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .labelMedium
+                                                                  .fontWeight,
+                                                          fontStyle:
+                                                              FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .labelMedium
+                                                                  .fontStyle,
+                                                        ),
+                                                    selectedTextStyle:
+                                                        FlutterFlowTheme.of(
+                                                                context)
+                                                            .bodyMedium
+                                                            .override(
+                                                              font: GoogleFonts
+                                                                  .inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontStyle: FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .bodyMedium
+                                                                    .fontStyle,
+                                                              ),
+                                                              letterSpacing:
+                                                                  0.0,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              fontStyle:
+                                                                  FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontStyle,
+                                                            ),
+                                                    buttonPosition:
+                                                        RadioButtonPosition
+                                                            .left,
+                                                    direction: Axis.vertical,
+                                                    radioButtonColor:
+                                                        FlutterFlowTheme.of(
+                                                                context)
+                                                            .tertiary,
+                                                    inactiveRadioButtonColor:
+                                                        FlutterFlowTheme.of(
+                                                                context)
+                                                            .secondaryText,
+                                                    toggleable: false,
+                                                    horizontalAlignment:
+                                                        WrapAlignment.start,
+                                                    verticalAlignment:
+                                                        WrapCrossAlignment
+                                                            .start,
+                                                  ),
                                                   Padding(
                                                     padding:
                                                         EdgeInsetsDirectional
-                                                            .fromSTEB(
-                                                                16.0,
-                                                                16.0,
-                                                                16.0,
-                                                                4.0),
+                                                            .fromSTEB(16.0, 5.0,
+                                                                16.0, 4.0),
                                                     child: Row(
                                                       mainAxisSize:
                                                           MainAxisSize.min,
@@ -8321,7 +8726,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                             children: [
                                                               TextSpan(
                                                                 text:
-                                                                    'Payable: ',
+                                                                    'Total Payable: ₹ ',
                                                                 style: FlutterFlowTheme.of(
                                                                         context)
                                                                     .bodyMedium
@@ -8329,19 +8734,21 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       font: GoogleFonts
                                                                           .inter(
                                                                         fontWeight:
-                                                                            FontWeight.bold,
+                                                                            FontWeight.w600,
                                                                         fontStyle: FlutterFlowTheme.of(context)
                                                                             .bodyMedium
                                                                             .fontStyle,
                                                                       ),
                                                                       color: FlutterFlowTheme.of(
                                                                               context)
-                                                                          .primaryText,
+                                                                          .tertiary,
+                                                                      fontSize:
+                                                                          16.0,
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight:
                                                                           FontWeight
-                                                                              .bold,
+                                                                              .w600,
                                                                       fontStyle: FlutterFlowTheme.of(
                                                                               context)
                                                                           .bodyMedium
@@ -8349,44 +8756,106 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     ),
                                                               ),
                                                               TextSpan(
-                                                                text:
-                                                                    valueOrDefault<
-                                                                        String>(
-                                                                  containerEventCategoriesRow
-                                                                      ?.tyreFee,
-                                                                  '...',
-                                                                ),
-                                                                style: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight:
-                                                                            FontWeight.bold,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontStyle,
-                                                                      ),
-                                                                      letterSpacing:
-                                                                          0.0,
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .bold,
-                                                                      fontStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontStyle,
-                                                                    ),
-                                                              ),
-                                                              TextSpan(
-                                                                text: '',
+                                                                text: (String
+                                                                            entryfee,
+                                                                        String
+                                                                            tyrefee,
+                                                                        String
+                                                                            fuelfee) {
+                                                                  return ((double.tryParse((entryfee ?? '').replaceAll(',', '').trim()) ?? 0) +
+                                                                          (double.tryParse((tyrefee ?? '').replaceAll(',', '').trim()) ??
+                                                                              0) +
+                                                                          (double.tryParse((fuelfee ?? '').replaceAll(',', '').trim()) ??
+                                                                              0))
+                                                                      .round()
+                                                                      .toString()
+                                                                      .replaceAllMapped(
+                                                                          RegExp(
+                                                                              r'(\d)(?=(\d\d)+\d$)'),
+                                                                          (m) =>
+                                                                              '${m[1]},');
+                                                                }(
+                                                                    (getCurrentTimestamp <
+                                                                            widget
+                                                                                .lateFeeDate!
+                                                                        ? containerEventCategoriesRow!
+                                                                            .entryFee!
+                                                                        : containerEventCategoriesRow!
+                                                                            .lateEntryFee!),
+                                                                    containerEventCategoriesRow
+                                                                        .tyreFee!,
+                                                                    containerEventCategoriesRow
+                                                                        .fuelFee!),
                                                                 style:
-                                                                    TextStyle(),
+                                                                    TextStyle(
+                                                                  color: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .tertiary,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                  fontSize:
+                                                                      18.0,
+                                                                ),
                                                               )
                                                             ],
                                                             style: FlutterFlowTheme
                                                                     .of(context)
+                                                                .bodyMedium
+                                                                .override(
+                                                                  font:
+                                                                      GoogleFonts
+                                                                          .inter(
+                                                                    fontWeight: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .bodyMedium
+                                                                        .fontWeight,
+                                                                    fontStyle: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .bodyMedium
+                                                                        .fontStyle,
+                                                                  ),
+                                                                  color: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .primaryText,
+                                                                  fontSize:
+                                                                      18.0,
+                                                                  letterSpacing:
+                                                                      0.0,
+                                                                  fontWeight: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontWeight,
+                                                                  fontStyle: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontStyle,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  Padding(
+                                                    padding:
+                                                        EdgeInsetsDirectional
+                                                            .fromSTEB(0.0, 0.0,
+                                                                0.0, 5.0),
+                                                    child: RichText(
+                                                      textScaler:
+                                                          MediaQuery.of(context)
+                                                              .textScaler,
+                                                      text: TextSpan(
+                                                        children: [
+                                                          TextSpan(
+                                                            text:
+                                                                'Please include driver name as payment reference ',
+                                                            style: TextStyle(),
+                                                          )
+                                                        ],
+                                                        style:
+                                                            FlutterFlowTheme.of(
+                                                                    context)
                                                                 .bodyMedium
                                                                 .override(
                                                                   font:
@@ -8412,186 +8881,9 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       .bodyMedium
                                                                       .fontStyle,
                                                                 ),
-                                                          ),
-                                                        ),
-                                                      ],
+                                                      ),
                                                     ),
                                                   ),
-                                                  RichText(
-                                                    textScaler:
-                                                        MediaQuery.of(context)
-                                                            .textScaler,
-                                                    text: TextSpan(
-                                                      children: [
-                                                        TextSpan(
-                                                          text:
-                                                              ' (Inclusive of 1 set Tyre & GST)',
-                                                          style: TextStyle(),
-                                                        )
-                                                      ],
-                                                      style:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .bodyMedium
-                                                              .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                              ),
-                                                    ),
-                                                  ),
-                                                  RichText(
-                                                    textScaler:
-                                                        MediaQuery.of(context)
-                                                            .textScaler,
-                                                    text: TextSpan(
-                                                      children: [
-                                                        TextSpan(
-                                                          text:
-                                                              'Please include driver name as payment reference ',
-                                                          style: TextStyle(),
-                                                        )
-                                                      ],
-                                                      style:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .bodyMedium
-                                                              .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                              ),
-                                                    ),
-                                                  ),
-                                                  if (false)
-                                                    FlutterFlowRadioButton(
-                                                      options: [
-                                                        containerEventCategoriesRow!
-                                                            .tyreFee!
-                                                      ].toList(),
-                                                      onChanged: (val) =>
-                                                          safeSetState(() {}),
-                                                      controller: _model
-                                                              .tyreFeeRadioButtonValueController ??=
-                                                          FormFieldController<
-                                                                  String>(
-                                                              valueOrDefault<
-                                                                  String>(
-                                                        true.toString(),
-                                                        'True',
-                                                      )),
-                                                      optionHeight: 32.0,
-                                                      textStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .labelMedium
-                                                              .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                              ),
-                                                      selectedTextStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .bodyMedium
-                                                              .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .bold,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .bold,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                              ),
-                                                      buttonPosition:
-                                                          RadioButtonPosition
-                                                              .left,
-                                                      direction: Axis.vertical,
-                                                      radioButtonColor:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .error,
-                                                      inactiveRadioButtonColor:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .secondaryText,
-                                                      toggleable: false,
-                                                      horizontalAlignment:
-                                                          WrapAlignment.start,
-                                                      verticalAlignment:
-                                                          WrapCrossAlignment
-                                                              .start,
-                                                    ),
                                                 ],
                                               ),
                                             );
@@ -8924,7 +9216,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 headerBackgroundColor:
                                                                     FlutterFlowTheme.of(
                                                                             context)
-                                                                        .primary,
+                                                                        .tertiary,
                                                                 headerForegroundColor:
                                                                     FlutterFlowTheme.of(
                                                                             context)
@@ -9052,13 +9344,13 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                           1.0,
                                                       child: TextFormField(
                                                         controller: _model
-                                                                .textController17 ??=
+                                                                .paymentRefernceTextController ??=
                                                             TextEditingController(
                                                           text: iameRegistrationEventRegistrationsRow
                                                               ?.typrePaymentUTR,
                                                         ),
                                                         focusNode: _model
-                                                            .textFieldFocusNode2,
+                                                            .paymentRefernceFocusNode,
                                                         autofocus: false,
                                                         enabled: true,
                                                         textCapitalization:
@@ -9220,7 +9512,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                         enableInteractiveSelection:
                                                             true,
                                                         validator: _model
-                                                            .textController17Validator
+                                                            .paymentRefernceTextControllerValidator
                                                             .asValidator(
                                                                 context),
                                                         inputFormatters: [
@@ -9340,8 +9632,9 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   MainAxisSize
                                                                       .max,
                                                               mainAxisAlignment:
-                                                                  MainAxisAlignment
-                                                                      .start,
+                                                                  (FFMainAxisAlignment
+                                                                          .spaceBetween)
+                                                                      .flutterValue,
                                                               children: [
                                                                 Text(
                                                                   'Upload the Transcation ',
@@ -9760,10 +10053,9 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                       data: {
                                                         'tyre_paymentMode': _model
                                                             .tyrePaymentModeValue,
-                                                        'typre_paymentUTR':
-                                                            _model
-                                                                .textController17
-                                                                .text,
+                                                        'typre_paymentUTR': _model
+                                                            .paymentRefernceTextController
+                                                            .text,
                                                         'tyre_PaymentTime':
                                                             supaSerialize<
                                                                 DateTime>(_model
@@ -9774,13 +10066,27 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 : _model
                                                                     .psTyreTransDate),
                                                         'tyre_amount': _model
-                                                            .tyreFeeRadioButtonValue,
+                                                            .entryFeeRadioButtonValue,
                                                         'attachmentLink': _model.uploadedFileUrl_uploadDataTrans !=
                                                                     ''
                                                             ? _model
                                                                 .uploadedFileUrl_uploadDataTrans
                                                             : iameRegistrationEventRegistrationsRow
                                                                 ?.attachmentLink,
+                                                        'payment_mode': _model
+                                                            .tyrePaymentModeValue,
+                                                        'payment_reference': _model
+                                                            .paymentRefernceTextController
+                                                            .text,
+                                                        'payment_amount':
+                                                            '29200',
+                                                        'paid_at': supaSerialize<
+                                                            DateTime>(_model
+                                                                    .datePicked !=
+                                                                null
+                                                            ? _model.datePicked
+                                                            : _model
+                                                                .psTyreTransDate),
                                                       },
                                                       matchingRows: (rows) =>
                                                           rows.eqOrNull(
@@ -10054,6 +10360,14 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                 } else {
                                                   return FFButtonWidget(
                                                     onPressed: () async {
+                                                      if (_model.formKey3
+                                                                  .currentState ==
+                                                              null ||
+                                                          !_model.formKey3
+                                                              .currentState!
+                                                              .validate()) {
+                                                        return;
+                                                      }
                                                       if (valueOrDefault<bool>(
                                                             (_model.tyrePaymentModeValue !=
                                                                         null &&
@@ -10114,7 +10428,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       .tyrePaymentModeValue,
                                                               'typre_paymentUTR':
                                                                   _model
-                                                                      .textController17
+                                                                      .paymentRefernceTextController
                                                                       .text,
                                                               'tyre_PaymentTime': supaSerialize<
                                                                   DateTime>(_model
@@ -10131,13 +10445,29 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           DateTime>(
                                                                       getCurrentTimestamp),
                                                               'tyre_amount': _model
-                                                                  .tyreFeeRadioButtonValue,
+                                                                  .entryFeeRadioButtonValue,
                                                               'attachmentLink': _model.uploadedFileUrl_uploadDataTrans !=
                                                                           ''
                                                                   ? _model
                                                                       .uploadedFileUrl_uploadDataTrans
                                                                   : iameRegistrationEventRegistrationsRow
                                                                       ?.attachmentLink,
+                                                              'payment_mode': _model
+                                                                  .tyrePaymentModeValue,
+                                                              'payment_reference':
+                                                                  _model
+                                                                      .paymentRefernceTextController
+                                                                      .text,
+                                                              'paid_at': supaSerialize<
+                                                                  DateTime>(_model
+                                                                          .datePicked !=
+                                                                      null
+                                                                  ? _model
+                                                                      .datePicked
+                                                                  : _model
+                                                                      .psTyreTransDate),
+                                                              'payment_amount':
+                                                                  '29200',
                                                             },
                                                             matchingRows:
                                                                 (rows) => rows
@@ -10182,7 +10512,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                             .showSnackBar(
                                                           SnackBar(
                                                             content: Text(
-                                                              'Choose Payment Mode and Transaction Date !!',
+                                                              'Choose Payment Mode , Transaction Date and accept the Declaration !!',
                                                               style: TextStyle(
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
@@ -10269,7 +10599,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                       ),
                                       Container(
                                         width: 100.0,
-                                        height: 100.0,
+                                        height: 500.0,
                                         decoration: BoxDecoration(),
                                       ),
                                     ],

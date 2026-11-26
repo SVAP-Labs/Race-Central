@@ -300,18 +300,20 @@ dynamic deserializeParam<T>(
             return ChampionshipCategoryCarsRow(data);
           case ChampionshipTeamsRow:
             return ChampionshipTeamsRow(data);
+          case CombinedGridsRow:
+            return CombinedGridsRow(data);
           case DriverScrutinyRow:
             return DriverScrutinyRow(data);
           case EngineSealsRow:
             return EngineSealsRow(data);
-          case EntryApplicationsRow:
-            return EntryApplicationsRow(data);
           case EventBrandingRow:
             return EventBrandingRow(data);
           case EventCategoriesRow:
             return EventCategoriesRow(data);
           case EventEntriesRow:
             return EventEntriesRow(data);
+          case EventLedgerRow:
+            return EventLedgerRow(data);
           case EventLogosRow:
             return EventLogosRow(data);
           case EventNoticeboardRow:
@@ -322,6 +324,8 @@ dynamic deserializeParam<T>(
             return EventRacesRow(data);
           case EventRegistrationsRow:
             return EventRegistrationsRow(data);
+          case EventRegistrationsRegisteredAtBackupRow:
+            return EventRegistrationsRegisteredAtBackupRow(data);
           case EventsRow:
             return EventsRow(data);
           case KartScrutinyCheckRow:

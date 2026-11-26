@@ -19,17 +19,24 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// `logoImagePath` is optional — give it FlutterFlow's "ImagePath" argument
-// type and pick the logo from your project's Assets. FlutterFlow passes
-// this through as a plain String: a bundled asset path (e.g.
-// "assets/images/logo.png") if it's a project Asset, or an http(s) URL if
-// it ever comes from an uploaded/hosted image instead — both are handled
-// below. It's loaded once and stamped as a small banner at the top of every
-// page. Pass null / omit to skip it.
+// Prints ONLY the races whose ids are in `selectedRaceIds` (ticked in the
+// RaceSelector widget). If nothing is ticked, nothing is printed — so an
+// accidental tap never prints the whole event.
+//
+// `logoImagePath` is optional (FlutterFlow "ImagePath" argument): a bundled
+// asset path or an http(s) URL. Pass null to skip the logo.
 Future<void> generateWeighmentSheet(
   String eventId,
   String? logoImagePath,
+  List<String>? selectedRaceIds,
 ) async {
+  final raceIds = (selectedRaceIds ?? [])
+      .map((id) => id.trim())
+      .where((id) => id.isNotEmpty)
+      .toSet()
+      .toList();
+  if (raceIds.isEmpty) return; // nothing ticked → print nothing
+
   final supabase = Supabase.instance.client;
 
   // 1. Event
@@ -44,8 +51,7 @@ Future<void> generateWeighmentSheet(
   final categories = await supabase
       .from('event_categories')
       .select('id, category_name, category_order')
-      .eq('event_id', eventId)
-      .order('category_order', ascending: true);
+      .eq('event_id', eventId);
   final Map<String, String> categoryNameById = {
     for (final c in categories)
       c['id'].toString(): (c['category_name'] ?? '').toString()
@@ -55,20 +61,30 @@ Future<void> generateWeighmentSheet(
       c['id'].toString(): ((c['category_order'] ?? 0) as num).toInt()
   };
 
-  // 3. Races — one page each. Ordered by category, then race order.
+  // 3. Races — ONLY the selected ones. One page each.
   final races = await supabase
       .from('event_races')
-      .select('race_name, category_id, race_order')
+      .select('id, race_name, category_id, category, race_order')
       .eq('event_id', eventId)
-      .order('race_order', ascending: true);
+      .inFilter('id', raceIds);
+  if (races.isEmpty) return;
+
   final raceList = List<dynamic>.from(races)
     ..sort((a, b) {
       final ca = categoryOrderById[a['category_id']?.toString()] ?? 0;
       final cb = categoryOrderById[b['category_id']?.toString()] ?? 0;
       if (ca != cb) return ca.compareTo(cb);
+      // Same category order → keep categories together by name.
+      final na = _categoryNameFor(a, categoryNameById);
+      final nb = _categoryNameFor(b, categoryNameById);
+      if (na != nb) return na.compareTo(nb);
       final ra = ((a['race_order'] ?? 0) as num).toInt();
       final rb = ((b['race_order'] ?? 0) as num).toInt();
-      return ra.compareTo(rb);
+      if (ra != rb) return ra.compareTo(rb);
+      // race_order ties (e.g. Race 1/2/3 all = 90) → sort by name.
+      return (a['race_name'] ?? '')
+          .toString()
+          .compareTo((b['race_name'] ?? '').toString());
     });
 
   // 4. Registrations — APPROVED only.
@@ -95,10 +111,7 @@ Future<void> generateWeighmentSheet(
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Group every approved entry by its own category text (guarantees entries
-  // always appear, regardless of category-table spelling drift).
-  // ---------------------------------------------------------------------------
+  // Group approved entries by their category text.
   final Map<String, List<dynamic>> byCategory = {};
   for (final r in registrations) {
     final key = _norm((r['category'] ?? 'NA').toString());
@@ -116,35 +129,23 @@ Future<void> generateWeighmentSheet(
           logoImage = pw.MemoryImage(response.bodyBytes);
         }
       } else {
-        // Bundled project asset, e.g. "assets/images/logo.png".
         final data = await rootBundle.load(path);
         logoImage = pw.MemoryImage(data.buffer.asUint8List());
       }
     } catch (_) {
-      // If the logo fails to load, silently continue without it rather
-      // than failing the whole PDF.
       logoImage = null;
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Build PDF — one page per race (category × race), all categories.
-  // ---------------------------------------------------------------------------
+  // Build PDF — one page per SELECTED race.
   final doc = pw.Document();
 
-  final pages = raceList.isNotEmpty
-      ? raceList
-      : [
-          {'race_name': '', 'category_id': null}
-        ];
-
-  for (final race in pages) {
-    final categoryName =
-        categoryNameById[race['category_id']?.toString()] ?? '';
+  for (final race in raceList) {
+    final categoryName = _categoryNameFor(race, categoryNameById);
     final raceName = (race['race_name'] ?? '').toString();
     final entries = List<dynamic>.from(byCategory[_norm(categoryName)] ?? [])
-      ..sort((a, b) => ((a['entry_number'] ?? 1 << 30) as int)
-          .compareTo((b['entry_number'] ?? 1 << 30) as int));
+      ..sort((a, b) =>
+          _entryNo(a['entry_number']).compareTo(_entryNo(b['entry_number'])));
 
     doc.addPage(
       pw.Page(
@@ -154,15 +155,10 @@ Future<void> generateWeighmentSheet(
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              // ----- Logo (optional) -----------------------------------------
               if (logoImage != null) ...[
-                pw.Center(
-                  child: pw.Image(logoImage, height: 36),
-                ),
+                pw.Center(child: pw.Image(logoImage, height: 36)),
                 pw.SizedBox(height: 4),
               ],
-
-              // ----- Header --------------------------------------------------
               pw.Center(
                 child: pw.Text(eventName,
                     style: pw.TextStyle(
@@ -175,16 +171,12 @@ Future<void> generateWeighmentSheet(
                         fontSize: 12, fontWeight: pw.FontWeight.bold)),
               ),
               pw.SizedBox(height: 2),
-
-              // Race name — centered, below Category.
               pw.Center(
                 child: pw.Text(raceName,
                     style: pw.TextStyle(
                         fontSize: 11, fontWeight: pw.FontWeight.bold)),
               ),
               pw.SizedBox(height: 6),
-
-              // Minimum Weight (left) and Date & Time (right).
               pw.Row(
                 children: [
                   pw.Expanded(
@@ -197,18 +189,12 @@ Future<void> generateWeighmentSheet(
                 ],
               ),
               pw.SizedBox(height: 6),
-
-              // ----- Entry table (natural height) ---------------------------
               _buildTable(
                 entries,
                 driverNames,
                 extraReserve: logoImage != null ? 42 : 0,
               ),
-
-              // Push signatures to the very bottom of the page.
               pw.Spacer(),
-
-              // Chief Scrutineer — bottom LEFT. Technical Delegate — bottom RIGHT.
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -229,8 +215,6 @@ Future<void> generateWeighmentSheet(
   final bytes = await doc.save();
   final safeName = eventName.trim().replaceAll(RegExp(r'[^\w\-]+'), '_');
 
-  // Triggers a real file download (browser download on web, native
-  // save/share sheet on mobile/desktop) instead of just opening a preview.
   await Printing.sharePdf(
     bytes: bytes,
     filename: '${safeName}_weighment_sheet.pdf',
@@ -239,12 +223,19 @@ Future<void> generateWeighmentSheet(
 
 String _norm(String s) => s.trim().toLowerCase();
 
-// -----------------------------------------------------------------------------
-// Entry table: S.No | Comp No | Name | Weight (kgs) | Signature
-// Comp No + Name populated; Weight & Signature blank.
-// Row height auto-shrinks so all entries fit on one page while leaving room
-// for the logo, header, and signature block.
-// -----------------------------------------------------------------------------
+// Category name from event_categories, falling back to the race's own
+// `category` text column.
+String _categoryNameFor(dynamic race, Map<String, String> nameById) =>
+    nameById[race['category_id']?.toString()] ??
+    (race['category'] ?? '').toString();
+
+// Works whether entry_number is stored as a number or as text.
+int _entryNo(dynamic v) {
+  if (v is num) return v.toInt();
+  return int.tryParse(v?.toString().trim() ?? '') ?? (1 << 30);
+}
+
+// Entry table: S.No | Comp No | Name | Meas Weight (kgs) | Signature
 pw.Widget _buildTable(
   List<dynamic> entries,
   Map<String, String> driverNames, {
@@ -259,19 +250,13 @@ pw.Widget _buildTable(
     4: pw.FlexColumnWidth(2),
   };
 
-  // Exactly one row per entry.
   final int rowCount = entries.length;
 
-  // Usable page height (A4 minus margins) budget for the table, keeping room
-  // reserved for the header block, optional logo, and signatures. Shrink row
-  // height to fit.
-  final double available =
-      842 - 56 - 110 - extraReserve; // page - margins - header/sign block
-  double rowHeight = available / (rowCount + 1); // +1 for header row
-  if (rowHeight > 22) rowHeight = 22; // don't over-stretch small lists
-  if (rowHeight < 12) rowHeight = 12; // floor for readability
+  final double available = 842 - 56 - 110 - extraReserve;
+  double rowHeight = available / (rowCount + 1);
+  if (rowHeight > 22) rowHeight = 22;
+  if (rowHeight < 12) rowHeight = 12;
   final double fontSize = rowHeight <= 14 ? 8 : 10;
-  // Comp No is the most important field to spot at a glance — bump it up.
   final double compFontSize = fontSize + 4;
 
   final rows = <pw.TableRow>[
@@ -291,23 +276,18 @@ pw.Widget _buildTable(
   ];
 
   for (var i = 0; i < rowCount; i++) {
-    String compNo = '';
-    String name = '';
-    if (i < entries.length) {
-      final e = entries[i];
-      compNo = (e['entry_number'] ?? '').toString();
-      name = driverNames[e['driver_id']?.toString()] ?? '';
-    }
+    final e = entries[i];
+    final compNo = (e['entry_number'] ?? '').toString();
+    final name = driverNames[e['driver_id']?.toString()] ?? '';
     rows.add(
       pw.TableRow(
         children: [
           _cell('${i + 1}', rowHeight, fontSize),
-          // Comp No — centered + bold + larger font for visibility
           _cell(compNo, rowHeight, compFontSize,
               align: pw.Alignment.center, bold: true),
           _cell(name, rowHeight, fontSize),
-          _cell('', rowHeight, fontSize), // Weight — blank
-          _cell('', rowHeight, fontSize), // Signature — blank
+          _cell('', rowHeight, fontSize),
+          _cell('', rowHeight, fontSize),
         ],
       ),
     );

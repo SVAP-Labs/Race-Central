@@ -173,4 +173,8 @@ class EventsRow extends SupabaseDataRow {
 
   String? get programmeNote => getField<String>('programme_note');
   set programmeNote(String? value) => setField<String>('programme_note', value);
+
+  String? get eventPreviewName => getField<String>('event_preview_name');
+  set eventPreviewName(String? value) =>
+      setField<String>('event_preview_name', value);
 }

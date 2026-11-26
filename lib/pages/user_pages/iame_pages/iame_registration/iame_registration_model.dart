@@ -184,7 +184,7 @@ class IameRegistrationModel extends FlutterFlowModel<IameRegistrationWidget> {
   }
 
   // State field(s) for TextField widget.
-  FocusNode? textFieldFocusNode1;
+  FocusNode? textFieldFocusNode;
   TextEditingController? textController10;
   String? Function(BuildContext, String?)? textController10Validator;
   String? _textController10Validator(BuildContext context, String? val) {
@@ -288,19 +288,29 @@ class IameRegistrationModel extends FlutterFlowModel<IameRegistrationWidget> {
 
   // State field(s) for RadioButton widget.
   FormFieldController<String>? radioButtonValueController;
+  // State field(s) for entryFeeRadioButton widget.
+  FormFieldController<String>? entryFeeRadioButtonValueController;
   // State field(s) for tyreFeeRadioButton widget.
   FormFieldController<String>? tyreFeeRadioButtonValueController;
+  // State field(s) for fuelFeeRadioButton widget.
+  FormFieldController<String>? fuelFeeRadioButtonValueController;
   // State field(s) for tyrePaymentMode widget.
   String? tyrePaymentModeValue;
   FormFieldController<String>? tyrePaymentModeValueController;
   DateTime? datePicked;
-  // State field(s) for TextField widget.
-  FocusNode? textFieldFocusNode2;
-  TextEditingController? textController17;
-  String? Function(BuildContext, String?)? textController17Validator;
-  String? _textController17Validator(BuildContext context, String? val) {
+  // State field(s) for paymentRefernce widget.
+  FocusNode? paymentRefernceFocusNode;
+  TextEditingController? paymentRefernceTextController;
+  String? Function(BuildContext, String?)?
+      paymentRefernceTextControllerValidator;
+  String? _paymentRefernceTextControllerValidator(
+      BuildContext context, String? val) {
     if (val == null || val.isEmpty) {
       return 'UTR Reference is required';
+    }
+
+    if (val.length < 3) {
+      return 'Requires at least 3 characters.';
     }
 
     return null;
@@ -339,7 +349,8 @@ class IameRegistrationModel extends FlutterFlowModel<IameRegistrationWidget> {
         _entrantMobileTextControllerValidator;
     entrantemailTextControllerValidator = _entrantemailTextControllerValidator;
     entrantFmsciTextControllerValidator = _entrantFmsciTextControllerValidator;
-    textController17Validator = _textController17Validator;
+    paymentRefernceTextControllerValidator =
+        _paymentRefernceTextControllerValidator;
   }
 
   @override
@@ -371,7 +382,7 @@ class IameRegistrationModel extends FlutterFlowModel<IameRegistrationWidget> {
     relationshipTextFieldFocusNode?.dispose();
     relationshipTextFieldTextController?.dispose();
 
-    textFieldFocusNode1?.dispose();
+    textFieldFocusNode?.dispose();
     textController10?.dispose();
 
     emergencycontactTextFieldFocusNode1?.dispose();
@@ -392,12 +403,16 @@ class IameRegistrationModel extends FlutterFlowModel<IameRegistrationWidget> {
     entrantFmsciFocusNode?.dispose();
     entrantFmsciTextController?.dispose();
 
-    textFieldFocusNode2?.dispose();
-    textController17?.dispose();
+    paymentRefernceFocusNode?.dispose();
+    paymentRefernceTextController?.dispose();
   }
 
   /// Additional helper methods.
   String? get radioButtonValue => radioButtonValueController?.value;
+  String? get entryFeeRadioButtonValue =>
+      entryFeeRadioButtonValueController?.value;
   String? get tyreFeeRadioButtonValue =>
       tyreFeeRadioButtonValueController?.value;
+  String? get fuelFeeRadioButtonValue =>
+      fuelFeeRadioButtonValueController?.value;
 }

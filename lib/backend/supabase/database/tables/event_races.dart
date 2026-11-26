@@ -50,4 +50,7 @@ class EventRacesRow extends SupabaseDataRow {
 
   bool? get scoring => getField<bool>('scoring');
   set scoring(bool? value) => setField<bool>('scoring', value);
+
+  String? get driverSlot => getField<String>('driver_slot');
+  set driverSlot(String? value) => setField<String>('driver_slot', value);
 }

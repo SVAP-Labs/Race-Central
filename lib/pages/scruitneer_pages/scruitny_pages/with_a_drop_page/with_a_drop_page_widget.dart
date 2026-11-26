@@ -1,9 +1,12 @@
 import '/backend/supabase/supabase.dart';
+import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
+import '/flutter_flow/flutter_flow_styled_border.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/flutter_flow/form_field_controller.dart';
+import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/index.dart';
@@ -717,7 +720,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                     padding: EdgeInsetsDirectional
                                                                         .fromSTEB(
                                                                             5.0,
-                                                                            5.0,
+                                                                            0.0,
                                                                             5.0,
                                                                             5.0),
                                                                     child:
@@ -760,30 +763,47 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                                 MainAxisSize.max,
                                                                             children:
                                                                                 [
-                                                                              Container(
-                                                                                width: 70.0,
-                                                                                height: 44.0,
-                                                                                decoration: BoxDecoration(
-                                                                                  color: Color(0x33FFFFFF),
+                                                                              Material(
+                                                                                color: Colors.transparent,
+                                                                                elevation: 10.0,
+                                                                                shape: RoundedRectangleBorder(
                                                                                   borderRadius: BorderRadius.circular(10.0),
                                                                                 ),
-                                                                                child: Align(
-                                                                                  alignment: AlignmentDirectional(0.0, 0.0),
-                                                                                  child: Padding(
-                                                                                    padding: EdgeInsets.all(8.0),
-                                                                                    child: Text(
-                                                                                      '#${driverListItem.entryNumber?.toString()}',
-                                                                                      style: FlutterFlowTheme.of(context).headlineSmall.override(
-                                                                                            font: GoogleFonts.interTight(
+                                                                                child: Container(
+                                                                                  width: 70.0,
+                                                                                  height: 44.0,
+                                                                                  decoration: BoxDecoration(
+                                                                                    color: valueOrDefault<Color>(
+                                                                                      driverListItem.driverOK! && driverListItem.kartOK! ? FlutterFlowTheme.of(context).success : Color(0xFF34495E),
+                                                                                      Color(0xFF34495E),
+                                                                                    ),
+                                                                                    borderRadius: BorderRadius.circular(10.0),
+                                                                                    border: FlutterFlowStyledBorder(
+                                                                                      side: BorderSide(
+                                                                                        color: Color(0xFFA8A8A8),
+                                                                                      ),
+                                                                                      style: FlutterFlowDashStyle.dotted,
+                                                                                      dashGap: 4.0,
+                                                                                    ),
+                                                                                  ),
+                                                                                  child: Align(
+                                                                                    alignment: AlignmentDirectional(0.0, 0.0),
+                                                                                    child: Padding(
+                                                                                      padding: EdgeInsets.all(8.0),
+                                                                                      child: Text(
+                                                                                        '#${driverListItem.entryNumber?.toString()}',
+                                                                                        style: FlutterFlowTheme.of(context).headlineSmall.override(
+                                                                                              font: GoogleFonts.interTight(
+                                                                                                fontWeight: FontWeight.bold,
+                                                                                                fontStyle: FlutterFlowTheme.of(context).headlineSmall.fontStyle,
+                                                                                              ),
+                                                                                              color: Colors.white,
+                                                                                              fontSize: 16.0,
+                                                                                              letterSpacing: 0.0,
                                                                                               fontWeight: FontWeight.bold,
                                                                                               fontStyle: FlutterFlowTheme.of(context).headlineSmall.fontStyle,
                                                                                             ),
-                                                                                            color: Colors.white,
-                                                                                            fontSize: 16.0,
-                                                                                            letterSpacing: 0.0,
-                                                                                            fontWeight: FontWeight.bold,
-                                                                                            fontStyle: FlutterFlowTheme.of(context).headlineSmall.fontStyle,
-                                                                                          ),
+                                                                                      ),
                                                                                     ),
                                                                                   ),
                                                                                 ),
@@ -1657,6 +1677,147 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                           );
                                                                         },
                                                                       ),
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                            Padding(
+                                                              padding:
+                                                                  EdgeInsetsDirectional
+                                                                      .fromSTEB(
+                                                                          0.0,
+                                                                          10.0,
+                                                                          0.0,
+                                                                          0.0),
+                                                              child: Row(
+                                                                mainAxisSize:
+                                                                    MainAxisSize
+                                                                        .max,
+                                                                mainAxisAlignment:
+                                                                    (FFMainAxisAlignment
+                                                                            .spaceEvenly)
+                                                                        .flutterValue,
+                                                                crossAxisAlignment:
+                                                                    (FFCrossAxisAlignment
+                                                                            .end)
+                                                                        .flutterValue,
+                                                                textBaseline:
+                                                                    TextBaseline
+                                                                        .alphabetic,
+                                                                children: [
+                                                                  FFButtonWidget(
+                                                                    onPressed:
+                                                                        () async {
+                                                                      _model.scruitnyexcel =
+                                                                          await actions
+                                                                              .generateScrutinySheetExcel(
+                                                                        driverListItem
+                                                                            .id!,
+                                                                      );
+
+                                                                      safeSetState(
+                                                                          () {});
+                                                                    },
+                                                                    text:
+                                                                        'Download Xls ',
+                                                                    options:
+                                                                        FFButtonOptions(
+                                                                      height:
+                                                                          20.0,
+                                                                      padding: EdgeInsetsDirectional.fromSTEB(
+                                                                          16.0,
+                                                                          0.0,
+                                                                          16.0,
+                                                                          0.0),
+                                                                      iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                          0.0,
+                                                                          0.0,
+                                                                          0.0,
+                                                                          0.0),
+                                                                      color: FlutterFlowTheme.of(
+                                                                              context)
+                                                                          .alternate,
+                                                                      textStyle: FlutterFlowTheme.of(
+                                                                              context)
+                                                                          .titleSmall
+                                                                          .override(
+                                                                            font:
+                                                                                GoogleFonts.interTight(
+                                                                              fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                            ),
+                                                                            color:
+                                                                                FlutterFlowTheme.of(context).primaryText,
+                                                                            letterSpacing:
+                                                                                0.0,
+                                                                            fontWeight:
+                                                                                FlutterFlowTheme.of(context).titleSmall.fontWeight,
+                                                                            fontStyle:
+                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                          ),
+                                                                      elevation:
+                                                                          0.0,
+                                                                      borderRadius:
+                                                                          BorderRadius.circular(
+                                                                              8.0),
+                                                                    ),
+                                                                  ),
+                                                                  FFButtonWidget(
+                                                                    onPressed:
+                                                                        () async {
+                                                                      _model.scrutinyPDF =
+                                                                          await actions
+                                                                              .generateScrutinySheetPdf(
+                                                                        driverListItem
+                                                                            .id!,
+                                                                      );
+
+                                                                      safeSetState(
+                                                                          () {});
+                                                                    },
+                                                                    text:
+                                                                        'Download PDF ',
+                                                                    options:
+                                                                        FFButtonOptions(
+                                                                      height:
+                                                                          20.0,
+                                                                      padding: EdgeInsetsDirectional.fromSTEB(
+                                                                          16.0,
+                                                                          0.0,
+                                                                          16.0,
+                                                                          0.0),
+                                                                      iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                          0.0,
+                                                                          0.0,
+                                                                          0.0,
+                                                                          0.0),
+                                                                      color: FlutterFlowTheme.of(
+                                                                              context)
+                                                                          .alternate,
+                                                                      textStyle: FlutterFlowTheme.of(
+                                                                              context)
+                                                                          .titleSmall
+                                                                          .override(
+                                                                            font:
+                                                                                GoogleFonts.interTight(
+                                                                              fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                            ),
+                                                                            color:
+                                                                                FlutterFlowTheme.of(context).primaryText,
+                                                                            letterSpacing:
+                                                                                0.0,
+                                                                            fontWeight:
+                                                                                FlutterFlowTheme.of(context).titleSmall.fontWeight,
+                                                                            fontStyle:
+                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                          ),
+                                                                      elevation:
+                                                                          0.0,
+                                                                      borderRadius:
+                                                                          BorderRadius.circular(
+                                                                              8.0),
                                                                     ),
                                                                   ),
                                                                 ],

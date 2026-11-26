@@ -207,4 +207,11 @@ class EventRegistrationsRow extends SupabaseDataRow {
 
   String? get licenceBy => getField<String>('licence_by');
   set licenceBy(String? value) => setField<String>('licence_by', value);
+
+  String? get championshipRegNo => getField<String>('championship_reg_no');
+  set championshipRegNo(String? value) =>
+      setField<String>('championship_reg_no', value);
+
+  String? get shareSlot => getField<String>('share_slot');
+  set shareSlot(String? value) => setField<String>('share_slot', value);
 }

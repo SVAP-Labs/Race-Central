@@ -121,6 +121,8 @@ class AdultDriverScrutinycheckModel
   bool? formValidate;
   // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
   List<DriverScrutinyRow>? aOVDriverScrSubmit;
+  // Stores action output result for [Custom Action - checkDuplicateGearSerials] action in Button widget.
+  String? customGearSerialscheck;
   // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
   List<DriverScrutinyRow>? aOVScruitneerApproval;
   // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.

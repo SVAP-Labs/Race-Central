@@ -33,6 +33,10 @@ class WithADropPageModel extends FlutterFlowModel<WithADropPageWidget> {
   List<ChampionshipCategoriesRow>? queriedEventCategory;
   // Stores action output result for [Backend Call - Query Rows] action in Button widget.
   List<ChampionshipCategoriesRow>? queriedEventCategoryVheicle;
+  // Stores action output result for [Custom Action - generateScrutinySheetExcel] action in Button widget.
+  FFUploadedFile? scruitnyexcel;
+  // Stores action output result for [Custom Action - generateScrutinySheetPdf] action in Button widget.
+  FFUploadedFile? scrutinyPDF;
 
   @override
   void initState(BuildContext context) {}

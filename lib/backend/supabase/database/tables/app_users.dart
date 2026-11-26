@@ -114,4 +114,8 @@ class AppUsersRow extends SupabaseDataRow {
       getField<dynamic>('user_EmergencyDetails');
   set userEmergencyDetails(dynamic value) =>
       setField<dynamic>('user_EmergencyDetails', value);
+
+  DateTime? get insuranceExpiry => getField<DateTime>('insurance_expiry');
+  set insuranceExpiry(DateTime? value) =>
+      setField<DateTime>('insurance_expiry', value);
 }

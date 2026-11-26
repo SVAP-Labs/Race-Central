@@ -174,4 +174,14 @@ class KartScrutinyCheckRow extends SupabaseDataRow {
   String? get seatSerialNumber => getField<String>('seatSerialNumber');
   set seatSerialNumber(String? value) =>
       setField<String>('seatSerialNumber', value);
+
+  double? get minVehicleWeight => getField<double>('minVehicleWeight');
+  set minVehicleWeight(double? value) =>
+      setField<double>('minVehicleWeight', value);
+
+  double? get cc => getField<double>('cc');
+  set cc(double? value) => setField<double>('cc', value);
+
+  bool? get isTurbo => getField<bool>('isTurbo');
+  set isTurbo(bool? value) => setField<bool>('isTurbo', value);
 }

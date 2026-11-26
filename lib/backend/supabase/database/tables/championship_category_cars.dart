@@ -27,4 +27,10 @@ class ChampionshipCategoryCarsRow extends SupabaseDataRow {
 
   DateTime? get createdAt => getField<DateTime>('created_at');
   set createdAt(DateTime? value) => setField<DateTime>('created_at', value);
+
+  String? get categoryName => getField<String>('category_name');
+  set categoryName(String? value) => setField<String>('category_name', value);
+
+  String? get carName => getField<String>('car_name');
+  set carName(String? value) => setField<String>('car_name', value);
 }

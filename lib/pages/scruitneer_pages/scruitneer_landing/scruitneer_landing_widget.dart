@@ -3,13 +3,13 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/pages/components/scruitneer_nav_bar/scruitneer_nav_bar_widget.dart';
-import '/custom_code/actions/index.dart' as actions;
+import '/pages/scruitneer_pages/weighment_print_sheet/weighment_print_sheet_widget.dart';
 import '/index.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
 import 'package:simple_gradient_text/simple_gradient_text.dart';
+import 'package:webviewx_plus/webviewx_plus.dart';
 import 'scruitneer_landing_model.dart';
 export 'scruitneer_landing_model.dart';
 
@@ -49,8 +49,6 @@ class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<FFAppState>();
-
     return FutureBuilder<List<EventsRow>>(
       future: EventsTable().queryRows(
         queryFn: (q) => q.eqOrNull(
@@ -330,12 +328,51 @@ class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
                                                   children: [
                                                     FFButtonWidget(
                                                       onPressed: () async {
-                                                        await actions
-                                                            .generateWeighmentSheet(
-                                                          upComingEventsItem
-                                                              .eventUid!,
-                                                          'https://storage.googleapis.com/flutterflow-io-6f20.appspot.com/projects/race-control-30psne/assets/ybulnsp12bqa/FMSCI_logo.jpg',
-                                                        );
+                                                        await showModalBottomSheet(
+                                                          isScrollControlled:
+                                                              true,
+                                                          backgroundColor:
+                                                              Colors
+                                                                  .transparent,
+                                                          enableDrag: false,
+                                                          useSafeArea: true,
+                                                          context: context,
+                                                          builder: (context) {
+                                                            return WebViewAware(
+                                                              child:
+                                                                  GestureDetector(
+                                                                onTap: () {
+                                                                  FocusScope.of(
+                                                                          context)
+                                                                      .unfocus();
+                                                                  FocusManager
+                                                                      .instance
+                                                                      .primaryFocus
+                                                                      ?.unfocus();
+                                                                },
+                                                                child: Padding(
+                                                                  padding: MediaQuery
+                                                                      .viewInsetsOf(
+                                                                          context),
+                                                                  child:
+                                                                      Container(
+                                                                    height:
+                                                                        MediaQuery.sizeOf(context).height *
+                                                                            0.7,
+                                                                    child:
+                                                                        WeighmentPrintSheetWidget(
+                                                                      eventID:
+                                                                          upComingEventsItem
+                                                                              .eventUid!,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            );
+                                                          },
+                                                        ).then((value) =>
+                                                            safeSetState(
+                                                                () {}));
                                                       },
                                                       text: 'Weighment',
                                                       options: FFButtonOptions(
@@ -490,53 +527,6 @@ class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
                                                   ],
                                                 ),
                                               ),
-                                              if (false)
-                                                FFButtonWidget(
-                                                  onPressed: () async {
-                                                    FFAppState()
-                                                            .userChoosenEvent =
-                                                        upComingEventsItem
-                                                            .eventUid!;
-                                                    safeSetState(() {});
-
-                                                    context.pushNamed(
-                                                      WeightCheckWidget
-                                                          .routeName,
-                                                      queryParameters: {
-                                                        'eventID':
-                                                            serializeParam(
-                                                          FFAppState()
-                                                              .userChoosenEvent,
-                                                          ParamType.String,
-                                                        ),
-                                                      }.withoutNulls,
-                                                    );
-                                                  },
-                                                  text: 'Weight Check',
-                                                  options: FFButtonOptions(
-                                                    height: 30.0,
-                                                    padding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(0.0, 0.0,
-                                                                0.0, 0.0),
-                                                    iconPadding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(0.0, 0.0,
-                                                                0.0, 0.0),
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .secondaryBackground,
-                                                    textStyle: TextStyle(
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primaryText,
-                                                    ),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            8.0),
-                                                  ),
-                                                ),
                                             ],
                                           ),
                                         ),

@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '/backend/backend.dart';
+import '/backend/schema/enums/enums.dart';
 import '/backend/schema/structs/index.dart';
 
 import '/auth/base_auth_user_provider.dart';
@@ -10,6 +12,8 @@ import '/auth/base_auth_user_provider.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 
 import '/index.dart';
+
+import 'role_guard.dart';
 
 export 'package:go_router/go_router.dart';
 export 'serialization_util.dart';
@@ -73,7 +77,7 @@ class AppStateNotifier extends ChangeNotifier {
 
 GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
       initialLocation: '/',
-      debugLogDiagnostics: true,
+      debugLogDiagnostics: kDebugMode,
       refreshListenable: appStateNotifier,
       navigatorKey: appNavigatorKey,
       errorBuilder: (context, state) => appStateNotifier.loggedIn
@@ -105,22 +109,26 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: Auth2CreateProfileWidget.routeName,
           path: Auth2CreateProfileWidget.routePath,
+          requireAuth: true,
           builder: (context, params) => Auth2CreateProfileWidget(),
         ),
         FFRoute(
           name: Auth2ProfileWidget.routeName,
           path: Auth2ProfileWidget.routePath,
+          requireAuth: true,
           builder: (context, params) => Auth2ProfileWidget(),
         ),
         FFRoute(
           name: Auth2EditProfileWidget.routeName,
           path: Auth2EditProfileWidget.routePath,
+          requireAuth: true,
           builder: (context, params) => Auth2EditProfileWidget(),
         ),
         FFRoute(
           name: UserHomePageWidget.routeName,
           path: UserHomePageWidget.routePath,
           requireAuth: true,
+          allowedRoles: const {UserRole.Driver},
           builder: (context, params) => UserHomePageWidget(
             eventUID: params.getParam(
               'eventUID',
@@ -131,6 +139,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: LandingSplashScreenWidget.routeName,
           path: LandingSplashScreenWidget.routePath,
+          requireAuth: true,
           builder: (context, params) => LandingSplashScreenWidget(),
         ),
         FFRoute(
@@ -143,11 +152,14 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: UserEventsListPageWidget.routeName,
           path: UserEventsListPageWidget.routePath,
           requireAuth: true,
+          allowedRoles: const {UserRole.Driver},
           builder: (context, params) => UserEventsListPageWidget(),
         ),
         FFRoute(
           name: KartingSealingWidget.routeName,
           path: KartingSealingWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Scruitneer},
           builder: (context, params) => KartingSealingWidget(
             sealingid: params.getParam(
               'sealingid',
@@ -166,6 +178,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: SealingSearchWidget.routeName,
           path: SealingSearchWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Scruitneer},
           builder: (context, params) => SealingSearchWidget(),
         ),
         FFRoute(
@@ -213,11 +227,15 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: ScruitneerLandingWidget.routeName,
           path: ScruitneerLandingWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Scruitneer},
           builder: (context, params) => ScruitneerLandingWidget(),
         ),
         FFRoute(
           name: EngineSealPageWidget.routeName,
           path: EngineSealPageWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Scruitneer},
           builder: (context, params) => EngineSealPageWidget(
             sealingID: params.getParam(
               'sealingID',
@@ -240,6 +258,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: SealSummaryPageWidget.routeName,
           path: SealSummaryPageWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Scruitneer},
           builder: (context, params) => SealSummaryPageWidget(),
         ),
         FFRoute(
@@ -250,6 +270,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: SportingSOMWidget.routeName,
           path: SportingSOMWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Sporting},
           builder: (context, params) => SportingSOMWidget(
             eventUID: params.getParam(
               'eventUID',
@@ -260,17 +282,22 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: SportingLandingPageWidget.routeName,
           path: SportingLandingPageWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Sporting},
           builder: (context, params) => SportingLandingPageWidget(),
         ),
         FFRoute(
           name: SealSummaryPageCopyWidget.routeName,
           path: SealSummaryPageCopyWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Sporting},
           builder: (context, params) => SealSummaryPageCopyWidget(),
         ),
         FFRoute(
           name: WithADropPageWidget.routeName,
           path: WithADropPageWidget.routePath,
           requireAuth: true,
+          allowedRoles: const {UserRole.Scruitneer},
           builder: (context, params) => WithADropPageWidget(
             eventID: params.getParam(
               'eventID',
@@ -285,6 +312,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: MecoRegistrationWidget.routeName,
           path: MecoRegistrationWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Driver},
           builder: (context, params) => MecoRegistrationWidget(
             eventID: params.getParam(
               'eventID',
@@ -327,6 +356,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: SOMApprovedWidget.routeName,
           path: SOMApprovedWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Sporting},
           builder: (context, params) => SOMApprovedWidget(
             applicationID: params.getParam(
               'applicationID',
@@ -341,6 +372,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: OfEntryListPageWidget.routeName,
           path: OfEntryListPageWidget.routePath,
+          requireAuth: true,
           builder: (context, params) => OfEntryListPageWidget(
             eventID: params.getParam(
               'eventID',
@@ -359,6 +391,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: TrackdetailsWidget.routeName,
           path: TrackdetailsWidget.routePath,
+          requireAuth: true,
           builder: (context, params) => TrackdetailsWidget(
             trackID: params.getParam(
               'trackID',
@@ -369,6 +402,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: SchedulePageWidget.routeName,
           path: SchedulePageWidget.routePath,
+          requireAuth: true,
           builder: (context, params) => SchedulePageWidget(
             eventName: params.getParam(
               'eventName',
@@ -383,6 +417,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: RegulationsPageWidget.routeName,
           path: RegulationsPageWidget.routePath,
+          requireAuth: true,
           builder: (context, params) => RegulationsPageWidget(
             championshipId: params.getParam(
               'championshipId',
@@ -393,6 +428,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: NoticeBoardPageWidget.routeName,
           path: NoticeBoardPageWidget.routePath,
+          requireAuth: true,
           builder: (context, params) => NoticeBoardPageWidget(
             eventId: params.getParam(
               'eventId',
@@ -418,6 +454,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: StreamingPageWidget.routeName,
           path: StreamingPageWidget.routePath,
+          requireAuth: true,
           builder: (context, params) => StreamingPageWidget(
             eventID: params.getParam(
               'eventID',
@@ -428,6 +465,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: LiveTimingViewWidget.routeName,
           path: LiveTimingViewWidget.routePath,
+          requireAuth: true,
           builder: (context, params) => LiveTimingViewWidget(
             eventID: params.getParam(
               'eventID',
@@ -438,6 +476,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: IameRegistrationWidget.routeName,
           path: IameRegistrationWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Driver},
           builder: (context, params) => IameRegistrationWidget(
             eventID: params.getParam(
               'eventID',
@@ -476,6 +516,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: JKRegistrationWidget.routeName,
           path: JKRegistrationWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Driver},
           builder: (context, params) => JKRegistrationWidget(
             eventID: params.getParam(
               'eventID',
@@ -652,16 +694,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ParamType.bool,
             ),
           ),
-        ),
-        FFRoute(
-          name: WeightCheckWidget.routeName,
-          path: WeightCheckWidget.routePath,
-          builder: (context, params) => WeightCheckWidget(
-            eventID: params.getParam(
-              'eventID',
-              ParamType.String,
-            ),
-          ),
         )
       ].map((r) => r.toRoute(appStateNotifier)).toList(),
       observers: ffNavigatorObservers,
@@ -812,6 +844,7 @@ class FFRoute {
     required this.path,
     required this.builder,
     this.requireAuth = false,
+    this.allowedRoles,
     this.asyncParams = const {},
     this.routes = const [],
   });
@@ -819,6 +852,11 @@ class FFRoute {
   final String name;
   final String path;
   final bool requireAuth;
+
+  /// Roles allowed to open this route; null = any logged-in user.
+  /// Enforced by [RoleGate] once the user document is loaded (see
+  /// role_guard.dart). Only meaningful together with [requireAuth].
+  final Set<UserRole>? allowedRoles;
   final Map<String, Future<dynamic> Function(String)> asyncParams;
   final Widget Function(BuildContext, FFParameters) builder;
   final List<GoRoute> routes;
@@ -849,14 +887,14 @@ class FFRoute {
                 )
               : builder(context, ffParams);
           final child = appStateNotifier.loading
-              ? Container(
-                  color: Color(0xFF2E3236),
-                  child: Image.asset(
-                    'assets/images/Copy.png',
-                    fit: BoxFit.contain,
-                  ),
-                )
-              : page;
+              ? _routeLoadingView()
+              : allowedRoles == null
+                  ? page
+                  : RoleGate(
+                      allowedRoles: allowedRoles,
+                      loading: _routeLoadingView(),
+                      child: page,
+                    );
 
           final transitionInfo = state.transitionInfo;
           return transitionInfo.hasTransition
@@ -890,6 +928,16 @@ class FFRoute {
         routes: routes,
       );
 }
+
+/// Loading view shown while auth (and, for role-restricted routes, the user
+/// role) is still loading.
+Widget _routeLoadingView() => Container(
+      color: Color(0xFF2E3236),
+      child: Image.asset(
+        'assets/images/Copy.png',
+        fit: BoxFit.contain,
+      ),
+    );
 
 class TransitionInfo {
   const TransitionInfo({

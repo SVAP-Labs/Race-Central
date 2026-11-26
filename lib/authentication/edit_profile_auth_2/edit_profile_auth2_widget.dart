@@ -1436,6 +1436,10 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
                                 _model.genderDropDownValue != '') ||
                             (valueOrDefault(currentUserDocument?.gender, '') !=
                                     ''))) {
+                      // Keep the user's existing role (Scrutineer stays
+                      // Scrutineer); Driver only when there is none yet.
+                      final roleToSave =
+                          currentUserDocument?.role ?? UserRole.Driver;
                       await AppUsersTable().update(
                         data: {
                           'dob': supaSerialize<DateTime>(_model.datePicked),
@@ -1446,7 +1450,7 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
                           'parentName': _model.parentNameTextController.text,
                           'parentContact':
                               '${_model.textController3.text}-${_model.primarycontactTextFieldTextController.text}',
-                          'role': UserRole.Driver.name,
+                          'role': roleToSave.name,
                           'profileOK': true,
                           'alternate_email':
                               _model.parentemailTextController.text,
@@ -1475,7 +1479,7 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
                                 : currentUserPhoto,
                         lastActiveTime: getCurrentTimestamp,
                         title: _model.dropDownValue,
-                        role: UserRole.Driver,
+                        role: roleToSave,
                         dateOfBirth: _model.datePicked,
                         cuurentAge: functions.calculateAge(_model.datePicked),
                         bloodGroup: _model.bloodDropDownValue,

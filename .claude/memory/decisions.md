@@ -2,6 +2,9 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-11-27 — Weight check screen (`lib/weight_check/`) is not used; delete it.
+- 2026-11-27 — Edit-profile back arrow must not send Scrutineers to the Driver events list — bug, fix it.
+
 - 2026-11-27 — Testing split: qa-reviewer writes unit, component and a few integration/system tests
   with Supabase/Firebase faked (no agent testing against Supabase for now). The user does APK/web app
   testing with official test logins.
@@ -33,7 +36,10 @@ Only things the user has confirmed. Newest first. Format: date — decision — 
   proposed as SQL for the user to apply. — Only one (production) database.
 - 2026-11-26 — Agent memory lives in the repo under `.claude/`. — Versioned, travels with code.
 - 2026-11-26 — Web hosting after the FlutterFlow URL: not decided yet.
-- 2026-11-11 — Edit-profile always writes `role: Driver` to Supabase and Firestore. Intentional.
+- ~~2026-11-11 — Edit-profile always writes `role: Driver`. Intentional.~~ Superseded 2026-11-27: a
+  profile save must keep the user's existing role (Scrutineer stays Scrutineer); Driver only for users
+  without a role (new signups). Note: the `role: Driver` write is in the first-time Create Profile form
+  (`lib/authentication/edit_profile_auth_2/`, used by `auth_2_create_profile`), not the Edit Profile page.
 - 2026-11-11 — Delete Account removes the Firebase Auth user (and Firestore user doc) but keeps the
   Supabase `app_users` row. Intentional: organisers need participant data. If anything, suggest
   soft-delete/anonymisation, never row deletion.

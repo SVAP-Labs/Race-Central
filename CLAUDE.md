@@ -56,8 +56,11 @@ role happens in `lib/pages/landing_splash_screen/landing_splash_screen_widget.da
    unless the task needs it. Any DDL/DML/RLS/function change is written as SQL in `supabase/proposed/`
    with forward + rollback scripts and applied only by the user. Remember the organiser web app shares the
    DB — check impact on it.
-4. **Intentional behaviours (not bugs):** edit-profile always writes `role: Driver`; account delete removes
-   Firebase user but keeps the Supabase `app_users` row (organisers need participant history).
+4. **Roles and profiles:** a profile save must never change an existing role (a Scrutineer stays a
+   Scrutineer). New signups get `Driver`. The Edit Profile page (`auth_2_edit_profile`) doesn't write
+   `role`; the first-time Create Profile form (`edit_profile_auth_2` component) writes it — being changed
+   to keep the existing role (task R7). **Intentional:** account delete removes the Firebase user but keeps
+   the Supabase `app_users` row (organisers need participant history).
 5. **All three platforms.** Code must compile for web, Android and iOS — guard web-only/IO-only APIs
    (`kIsWeb`, conditional imports).
 6. Don't edit Firebase/Google config files (`google-services.json`, `firebase_config.dart`, iOS plist) or

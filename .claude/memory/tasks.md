@@ -36,17 +36,24 @@ Testing writes to production: use only the E5 test accounts/event, never real dr
 ## Safety net (before any refactor)
 | ID | Task | Owner | Status |
 |---|---|---|---|
-| T1 | Unit tests: `custom_functions.dart`, custom actions, models/serialization (no backend) | qa-reviewer | TODO |
+| T1 | Unit tests: `custom_functions.dart`, custom actions, models/serialization (no backend) — 137 tests in `test/unit/` | qa-reviewer | DONE (2026-11-27) |
+| T1e | Seams for custom actions: move pure helpers out of private `_xxx` functions so they can be unit-tested — first `force_update_check` `_isOlder`/`_parse`, gear-serial message formatting, sheet value helpers | flutter-dev → qa-reviewer | TODO |
+| B1 | Suspected bugs found by T1 (pinned as `// BUG?:` in tests, not fixed) — user to decide: (a) `weightStatus` limit 9000 kg vs doc 5000 kg, and "NaN" → OK (used in driver weight row); (b) `isUrlPDF(null)` throws and matches ".pdf" anywhere in URL (used in IAME upload document); (c) `calculateAge` gives negative age for future DOB; (d) `getEntryNumbers` always [] and (e) `formatRacePosition` special codes dead — both unused | user decides → flutter-dev | DECIDE |
 | T1b | Component tests: shared components in `lib/components/`, custom widgets | qa-reviewer | TODO |
-| T1c | Integration tests (`integration_test/`, faked auth + data): route guards per role (Driver / Scrutineer / logged-out) — written with R1 | qa-reviewer | TODO (with R1) |
+| T1c | Route guard tests: `role_guard_test.dart`, `nav_route_table_test.dart` (pins every route's requireAuth/allowedRoles), `nav_guard_router_test.dart` (go_router + fake auth) — 40 tests | qa-reviewer | DONE (2026-11-27) |
 | T1d | Widget/integration tests for DB-heavy screens (registration, scrutiny, sealing) | qa-reviewer | TODO (after S2) |
 | T2 | CI on push: `flutter analyze` + `flutter test` (+ `flutter build web`) | release-platform | TODO |
 
 ## Routing (go_router 12.1.3, 43 routes in `lib/flutter_flow/nav/nav.dart`)
 | ID | Task | Owner | Status |
 |---|---|---|---|
-| R1 | Guards: every route requires login except login, create account, forgot password, terms (D1). Plus one central role redirect (Driver can't open Scrutineer routes and vice versa). Check the post-signup create-profile step and logout still work | flutter-dev | TODO (after T1) |
-| R2 | Turn off `debugLogDiagnostics` outside debug builds | flutter-dev | TODO |
+| R1 | Guards: every route requires login except login, create account, forgot password, terms (D1). Plus one central role redirect (Driver can't open Scrutineer routes and vice versa). Check the post-signup create-profile step and logout still work. Role check runs in the page (role-gate in FFRoute pageBuilder), not in go_router redirect, because the role loads after login | flutter-dev | DONE (2026-11-27), QA PASS; awaiting user manual check M1 |
+| R2 | Turn off `debugLogDiagnostics` outside debug builds | flutter-dev | DONE (2026-11-27) |
+| M1 | User manual check of R1/R6/R7 in Chrome with test logins: login as Driver & Scrutineer (also Google sign-in — watch for getting stuck on Login), logged-out deep link → login → back to page, browser refresh on restricted pages, wrong role by URL bounces home, scrutiny forms opened by Scrutineer still work, signup → create-profile → profile, logged-out public pages. Plus (R6/R7): Scrutineer Profile → Edit Profile → save → back arrow lands on Scrutineer home and role is still Scruitneer; Driver same path → events list; Scrutineer typing `/#/user-events-list` bounces home; new signup has role Driver in Firestore + Supabase | user | TODO |
+| O1 | Ask/check: does the organiser web app assume every `app_users.role` is `Driver`? After R7 it can hold `Scruitneer`/`Sporting` when such a user saves Create Profile (rare path) | user | TODO |
+| R6 | Fix (approved 2026-11-27): Auth2EditProfile back arrow (`auth2_edit_profile_widget.dart:185`) always goes to the Driver events list, also for Scrutineers. Scrutineer → ScruitneerLanding; Driver unchanged. Then tighten `/user-events-list` to `{Driver}` | flutter-dev → qa-reviewer | DONE (2026-11-27), QA PASS; awaiting M1 |
+| R7 | Profile save keeps role (approved 2026-11-27): in `edit_profile_auth2_widget.dart` (~L1449 Supabase `app_users.role`, ~L1478 Firestore `role`) write the existing role (`currentUserDocument?.role`), falling back to Driver only when none. Edit Profile page already doesn't write role — leave it | flutter-dev → qa-reviewer | DONE (2026-11-27), QA PASS; awaiting M1 |
+| W1 | Delete weight check (approved 2026-11-27, not used): `lib/weight_check/`, its route in nav.dart, export in `lib/index.dart`, and `lib/components/driver_weight_row_*` (only used by weight check). `functions.weightStatus` becomes unused (bug B1a then moot) | flutter-dev → qa-reviewer | DONE (2026-11-27), QA PASS; awaiting M1 |
 | R3 | Split the route table into auth / driver / scrutineer route lists; route names as constants | flutter-dev | TODO (after T1) |
 | R4 | Upgrade go_router to current major (together with other dependency upgrades) | release-platform | TODO (after T1, T2) |
 | R5 | Dependency upgrade plan: 89 packages have newer incompatible majors (2026-11-27: go_router 12→18, firebase_* majors, supabase_flutter 2.12→2.18, google_sign_in 6→7, file_picker 10→13…) and pubspec has `dependency_overrides` (device_info_plus, http, intl, uuid, rxdart, webview_flutter*, font_awesome_flutter, page_transition). Upgrade in small groups with analyze + build + user app test; no upgrades before T1 | release-platform | TODO (after T1, T2) |

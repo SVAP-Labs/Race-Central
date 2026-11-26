@@ -1,6 +1,7 @@
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/firebase_storage/storage.dart';
+import '/backend/schema/enums/enums.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_animations.dart';
@@ -181,8 +182,16 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget>
                               size: 24.0,
                             ),
                             onPressed: () async {
-                              context
-                                  .goNamed(UserEventsListPageWidget.routeName);
+                              // Scrutineers return to their own landing page;
+                              // everyone else keeps going to the events list.
+                              if (currentUserDocument?.role ==
+                                  UserRole.Scruitneer) {
+                                context.goNamed(
+                                    ScruitneerLandingWidget.routeName);
+                              } else {
+                                context.goNamed(
+                                    UserEventsListPageWidget.routeName);
+                              }
                             },
                           ),
                         ),

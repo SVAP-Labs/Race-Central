@@ -79,4 +79,3 @@ export '/pages/user_pages/01_vehicle_scrutiny_pages/two_wheeler_scrutiny/two_whe
     show TwoWheelerScrutinyWidget;
 export '/pages/user_pages/01_vehicle_scrutiny_pages/onemake4_w_scrutiny_form/onemake4_w_scrutiny_form_widget.dart'
     show Onemake4WScrutinyFormWidget;
-export '/weight_check/weight_check_widget.dart' show WeightCheckWidget;

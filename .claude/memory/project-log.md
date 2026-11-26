@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-27 — T1, T1c, R1, R2, R6, R7, W1 (uncommitted; user reviews + commits)
+- T1/T1c (qa-reviewer): 182 unit/widget/router tests in `test/unit/` — custom functions, serialization,
+  enums, structs, a pure custom action, role guard, pinned route table, go_router guard flows. No backend.
+- R1/R2 (flutter-dev): login required on all routes except `/`, login, create-account, forgot-password,
+  terms; per-route `allowedRoles` enforced by new `lib/flutter_flow/nav/role_guard.dart` (`RoleGate` in
+  FFRoute pageBuilder; waits for the Firestore role, 10 s timeout, denied → '/'); `debugLogDiagnostics`
+  debug-only.
+- R6: Edit Profile back arrow → Scrutineer home for Scrutineers; `/user-events-list` now Driver-only.
+- R7: first-time Create Profile save keeps existing role (Driver only if none), Firestore + Supabase.
+- W1: deleted `lib/weight_check/` + `lib/components/driver_weight_row_*`; `weightStatus` now unused.
+- Verified: 182/182 tests pass; analyze 0 errors / 72 warnings / 6 infos (baseline). QA PASS twice.
+- Follow-ups: user manual check M1; O1 (organiser web app and app_users.role); B1 bug decisions; T1e.
+
 ## 2026-11-27 — Decisions D1/D2/D4, test environment tasks
 - Recorded decisions; reworked S3–S5 to "shared sections, separate championship forms"; added S0
   field matrix and Consolidation rules in CLAUDE.md.

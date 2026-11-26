@@ -1,0 +1,89 @@
+# Race Central — task list
+
+Single source for "what's next". Read this first when resuming work. Update it whenever a task is
+added, started, finished or decided. Status: `DECIDE` (needs user decision) · `TODO` · `DOING` ·
+`DONE (date)` · `DEFERRED`. Owner = agent that does the work; `qa-reviewer` reviews every code task.
+
+## Decisions needed from the user
+| ID | Decision | Notes |
+|---|---|---|
+| D3 | Web hosting after the FlutterFlow URL | Undecided |
+| D5 | Long-term split of Firestore vs Supabase data | Roles + users live in Firestore today |
+| D7 | Is FlutterFlow export into a feature frozen once its restructure starts? | Asked 2026-11-27 with D2; assume yes per feature until told otherwise |
+
+Decided 2026-11-27: D1 (only login, create account, forgot password, terms are public), D2 (go step by
+step), D4 (no dark mode — light only), D6 (no separate test DB — test in production with test
+accounts). See `decisions.md`.
+
+## Local test ("sim") environment — do first
+Checked 2026-11-27 on the Windows PC: Chrome ✔, Android emulator `Pixel_6_API_Test` ✔, Node 22 ✔,
+Firebase CLI 14.15 ✔, Supabase CLI 2.101 ✔, Docker ✘. Flutter is FlutterFlow's bundled SDK
+(`AppData\Roaming\FlutterFlow\flutterflow\flutter`, channel "user-branch"). Android SDK 34 installed but
+app compiles against SDK 36; licences not accepted; `java` on PATH is JDK 11 (AGP 8.11 needs JDK 17+).
+
+| ID | Task | Owner | Status |
+|---|---|---|---|
+| E1 | Use the existing official Flutter clone at `C:\Installation\flutter` (was 3.35.7, not on PATH): `git checkout 3.47.6` to match FlutterFlow's SDK, put its `bin` on PATH instead of FlutterFlow's; same version on the Mac. Upgrade to latest stable (3.50.1 on 2026-11-27) later as a deliberate task with R4 | user | DONE (2026-11-27) on Windows; Mac still to match |
+| E2 | Android toolchain: install `platforms;android-36` + `build-tools;36.0.0` (sdkmanager), accept licences; then `flutter doctor` clean. JDK already OK: Flutter `jdk-dir` = `C:\Program Files\Java\jdk-17` | user | DONE (2026-11-27) |
+| E2b | Optional: add a recent emulator image (API 35/36) — current AVDs `Pixel_6_API_Test` / `Nexus_10_API_30` both use the Android 11 (API 30) image | user | TODO (optional) |
+| E5 | Official test logins (≥1 Driver, ≥1 Scrutineer) + a test event, for the user's APK/web testing. Credentials kept by the user (password manager), never in the repo or memory. Agents don't use them | user | TODO |
+| E6 | One-command run: VS Code launch configs for Chrome and the Android emulator | release-platform | TODO (after E1–E2) |
+| E7 | iOS Simulator on the Mac | user | TODO |
+| E3/E4 | Separate test DB + test/live switch in code | — | DEFERRED (D6: no test copy for now) |
+
+Testing writes to production: use only the E5 test accounts/event, never real drivers or live events.
+
+## Safety net (before any refactor)
+| ID | Task | Owner | Status |
+|---|---|---|---|
+| T1 | Unit tests: `custom_functions.dart`, custom actions, models/serialization (no backend) | qa-reviewer | TODO |
+| T1b | Component tests: shared components in `lib/components/`, custom widgets | qa-reviewer | TODO |
+| T1c | Integration tests (`integration_test/`, faked auth + data): route guards per role (Driver / Scrutineer / logged-out) — written with R1 | qa-reviewer | TODO (with R1) |
+| T1d | Widget/integration tests for DB-heavy screens (registration, scrutiny, sealing) | qa-reviewer | TODO (after S2) |
+| T2 | CI on push: `flutter analyze` + `flutter test` (+ `flutter build web`) | release-platform | TODO |
+
+## Routing (go_router 12.1.3, 43 routes in `lib/flutter_flow/nav/nav.dart`)
+| ID | Task | Owner | Status |
+|---|---|---|---|
+| R1 | Guards: every route requires login except login, create account, forgot password, terms (D1). Plus one central role redirect (Driver can't open Scrutineer routes and vice versa). Check the post-signup create-profile step and logout still work | flutter-dev | TODO (after T1) |
+| R2 | Turn off `debugLogDiagnostics` outside debug builds | flutter-dev | TODO |
+| R3 | Split the route table into auth / driver / scrutineer route lists; route names as constants | flutter-dev | TODO (after T1) |
+| R4 | Upgrade go_router to current major (together with other dependency upgrades) | release-platform | TODO (after T1, T2) |
+| R5 | Dependency upgrade plan: 89 packages have newer incompatible majors (2026-11-27: go_router 12→18, firebase_* majors, supabase_flutter 2.12→2.18, google_sign_in 6→7, file_picker 10→13…) and pubspec has `dependency_overrides` (device_info_plus, http, intl, uuid, rxdart, webview_flutter*, font_awesome_flutter, page_transition). Upgrade in small groups with analyze + build + user app test; no upgrades before T1 | release-platform | TODO (after T1, T2) |
+| Q1 | Clean up the 72 analyzer warnings (dead code, unused variables, unnecessary null checks) — behaviour-neutral | flutter-dev | TODO (low priority) |
+
+## Restructure (step by step — never big-bang; follow "Consolidation rules" in CLAUDE.md)
+| ID | Task | Owner | Status |
+|---|---|---|---|
+| S0 | Field matrix for each consolidation target: per variant, list every field, validation, default, Supabase write and PDF/Excel output — user signs off before S3–S5 | supabase-data + flutter-dev | TODO (after T1) |
+| S1 | Target layout: `lib/core/` (router, theme, auth, supabase client), `lib/features/<feature>/{data,ui}`, `lib/shared/widgets/`; move files without logic changes, one feature per step | flutter-dev | TODO (after T1) |
+| S2 | Repository per domain (registration, scrutiny, sealing, weighment, events/results) replacing the 163 direct `XxxTable()` calls in 44 widget files | supabase-data + flutter-dev | TODO (after S1) |
+| S3 | Registration: **keep one form per championship (IAME, JK, MECO, …)** — their data needs differ (racing collects much more than karting). Extract the shared sections (driver details, licence, gear serials, documents, payment, submit/validation) into reusable widgets; each championship form is composed of shared sections + its own sections. Adding a championship = composing sections, not copying a 10k-line page | flutter-dev → ui-designer | TODO (after S0, S2) |
+| S4 | Vehicle scrutiny (kart / touring / open-wheel / two-wheeler / one-make 4W, ~34k lines, ~80% identical): same approach — shared sections + per-vehicle-type sections; merge into one config-driven form only where S0 proves the variants are truly identical | flutter-dev → ui-designer | TODO (after S0) |
+| S5 | Driver scrutiny (adult / kart / two-wheel, ~11.6k lines): same approach as S4 | flutter-dev → ui-designer | TODO (after S0) |
+| S6 | Split `karting_sealing_widget.dart` (14.8k lines) into components | flutter-dev | TODO (after T1) |
+| S7 | Remove FlutterFlow runtime pieces (`flutter_flow/` helpers, FF serialization) once nothing uses them | flutter-dev | TODO (last) |
+
+## UI
+| ID | Task | Owner | Status |
+|---|---|---|---|
+| U1 | Define spacing, radii and shared components in `design-system.md` (proposal → user approval) | ui-designer | TODO |
+| U2 | Replace ~510 hard-coded colours with theme tokens, screen by screen (prefer screens being restructured anyway) | ui-designer | TODO (after U1) |
+
+## Platform / release
+| ID | Task | Owner | Status |
+|---|---|---|---|
+| P2 | After the first `pod install` on the Mac, commit `ios/Podfile.lock` | user | TODO |
+| P3 | Set up web hosting | release-platform | DECIDE (D3) |
+
+## Deferred
+| ID | Task | Status |
+|---|---|---|
+| X1 | Supabase table security: Firebase→Supabase auth bridge, real RLS, SECURITY DEFINER fixes | DEFERRED (user, 2026-11-27) |
+| L1 | Delete legacy organiser pages (`s_o_m_pages`, `admin_pages`, `UserRole.Sporting` flows) | DEFERRED (user schedules) |
+
+## Done
+| ID | Task | Date |
+|---|---|---|
+| — | Claude Code setup: CLAUDE.md, agents, /orchestrate, memory, settings, .gitignore | 2026-11-27 |
+| D4 | Dark mode not needed. No code change: `main.dart` defines no `darkTheme`, so the app already always renders the light theme | 2026-11-27 |

@@ -1,0 +1,156 @@
+# Race Central — project context
+
+Motorsport event app (karting, two-wheeler, touring, open-wheel, one-make series). Originally built in
+FlutterFlow; now being developed directly in Flutter with Claude Code. Targets: **Web, Android, iOS**.
+Currently used mainly as a web app (still served from the FlutterFlow URL).
+
+## Users (only two)
+- **Driver** — registers for events (generic, IAME, JK, MECO flows), fills driver + vehicle scrutiny
+  details, views timetable/schedule, regulations, noticeboard, entry lists, results, live timing, streaming.
+- **Scrutineer** — opens an event and runs scrutiny: driver/kart/vehicle checks, engine sealing, seal
+  summary, weighment / weight check, scrutiny & weighment sheets (PDF/Excel).
+
+Organiser features moved to a **separate organiser web app (not in this repo) that shares the same
+Supabase database**. Organiser-era code here (`lib/pages/s_o_m_pages/`, `lib/pages/admin_pages/`,
+`UserRole.Sporting`, `organisers`/`organiser_users` usage) is **legacy and will be deleted later: don't
+extend, polish or refactor it, and don't delete it until the user schedules that**.
+
+Role is stored in Firestore `users.role` (`UserRole` enum: `Driver`, `Scruitneer`, `Sporting`). Routing by
+role happens in `lib/pages/landing_splash_screen/landing_splash_screen_widget.dart`. The misspelling
+`Scruitneer` is in stored data and enums — never "fix" it in values that are persisted or compared.
+
+## Stack
+- Flutter (local 3.47.6), Dart SDK `>=3.0.0 <4.0.0`, `go_router` 12, `provider` (`FFAppState`), per-page
+  `*_model.dart` + `*_widget.dart` pairs (FlutterFlow pattern).
+- **Firebase** project `race-control-01-2026`: Auth (email/password + Google), Firestore (`users`,
+  `app_version`, support records — see `lib/backend/schema/`), Storage, Cloud Functions
+  (`firebase/functions/`), Performance.
+- **Supabase** project `RaceControl_26` (ref `rapbhkvgkjmcmlbamwlz`, ap-south-1) holds all event data
+  (~49 public tables: events, event_registrations, driver_scrutiny, kart_scrutiny_check, ks_karting_checks*,
+  sealing, engine_seals, tyre_lots, race_results, race_schedule, …). Client: `lib/backend/supabase/`
+  (`SupaFlow`, one Dart class per table in `database/tables/`). The app uses the **anon key**; Supabase does
+  not know who the Firebase user is. Project `TestProject` (inactive) is unused.
+
+## Layout
+| Path | What |
+|---|---|
+| `lib/main.dart` | init: Firebase → Supabase → `FFAppState` |
+| `lib/flutter_flow/` | FlutterFlow runtime: theme, widgets, util, `nav/nav.dart` (all routes) |
+| `lib/auth/`, `lib/authentication/` | Firebase auth + login/profile screens |
+| `lib/pages/user_pages/` | Driver screens (incl. `iame_pages`, `jk_pages`, `meco_pages`, scrutiny forms) |
+| `lib/pages/scruitneer_pages/` | Scrutineer screens (scrutiny, sealing, seal summary, weighment) |
+| `lib/weight_check/` | Scrutineer weight check |
+| `lib/custom_code/` | hand-written actions (PDF/Excel sheets, entry lists, force-update) and widgets |
+| `lib/backend/` | Supabase tables, Firestore schema, API calls, cloud function wrappers |
+| `firebase/` | rules, indexes, cloud functions |
+
+## Non-negotiable rules
+1. **Keep the brand, raise the polish.** Keep the existing colours (gold + blue) and never turn screens
+   monochrome/grey. UI must be uniform: use `FlutterFlowTheme` tokens and shared components as described in
+   `.claude/memory/design-system.md` — no new hard-coded colours or ad-hoc text styles. Palette/font
+   changes or whole-screen redesigns need user approval first.
+2. **Refactors keep behaviour the same.** Generated FlutterFlow code may be refactored, but properly, and
+   without changing existing core functionality (registration, scrutiny, sealing, weighment, results,
+   auth/routing). Behaviour changes only when the user asks for them.
+3. **Supabase prod is read-only for agents.** Schema reads and `SELECT` only; never read personal row data
+   unless the task needs it. Any DDL/DML/RLS/function change is written as SQL in `supabase/proposed/`
+   with forward + rollback scripts and applied only by the user. Remember the organiser web app shares the
+   DB — check impact on it.
+4. **Intentional behaviours (not bugs):** edit-profile always writes `role: Driver`; account delete removes
+   Firebase user but keeps the Supabase `app_users` row (organisers need participant history).
+5. **All three platforms.** Code must compile for web, Android and iOS — guard web-only/IO-only APIs
+   (`kIsWeb`, conditional imports).
+6. Don't edit Firebase/Google config files (`google-services.json`, `firebase_config.dart`, iOS plist) or
+   signing setup without asking. Never commit secrets or keystores.
+
+7. **Manual testing happens in production** (user decision 2026-11-27; no test copy of the DB). Every
+   local run uses PROD Supabase + Firebase. The user tests with the official test logins and a test event
+   (task E5), never with real drivers' registrations or live events. Agents never write to the DB
+   (rule 3) and never test against Supabase/Firebase — see "Testing split".
+
+## Testing split (user decision 2026-11-27)
+- **Agents (`qa-reviewer`) — code-level tests only, no real backends:** unit tests (custom functions,
+  custom actions, models, serialization), component/widget tests, and a few integration/system tests
+  (`integration_test`, e.g. routing + guards, key flows). Supabase and Firebase are always faked/mocked —
+  agent tests never call Supabase or Firebase.
+- **User — app testing:** APK on the emulator/phone and the web build, against production, with the
+  official test logins. Agents don't hold or use these logins.
+- Screens that call `XxxTable()` directly can't be faked cleanly; their widget/integration tests come after
+  the repository layer (task S2). Until then, test logic, components and routing.
+
+## Consolidation rules (registration, scrutiny, sealing)
+- Championship forms stay separate (IAME, JK, MECO, …) because each collects different data; share
+  **sections/widgets and logic**, not one giant form.
+- Before consolidating: build a field matrix (fields, validations, defaults, Supabase writes, PDF/Excel
+  output per variant) and get user sign-off.
+- Add tests that pin each variant's current behaviour *before* changing it; after the change the same
+  tests must pass unchanged.
+- One variant at a time; old and new must write identical data for the same input.
+- Light theme only — no dark mode (user decision 2026-11-27).
+
+## Branches & FlutterFlow exports
+- `migration_to_flutter` — **the working branch**; all Claude Code development happens here.
+- `flutterflow` — FlutterFlow export branch (user exports here occasionally). Being retired; never develop on it.
+- The user reviews and commits changes themselves — don't commit unless asked.
+- The user may ask to bring specific commits from `flutterflow` into the working branch. Cherry-pick only
+  the commits named, resolve conflicts in favour of hand-written work unless told otherwise, and report
+  every conflict resolved (owned by `release-platform`).
+
+## Commands
+```
+flutter pub get
+flutter analyze
+flutter test
+flutter run -d chrome
+flutter build web
+flutter build apk            # / appbundle
+```
+**iOS:** code is changed on this Windows machine; the user builds on their Mac:
+```
+git pull                      # on the Mac, branch migration_to_flutter
+flutter pub get
+cd ios && pod install && cd ..
+open ios/Runner.xcworkspace   # workspace, not .xcodeproj; sign + archive in Xcode
+```
+Keep the Flutter version the same on both machines. iOS-only changes (Info.plist permissions, Podfile,
+entitlements) can be edited here but are only verified on the Mac — say so when reporting.
+
+## Known risks (verified 2026-11-26)
+- **Supabase RLS is effectively off:** every policy is `USING (true)` for `anon`/`public`, so anyone with
+  the anon key (shipped in the web bundle) can read/write every table, incl. `app_users` and
+  `registration_payments`. Root cause: Firebase Auth is not bridged to Supabase. A real fix needs Supabase
+  third-party auth (Firebase JWT) + per-role policies, coordinated with the organiser web app.
+  **Deferred by the user (2026-11-27): don't work on Supabase table security until asked.** Don't make it
+  worse either (no new open tables/RPCs).
+- Security advisor: `view_pdf_entry_lists` is SECURITY DEFINER; 7 SECURITY DEFINER RPCs executable by
+  `anon`; 26 functions with mutable `search_path`; 4 tables with RLS but no policy (`cars`,
+  `race_control`, `stewards_cases`, `event_registrations_registered_at_backup`).
+- No real tests (only default `test/widget_test.dart`).
+- UI inconsistency: ~510 hard-coded colours in ~50 UI files (see design-system.md).
+
+## Open decisions
+- Web hosting after leaving the FlutterFlow URL (undecided).
+- Long-term split of Firestore vs Supabase data.
+
+## Agents and orchestration
+The **main Claude Code session is the master orchestrator** (sub-agents can't start other agents). For
+multi-step work, run `/orchestrate <task>`; small single-area tasks can be done directly.
+
+| Agent | Owns |
+|---|---|
+| `ui-designer` | look & feel: theme/tokens, shared components, layout polish, responsive, accessibility, `design-system.md` |
+| `flutter-dev` | behaviour: features, navigation, state, data binding, custom code, refactoring generated code |
+| `supabase-data` | schema knowledge, queries, Dart table classes, RLS/migration proposals |
+| `qa-reviewer` | tests, review of every code change, regression + 3-platform checks |
+| `release-platform` | builds, platform config, Firebase, hosting/store deployment, FlutterFlow cherry-picks |
+
+## Memory (in repo, committed)
+- `.claude/memory/tasks.md` — **the task list: read first when resuming; keep statuses current.**
+- `.claude/memory/decisions.md` — confirmed decisions and intentional behaviours.
+- `.claude/memory/project-log.md` — dated log of what changed and why (newest first).
+- `.claude/memory/design-system.md` — UI tokens, components and patterns (owned by `ui-designer`).
+- `.claude/agent-memory/<agent>/MEMORY.md` — each agent's own learned facts.
+
+Read the relevant memory before starting; update it when you learn something durable. Store facts, not
+narration; use absolute dates; correct or delete entries that turn out wrong. Never store secrets or
+personal user data in memory.

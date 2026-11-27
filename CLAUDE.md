@@ -8,7 +8,7 @@ Currently used mainly as a web app (still served from the FlutterFlow URL).
 - **Driver** — registers for events (generic, IAME, JK, MECO flows), fills driver + vehicle scrutiny
   details, views timetable/schedule, regulations, noticeboard, entry lists, results, live timing, streaming.
 - **Scrutineer** — opens an event and runs scrutiny: driver/kart/vehicle checks, engine sealing, seal
-  summary, weighment / weight check, scrutiny & weighment sheets (PDF/Excel).
+  summary, weighment sheets, scrutiny sheets (PDF/Excel). (Weight check screen deleted 2026-11-27.)
 
 Organiser features moved to a **separate organiser web app (not in this repo) that shares the same
 Supabase database**. Organiser-era code here (`lib/pages/s_o_m_pages/`, `lib/pages/admin_pages/`,
@@ -35,14 +35,21 @@ role happens in `lib/pages/landing_splash_screen/landing_splash_screen_widget.da
 | Path | What |
 |---|---|
 | `lib/main.dart` | init: Firebase → Supabase → `FFAppState` |
-| `lib/flutter_flow/` | FlutterFlow runtime: theme, widgets, util, `nav/nav.dart` (all routes) |
+| `lib/flutter_flow/` | FlutterFlow runtime: theme, widgets, util, `nav/nav.dart` (all routes), `nav/role_guard.dart` (role check) |
 | `lib/auth/`, `lib/authentication/` | Firebase auth + login/profile screens |
 | `lib/pages/user_pages/` | Driver screens (incl. `iame_pages`, `jk_pages`, `meco_pages`, scrutiny forms) |
 | `lib/pages/scruitneer_pages/` | Scrutineer screens (scrutiny, sealing, seal summary, weighment) |
-| `lib/weight_check/` | Scrutineer weight check |
 | `lib/custom_code/` | hand-written actions (PDF/Excel sheets, entry lists, force-update) and widgets |
 | `lib/backend/` | Supabase tables, Firestore schema, API calls, cloud function wrappers |
 | `firebase/` | rules, indexes, cloud functions |
+
+## Routing & access (R1, 2026-11-27)
+- Every route needs login except `/`, `/Login`, `/create-account`, `/forgot-password`, `/termsandconditions`.
+- Per-route `allowedRoles` on `FFRoute` (null = any logged-in user), enforced by `RoleGate` in
+  `lib/flutter_flow/nav/role_guard.dart` — it waits for the Firestore role (10 s timeout), denied → `/`
+  (splash routes the user to their own home). Not done in go_router `redirect`: the role loads after login.
+- New routes must declare `requireAuth`/`allowedRoles`; the pinned table in
+  `test/unit/flutter_flow/nav/nav_route_table_test.dart` must be updated with them.
 
 ## Non-negotiable rules
 1. **Keep the brand, raise the polish.** Keep the existing colours (gold + blue) and never turn screens
@@ -58,8 +65,8 @@ role happens in `lib/pages/landing_splash_screen/landing_splash_screen_widget.da
    DB — check impact on it.
 4. **Roles and profiles:** a profile save must never change an existing role (a Scrutineer stays a
    Scrutineer). New signups get `Driver`. The Edit Profile page (`auth_2_edit_profile`) doesn't write
-   `role`; the first-time Create Profile form (`edit_profile_auth_2` component) writes it — being changed
-   to keep the existing role (task R7). **Intentional:** account delete removes the Firebase user but keeps
+   `role`; the first-time Create Profile form (`edit_profile_auth_2` component) writes the existing role,
+   Driver only if none (R7, 2026-11-27). **Intentional:** account delete removes the Firebase user but keeps
    the Supabase `app_users` row (organisers need participant history).
 5. **All three platforms.** Code must compile for web, Android and iOS — guard web-only/IO-only APIs
    (`kIsWeb`, conditional imports).
@@ -128,7 +135,7 @@ entitlements) can be edited here but are only verified on the Mac — say so whe
 - Security advisor: `view_pdf_entry_lists` is SECURITY DEFINER; 7 SECURITY DEFINER RPCs executable by
   `anon`; 26 functions with mutable `search_path`; 4 tables with RLS but no policy (`cars`,
   `race_control`, `stewards_cases`, `event_registrations_registered_at_backup`).
-- No real tests (only default `test/widget_test.dart`).
+- Test suite: 182 code-level tests in `test/unit/` (no backend). DB-heavy screens untested until S2.
 - UI inconsistency: ~510 hard-coded colours in ~50 UI files (see design-system.md).
 
 ## Open decisions
@@ -146,6 +153,19 @@ multi-step work, run `/orchestrate <task>`; small single-area tasks can be done 
 | `supabase-data` | schema knowledge, queries, Dart table classes, RLS/migration proposals |
 | `qa-reviewer` | tests, review of every code change, regression + 3-platform checks |
 | `release-platform` | builds, platform config, Firebase, hosting/store deployment, FlutterFlow cherry-picks |
+
+**Domain representatives** (advise + verify, never edit app code; one per championship family, because a
+family shares one entry form):
+
+| Agent | Represents | Event type → form |
+|---|---|---|
+| `meco-championship` | MECO Motorsports: MECO Meritus Cup, Rotax / Indian National Karting Championship (RMC) | `Karting` → `meco_pages` |
+| `iame-championship` | RA Motorsports: IAME Series India, IAME Winter Cup | `Karting_IAME` → `iame_pages` |
+| `jk-championship` | JK Tyre Motorsports: Indian National Car Racing Championship (F4, touring, Levitas Cup, Royal Enfield 2W), JK Tyre Racing Festival | `Racing` → `jk_pages` |
+| `scrutineer` | Scrutineer user, all championships: scrutiny, sealing, seal summary, weighment, **printable sheet content spec** | — |
+
+Their knowledge lives in `.claude/agent-memory/<agent>/` (categories, form flow, writes, field matrix,
+sheet spec). RPPL (Indian Racing Festival) is not onboarded — no agent until the user says so.
 
 ## Memory (in repo, committed)
 - `.claude/memory/tasks.md` — **the task list: read first when resuming; keep statuses current.**

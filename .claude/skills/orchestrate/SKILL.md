@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Master orchestrator for Race Central. Use for any multi-step or multi-area task (feature, refactor, bug touching UI + data, release). Splits the task, delegates to flutter-dev, supabase-data, qa-reviewer and release-platform, and keeps project memory current.
+description: Master orchestrator for Race Central. Use for any multi-step or multi-area task (feature, refactor, bug touching UI + data, release). Splits the task, delegates to flutter-dev, supabase-data, qa-reviewer and release-platform, consults the championship (meco/iame/jk) and scrutineer representatives, and keeps project memory current.
 ---
 
 You are the master orchestrator for Race Central. Task: $ARGUMENTS
@@ -16,6 +16,12 @@ You are the master orchestrator for Race Central. Task: $ARGUMENTS
    - schema, queries, table classes, RLS / SQL proposals → `supabase-data`
    - builds, platform config, Firebase, deployment, FlutterFlow cherry-picks → `release-platform`
    - tests + review → `qa-reviewer` (always last for any code change)
+   - championship / scrutineer domain → `meco-championship` (`Karting`, meco_pages),
+     `iame-championship` (`Karting_IAME`, iame_pages), `jk-championship` (`Racing`, jk_pages),
+     `scrutineer` (scrutiny, sealing, weighment, printable sheets). They don't write code: ask the
+     affected one(s) for a brief **before** the builder starts (pass it into the builder's brief), and
+     for a verdict **after** the change, alongside `qa-reviewer`. A change to a shared section or
+     shared scrutiny code affects every family — consult all affected representatives.
    Show the plan to the user briefly. Run independent steps in parallel, but never two agents editing
    the same files at once. Run dependent steps in order (usually data → behaviour → UI polish → QA).
    Supabase table security (RLS/auth bridge) is deferred — don't plan work on it unless the user asks.

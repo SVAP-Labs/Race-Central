@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-27 — Championship + scrutineer representative agents
+- Added `.claude/agents/{meco-championship,iame-championship,jk-championship,scrutineer}.md` (advise +
+  verify, no app-code edits) with knowledge files in `.claude/agent-memory/<agent>/MEMORY.md`, seeded
+  from code + read-only queries on `race_championship`, `championship_categories`, `event_categories`.
+  Scrutineer also has `printable-sheets.md` (content spec, waiting for user's details — task SC1).
+- Wired into CLAUDE.md agent table and `/orchestrate` (brief before build, verdict after).
+- RPPL on hold; no agent. S0 field matrices now owned by the championship agents.
+
 ## 2026-11-27 — T1, T1c, R1, R2, R6, R7, W1 (uncommitted; user reviews + commits)
 - T1/T1c (qa-reviewer): 182 unit/widget/router tests in `test/unit/` — custom functions, serialization,
   enums, structs, a pure custom action, role guard, pinned route table, go_router guard flows. No backend.

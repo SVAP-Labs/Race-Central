@@ -2,6 +2,14 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-11-27 — Domain representative agents, one per championship family (a family shares one entry
+  form): `meco-championship`, `iame-championship`, `jk-championship`, plus `scrutineer`. They advise and
+  verify, they don't write app code. RPPL not onboarded — on hold, no agent.
+- 2026-11-27 — MECO Meritus Cup categories: MicroMAX, MiniMAX, OK-Junior, SeniorMAX. Rotax (RMC):
+  MicroMAX, MiniMAX, JuniorMAX, SeniorMAX. IAME categories in the DB are correct. Messy DB data
+  (legacy names, typos, missing `category_type`) is known and accepted — don't clean up unless asked.
+- 2026-11-27 — All scrutineer work stays in this app; nothing scrutineer-side in the organiser web app.
+  The `scrutineer` agent also owns the printable scrutiny sheet content (user supplies details).
 - 2026-11-27 — Weight check screen (`lib/weight_check/`) is not used; delete it.
 - 2026-11-27 — Edit-profile back arrow must not send Scrutineers to the Driver events list — bug, fix it.
 

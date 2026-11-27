@@ -4,6 +4,17 @@ Single source for "what's next". Read this first when resuming work. Update it w
 added, started, finished or decided. Status: `DECIDE` (needs user decision) · `TODO` · `DOING` ·
 `DONE (date)` · `DEFERRED`. Owner = agent that does the work; `qa-reviewer` reviews every code task.
 
+## ▶ Resume here (state at end of 2026-11-27)
+- **Uncommitted work in the tree** (user reviews + commits; part already staged by the user): T1, T1c,
+  R1, R2, R6, R7, W1 — see project-log 2026-11-27. Proof: 182/182 tests pass; `flutter analyze` 0 errors /
+  72 warnings / 6 infos (baseline). QA PASS.
+- **Environment ready:** Flutter 3.47.6 from `C:\Installation\flutter` (on PATH), Android SDK 36,
+  emulator `Pixel_6_API_Test`; app runs in Chrome. Testing against PROD with test logins only.
+- **Waiting on the user:** M1 manual Chrome check; O1 (organiser web app vs `app_users.role`);
+  B1 bug decisions (b `isUrlPDF`, c `calculateAge`); E5 test logins; D3 web hosting.
+- **Next suggested work:** T2 (CI: analyze + test on push) → S0 (field matrix before consolidation) →
+  T1e (testable seams in custom actions) → U1 (design-system proposal).
+
 ## Decisions needed from the user
 | ID | Decision | Notes |
 |---|---|---|
@@ -62,7 +73,8 @@ Testing writes to production: use only the E5 test accounts/event, never real dr
 ## Restructure (step by step — never big-bang; follow "Consolidation rules" in CLAUDE.md)
 | ID | Task | Owner | Status |
 |---|---|---|---|
-| S0 | Field matrix for each consolidation target: per variant, list every field, validation, default, Supabase write and PDF/Excel output — user signs off before S3–S5 | supabase-data + flutter-dev | TODO (after T1) |
+| S0 | Field matrix for each consolidation target: per variant, list every field, validation, default, Supabase write and PDF/Excel output — user signs off before S3–S5. Registration matrices kept by the championship agents (`.claude/agent-memory/<family>-championship/field-matrix.md`), scrutiny by `scrutineer` | meco/iame/jk-championship + scrutineer (supabase-data helps) | TODO (after T1) |
+| SC1 | Printable scrutiny sheets: record required content per sheet / championship in `.claude/agent-memory/scrutineer/printable-sheets.md`, then gap list vs. current PDF/Excel/weighment output → code tasks | user supplies details → scrutineer → flutter-dev | TODO (waiting for user's details) |
 | S1 | Target layout: `lib/core/` (router, theme, auth, supabase client), `lib/features/<feature>/{data,ui}`, `lib/shared/widgets/`; move files without logic changes, one feature per step | flutter-dev | TODO (after T1) |
 | S2 | Repository per domain (registration, scrutiny, sealing, weighment, events/results) replacing the 163 direct `XxxTable()` calls in 44 widget files | supabase-data + flutter-dev | TODO (after S1) |
 | S3 | Registration: **keep one form per championship (IAME, JK, MECO, …)** — their data needs differ (racing collects much more than karting). Extract the shared sections (driver details, licence, gear serials, documents, payment, submit/validation) into reusable widgets; each championship form is composed of shared sections + its own sections. Adding a championship = composing sections, not copying a 10k-line page | flutter-dev → ui-designer | TODO (after S0, S2) |

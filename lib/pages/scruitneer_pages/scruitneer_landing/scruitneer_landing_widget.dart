@@ -1,3 +1,5 @@
+import '/auth/firebase_auth/auth_util.dart';
+import '/backend/supabase/scrutineer_access.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -29,6 +31,7 @@ class ScruitneerLandingWidget extends StatefulWidget {
 
 class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
   late ScruitneerLandingModel _model;
+  late final Future<List<EventsRow>> _eventsFuture;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -36,6 +39,9 @@ class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
   void initState() {
     super.initState();
     _model = createModel(context, () => ScruitneerLandingModel());
+    // Only events of the organisers this user scrutinises for (OA1 step A).
+    // Loaded once per page open, not on every rebuild.
+    _eventsFuture = scrutineerEvents(currentUserUid);
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -50,12 +56,7 @@ class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<EventsRow>>(
-      future: EventsTable().queryRows(
-        queryFn: (q) => q.eqOrNull(
-          'is_public',
-          true,
-        ),
-      ),
+      future: _eventsFuture,
       builder: (context, snapshot) {
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
@@ -127,6 +128,23 @@ class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
                             builder: (context) {
                               final upComingEvents =
                                   scruitneerLandingEventsRowList.toList();
+                              if (upComingEvents.isEmpty) {
+                                return Padding(
+                                  padding: EdgeInsetsDirectional.fromSTEB(
+                                      0.0, 48.0, 0.0, 0.0),
+                                  child: Text(
+                                    'No events to scrutinise yet.\nIf you expected one, ask the organiser to add you as Scrutineer in the organiser app.',
+                                    textAlign: TextAlign.center,
+                                    style: FlutterFlowTheme.of(context)
+                                        .bodyMedium
+                                        .override(
+                                          color: FlutterFlowTheme.of(context)
+                                              .secondaryText,
+                                          letterSpacing: 0.0,
+                                        ),
+                                  ),
+                                );
+                              }
 
                               return ListView.separated(
                                 padding: EdgeInsets.fromLTRB(

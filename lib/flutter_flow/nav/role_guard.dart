@@ -63,6 +63,34 @@ UserRoleSource? debugRoleSourceOverride;
 /// unknown (e.g. the Firestore user document does not exist).
 const kRoleGateLoadTimeout = Duration(seconds: 10);
 
+/// Waits until [source] has loaded the user document. Completes `true` as soon
+/// as it is loaded (immediately if it already is), or `false` after [timeout].
+Future<bool> waitForUserLoaded(
+  UserRoleSource source, {
+  Duration timeout = kRoleGateLoadTimeout,
+}) async {
+  if (source.isLoaded()) {
+    return true;
+  }
+  final loaded = Completer<bool>();
+  final sub = source.changes.listen((_) {
+    if (!loaded.isCompleted && source.isLoaded()) {
+      loaded.complete(true);
+    }
+  });
+  final timer = Timer(timeout, () {
+    if (!loaded.isCompleted) {
+      loaded.complete(source.isLoaded());
+    }
+  });
+  try {
+    return await loaded.future;
+  } finally {
+    timer.cancel();
+    await sub.cancel();
+  }
+}
+
 void _goToSplash(BuildContext context) => GoRouter.of(context).go('/');
 
 /// Shows [child] only when the signed-in user's role is in [allowedRoles].

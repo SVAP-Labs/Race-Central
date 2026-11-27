@@ -2,6 +2,29 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-27 — OA1 step A: scrutineer home filtered by organiser (uncommitted; QA PASS)
+- New `lib/backend/supabase/scrutineer_access.dart`: Firebase uid → `app_users` → `organiser_users`
+  (`scrutiny`/`assistant_scrutineer`) → public events of those organisers. Scrutineer landing uses it
+  (loaded once in initState) + empty-state message. Login/routing/Firestore role unchanged.
+- Verified: 197/197 unit tests (6 new), analyze clean on changed files.
+- Rollout: only 1 of 7 current scrutineers is linked in `organiser_users`; organisers must link the rest
+  (and the test Scrutineer login) before this is deployed. A failed query now shows the spinner until the
+  page is reopened (before: retried silently on rebuild).
+- Final design (user): only role `scrutiny` counts (`assistant_scrutineer` removed); no step B, no
+  temporary scrutineers, no date window. 197/197 tests after the change.
+- Next: next page (user's choice).
+
+## 2026-11-27 — PG page 1: Landing splash screen (uncommitted; QA PASS)
+- Routing waits for the Firestore user doc (`waitForUserLoaded` in `role_guard.dart`, 10 s) instead of a
+  fixed 2 s; on timeout stays on splash (retry button). Min splash 1.5 s; forceUpdateCheck runs in parallel.
+  Events list / Create profile use `go` (no Back to a frozen splash). Organiser/Organiser_Office → sign
+  out → Login. Routing decision extracted to pure `splashDestination` (model file), same order.
+- No visual change (user: colours, layout, animation, tagline stay exactly as they are).
+- Verified: 191/191 unit tests (9 new), analyze baseline unchanged (0 errors / 72 warnings / 6 infos).
+- Behaviour notes: a deleted Firestore user doc now waits 10 s + retry instead of going to Create account;
+  a doc arriving after 10 s needs the retry tap. Awaiting user check (hot restart, Driver + Scrutineer).
+- Next page: user's choice (suggested: Login / Create account / Forgot password).
+
 ## 2026-11-27 — S0 registration field matrices (draft)
 - Championship agents wrote `.claude/agent-memory/{meco,iame,jk}-championship/field-matrix.md` from code
   at 0b4ee9a + read-only config queries. MECO 39 rows, IAME 43, JK 58. No app code changed.

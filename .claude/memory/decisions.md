@@ -2,6 +2,12 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-11-27 — Scrutineer access (final): the Firebase role alone decides who is a scrutineer
+  (`Scruitneer`); no temporary/driver-to-scrutineer switching. A scrutineer sees an organiser's public
+  events only when linked in `organiser_users` with role `scrutiny` (managed in the organiser web app;
+  read-only here). Someone who is both scrutineer and driver uses a separate login (email) for each.
+  Everything else (splash, guards, scrutiny forms) unchanged. No new table; `roles` is only for
+  organiser web pages. Scrutineer home middle tab → history page (later, task SH1).
 - 2026-11-27 — Rejected registrations can't be resubmitted. Upload: one shared image+PDF component for
   the whole project (uniformity); cancelling a picker keeps the previously uploaded file.
 - 2026-11-27 — Agent models: `opus` for flutter-dev and qa-reviewer (behaviour-preserving changes to huge

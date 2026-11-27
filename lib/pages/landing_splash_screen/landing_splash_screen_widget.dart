@@ -1,8 +1,8 @@
 import '/auth/firebase_auth/auth_util.dart';
-import '/backend/schema/enums/enums.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/flutter_flow/nav/role_guard.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/index.dart';
 import 'package:flutter/material.dart';
@@ -41,60 +41,69 @@ class _LandingSplashScreenWidgetState extends State<LandingSplashScreenWidget> {
 
     // On page load action.
     SchedulerBinding.instance.addPostFrameCallback((_) async {
-      await Future.delayed(
-        Duration(
-          milliseconds: 2000,
-        ),
-      );
-      await Future.wait([
-        Future(() async {
-          _model.updateStatus = await actions.forceUpdateCheck(
-            context,
-          );
-          if ((currentUserDocument?.role == UserRole.Driver) &&
-              (currentUserDocument?.dateOfBirth != null)) {
-            if (FFAppState().userChoosenEvent != '') {
-              context.goNamedAuth(
-                UserHomePageWidget.routeName,
-                context.mounted,
-                queryParameters: {
-                  'eventUID': serializeParam(
-                    FFAppState().userChoosenEvent,
-                    ParamType.String,
-                  ),
-                }.withoutNulls,
-              );
-            } else {
-              context.pushNamedAuth(
-                  UserEventsListPageWidget.routeName, context.mounted);
-            }
-          } else if (currentUserDocument?.role == UserRole.Scruitneer) {
-            context.goNamedAuth(
-                ScruitneerLandingWidget.routeName, context.mounted);
-          } else if (currentUserDocument?.role == UserRole.Sporting) {
-            context.goNamedAuth(
-                SportingLandingPageWidget.routeName, context.mounted);
-          } else if (currentUserDocument?.role == null) {
-            context.goNamedAuth(Auth2CreateWidget.routeName, context.mounted);
-          } else if (currentUserDocument?.dateOfBirth == null) {
-            context.pushNamedAuth(
-                Auth2CreateProfileWidget.routeName, context.mounted);
-          } else {
-            GoRouter.of(context).prepareAuthEvent();
-            await authManager.signOut();
-            GoRouter.of(context).clearRedirectLocation();
-          }
-        }),
-        Future(() async {
-          await Future.delayed(
-            Duration(
-              milliseconds: 9000,
-            ),
-          );
-          _model.showRetry = true;
-          safeSetState(() {});
-        }),
+      // "Taking longer ? Tap to login" button, shown ~11 s after opening.
+      Future.delayed(const Duration(milliseconds: 11000), () {
+        _model.showRetry = true;
+        safeSetState(() {});
+      });
+
+      // Show the splash graphics at least 1.5 s, while the user document
+      // (role) loads and the app-version check runs.
+      final results = await Future.wait<Object?>([
+        Future.delayed(const Duration(milliseconds: 1500)),
+        waitForUserLoaded(UserRoleSource.firestore()),
+        actions.forceUpdateCheck(context),
       ]);
+      _model.updateStatus = results[2] as String?;
+      if (!mounted) {
+        return;
+      }
+      // Never route on a profile that hasn't loaded (it would look like "no
+      // role" and send an existing user to Create account). Stay here; the
+      // "Tap to login" button appears.
+      if (results[1] != true) {
+        return;
+      }
+
+      final destination = splashDestination(
+        role: currentUserDocument?.role,
+        hasDateOfBirth: currentUserDocument?.dateOfBirth != null,
+        hasChosenEvent: FFAppState().userChoosenEvent != '',
+      );
+      switch (destination) {
+        case SplashDestination.driverEventHome:
+          context.goNamedAuth(
+            UserHomePageWidget.routeName,
+            context.mounted,
+            queryParameters: {
+              'eventUID': serializeParam(
+                FFAppState().userChoosenEvent,
+                ParamType.String,
+              ),
+            }.withoutNulls,
+          );
+        case SplashDestination.driverEventsList:
+          context.goNamedAuth(
+              UserEventsListPageWidget.routeName, context.mounted);
+        case SplashDestination.scrutineerHome:
+          context.goNamedAuth(
+              ScruitneerLandingWidget.routeName, context.mounted);
+        case SplashDestination.sportingHome:
+          context.goNamedAuth(
+              SportingLandingPageWidget.routeName, context.mounted);
+        case SplashDestination.createAccount:
+          context.goNamedAuth(Auth2CreateWidget.routeName, context.mounted);
+        case SplashDestination.createProfile:
+          context.goNamedAuth(
+              Auth2CreateProfileWidget.routeName, context.mounted);
+        case SplashDestination.signOut:
+          GoRouter.of(context).prepareAuthEvent();
+          await authManager.signOut();
+          GoRouter.of(context).clearRedirectLocation();
+          if (mounted) {
+            context.goNamedAuth(Auth2LoginWidget.routeName, context.mounted);
+          }
+      }
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));

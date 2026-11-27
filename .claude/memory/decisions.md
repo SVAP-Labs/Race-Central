@@ -2,6 +2,36 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-11-27 — Rejected registrations can't be resubmitted. Upload: one shared image+PDF component for
+  the whole project (uniformity); cancelling a picker keeps the previously uploaded file.
+- 2026-11-27 — Agent models: `opus` for flutter-dev and qa-reviewer (behaviour-preserving changes to huge
+  generated files); `sonnet` for championship agents, scrutineer, supabase-data, ui-designer,
+  release-platform (reading/documenting, lower risk). Main session stays Opus. Revisit if quality drops.
+- 2026-11-27 — **S0 answers (registration forms), user-confirmed:**
+  - Racing numbers, karting (MECO, IAME): driver picks a number in the first event of the championship;
+    it is reserved for that driver and hidden from others; later events of the same championship reuse it.
+  - Racing numbers, JK: first round lists the whole range with no reservation (organiser assigns at their
+    discretion); from round 2 the driver's round-1 number is offered (by user id); drivers without one pick
+    from min–max.
+  - Unchosen number options are stored as `'-'` (not NULL — avoids NULL errors). Keep.
+  - `registered_at` = time the form is submitted. Keep.
+  - One registration per driver per category per event, whatever its status; no resubmit of rejected entries.
+  - Team: mandatory in the category sheet for MECO/IAME; JK asks for it on a later page, only for `f4` and
+    `touring` (one-make 2W/4W have no teams). Keep.
+  - JK form takes `category_type` from `event_categories` (an event may run only some championship
+    categories). Royal Enfield flow stays as it is.
+  - Payment: bank details and QR stay hard-coded (safer while Supabase security is open). IAME pays to one
+    account, MECO to two. Organiser web app relies on the payment/registration columns the forms write.
+  - IAME declaration checkbox stays pre-ticked. Medical answer should be stored but needs a new column — later.
+  - IAME payment-proof image upload (inline on payment page) is mandatory and live.
+  - Remarks (MECO) are optional.
+  - JK rookie: driver chooses (checkbox), not derived from category. ID proof stays in Firebase Storage for
+    now; migrating it is a later, non-trivial task.
+  - Category age/weight limit checks and OK-Junior tyre text: next year, not this year.
+  - Some events (e.g. JK Tyre Racing Festival) are used only for race control to onboard organisers — no
+    scrutiny/registration data expected; don't treat missing config there as a defect.
+  - CTRJKT "F4 & RE GT Cup Round 1" was not run on this platform — ignore its data.
+  - Closed: IAME Series India R5, MECO Meritus Cup (revisit next year). Winter Cup is starting.
 - 2026-11-27 — Domain representative agents, one per championship family (a family shares one entry
   form): `meco-championship`, `iame-championship`, `jk-championship`, plus `scrutineer`. They advise and
   verify, they don't write app code. RPPL not onboarded — on hold, no agent.

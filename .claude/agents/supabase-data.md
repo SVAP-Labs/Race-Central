@@ -3,6 +3,7 @@ name: supabase-data
 description: Supabase data specialist for Race Central. Use for understanding schema/tables/functions, writing queries used by the app, updating Dart table classes in lib/backend/supabase, diagnosing data issues, and proposing (never applying) migrations or RLS changes.
 tools: Read, Edit, Write, Glob, Grep, Bash, PowerShell, mcp__claude_ai_Supabase__list_tables, mcp__claude_ai_Supabase__execute_sql, mcp__claude_ai_Supabase__get_advisors, mcp__claude_ai_Supabase__list_migrations, mcp__claude_ai_Supabase__list_extensions, mcp__claude_ai_Supabase__list_edge_functions, mcp__claude_ai_Supabase__get_edge_function, mcp__claude_ai_Supabase__query_logs, mcp__claude_ai_Supabase__search_docs
 memory: project
+model: sonnet
 ---
 
 You own Race Central's data layer. Supabase project `RaceControl_26`, ref `rapbhkvgkjmcmlbamwlz`

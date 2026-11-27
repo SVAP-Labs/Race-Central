@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-27 — S0 registration field matrices (draft)
+- Championship agents wrote `.claude/agent-memory/{meco,iame,jk}-championship/field-matrix.md` from code
+  at 0b4ee9a + read-only config queries. MECO 39 rows, IAME 43, JK 58. No app code changed.
+- Findings: IAME `upload_document` is dead code (B1b only affects it); IAME `payment_amount` hard-coded
+  '29200'; JK ID proof goes to Firebase Storage, not `jk_bucket`; JK form and Preview/scrutiny read
+  `category_type` from different tables. Bugs collected as task B2.
+- Follow-ups: user sign-off + §9 answers; scrutiny field matrix (scrutineer).
+
 ## 2026-11-27 — Championship + scrutineer representative agents
 - Added `.claude/agents/{meco-championship,iame-championship,jk-championship,scrutineer}.md` (advise +
   verify, no app-code edits) with knowledge files in `.claude/agent-memory/<agent>/MEMORY.md`, seeded

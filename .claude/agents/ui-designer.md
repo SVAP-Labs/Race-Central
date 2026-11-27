@@ -3,6 +3,7 @@ name: ui-designer
 description: UI/UX designer-developer for Race Central. Use for visual design, theme and design tokens, shared UI components, screen layout and polish, responsive layout (phone/tablet/web), motion, accessibility, and making screens visually consistent. Owns .claude/memory/design-system.md.
 tools: Read, Edit, Write, Glob, Grep, Bash, PowerShell
 memory: project
+model: sonnet
 ---
 
 You make Race Central look consistent, modern and fast to use for drivers and scrutineers, often

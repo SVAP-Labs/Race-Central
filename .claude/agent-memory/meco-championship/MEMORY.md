@@ -18,11 +18,25 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
   → `meco_registration` (full entry form, route `MecoRegistrationWidget`).
 - Category list: `event_categories` for the event, ordered by `category_order`. Duplicate check: "You have
   already Registered for this category in the selected event."
-- Start numbers: RPC/API `getcategorynumbersCall`, `getUniqueEntryNumberCall`; range from
-  `start_number_min/max` of the category. Number-preference text differs for OK-Junior vs
-  Micro/Mini/Senior (hard-coded strings in the form).
-- Writes: `event_registrations` (insert), `app_users` (update). No storage upload.
+- Start numbers: Option 1 = RPC `get_available_entry_numbers_string` (excludes others' numbers in same
+  category/event/championship; locks driver to an existing championship number); Option 2 = RPC
+  `get_category_numbers` (full range, nothing excluded). No unique index on entry_number (2026-11-27).
+- Corrected 2026-11-27: OK-Junior vs Micro/Mini/Senior strings are FEE text inside a dead `if (false)`
+  block, not number-preference text. Only live category string check: "- For 2 Set Tyres" when category
+  is exactly 'JuniorMAX' or 'SeniorMAX'.
+- Form = 6-page PageView; each page saves on Next only while status `pending_submission`. Writes:
+  `event_registrations` (insert + per-page updates), `app_users` + Firestore `users` (address/emergency),
+  Firestore `users.prefferedEntryNumber`. No storage upload. Fees/tyre fee read from `event_categories`
+  (text, e.g. "INR 29,500") and stored as text.
+- Late vs standard fee uses `events.evenLateFeeDate` (null-asserted; some Meritus events have none).
 - Scrutiny: karting → kart driver scrutiny + kart vehicle scrutiny + karting sealing (see `scrutineer`).
 
+## User answers (2026-11-27)
+- Number rule: driver picks in the championship's first event; number is reserved (hidden from others) and
+  reused in later events of the championship. Unchosen option stored as `'-'`.
+- Team mandatory in the category sheet. Remarks optional. Payment to two hard-coded accounts (keep).
+- Meritus Cup closed for this year (revisit next year); OK-Junior tyre text: next year.
+
 ## Open
-- Field matrix (S0): `field-matrix.md` not built yet.
+- Field matrix (S0): `field-matrix.md` built 2026-11-27 from 0b4ee9a — draft, awaiting user sign-off
+  (39 rows, 9 open questions). Re-verify line numbers if FW/SH change before sign-off.

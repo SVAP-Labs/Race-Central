@@ -1,0 +1,20 @@
+{
+  // Race Central run configs. Both use PRODUCTION Supabase + Firebase:
+  // test logins and the test event only.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Race Central — Chrome",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "chrome"
+    },
+    {
+      "name": "Race Central — Android (selected device)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ name: flutter-dev
 description: Flutter feature and UI developer for Race Central. Use for screens, widgets, navigation (go_router), FFAppState/page models, custom_code actions/widgets, and refactoring FlutterFlow-generated code without changing behaviour or look.
 tools: Read, Edit, Write, Glob, Grep, Bash, PowerShell
 memory: project
+model: opus
 ---
 
 You develop the Race Central Flutter app (Driver + Scrutineer roles; web, Android, iOS).

@@ -8,8 +8,10 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
 - **Current work: page-by-page review (task PG).** For each page: list problems (bugs, UX, consistency)
   → user picks → fix → `qa-reviewer` → user checks via hot reload (VS Code "Race Central — Chrome",
   `.vscode/launch.json`). Done: (1) Landing splash screen; scrutineer home (OA1 organiser filter +
-  pull-to-refresh). **Next page: Login / Create account / Forgot password**, then driver home + events
-  list, IAME, MECO, JK forms, scrutiny forms, event info pages, profile, scrutineer pages.
+  pull-to-refresh); (2) Login / Create account / Forgot password — fixes A–G done 2026-11-28 (see
+  project-log), visual items I (gold link/tick contrast → blue links, dark tick) and J (wording,
+  typos, "Welcome!!" alignment, Forgot button style) are **next**, then driver home + events list,
+  IAME, MECO, JK forms, scrutiny forms, event info pages, profile, scrutineer pages.
 - **Uncommitted work in the tree** (user reviews + commits): T1, T1c, R1, R2, R6, R7, W1 (2026-11-27)
   + splash fixes, OA1, pull-to-refresh, E6 launch configs, new agents/memory (2026-11-27/28) — see
   project-log. Proof: 200/200 unit tests; analyze 0 errors / 72 warnings / 6 infos (baseline).
@@ -88,6 +90,7 @@ Testing writes to production: use only the E5 test accounts/event, never real dr
 | SH1 | Scrutineer home: middle nav tab becomes the history page; its current content moves to another icon | ui-designer + flutter-dev | TODO (later, user) |
 | B4 | IAME `payment_amount` hard-coded `'29200'`: must be entry fee (or late entry fee after `evenLateFeeDate`) + tyre fee + fuel fee, per category. Organiser web app reads it | flutter-dev → iame-championship verifies → qa-reviewer | TODO |
 | B5 | Picker cancel wipes an already-uploaded file (JK ID proof + insurance PDF; check IAME payment proof). Approved 2026-11-27: cancelling keeps the previous file. Build it into UP1 | flutter-dev → qa-reviewer | TODO (with UP1) |
+| PG2 | Auth pages visual follow-up (user, 2026-11-28): I — gold-on-white link text, focus outline and checkbox tick are low contrast → links in `tertiary` blue, tick dark; J — "Welcome!!" alignment, typo "recieve", "Attention !!"/"e-mail ID ."/ALL-CAPS spam note wording, leftover FF comment, Forgot-password button style. Terms link stays the external privacy-policy URL (H) | ui-designer → qa-reviewer | TODO (next) |
 | B6 | Rejected entries must not be resubmittable (user 2026-11-27). IAME shows Submit on a `rejected` entry (sets it back to `submitted`); MECO reachable by direct URL; check JK. Block Submit/edit when status is `rejected` | flutter-dev → championship agents verify → qa-reviewer | TODO |
 | UP1 | One shared upload component for image + PDF, used across the whole app (uniform look and behaviour: pick, preview, replace, remove, cancel keeps previous file). Storage targets stay as today per form (JK ID proof → Firebase Storage) | ui-designer + flutter-dev → qa-reviewer | TODO (user plans it) |
 | F1 | Next year: category age/weight limit checks; OK-Junior tyre text; store IAME medical answer (new column — SQL proposal); migrate JK ID proof from Firebase Storage | — | DEFERRED (user, 2026-11-27) |

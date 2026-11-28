@@ -33,5 +33,12 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
   always renders light.
 - Shared components are few (`lib/components/`: error, empty-state, weight row); screens copy-paste UI.
 
+## Feedback messages (2026-11-28)
+- Short feedback (errors, success, info): `showAppMessage(context, text, type: AppMessageType.error|success|info)`
+  from `lib/components/app_message.dart` — floating rounded card, icon, accent from `error`/`success`/
+  `tertiary`. Don't add new plain-text `SnackBar(content: Text(...))`.
+- Form field errors: `Form` + validators; `errorStyle` = `bodySmall` in theme `error`, `errorMaxLines: 2`.
+- Messages are plain, polite sentences ("Please enter …"), no "Error:" prefix, no raw backend text.
+
 ## Spacing, radii, components, screen patterns
 To be defined by `ui-designer` on its first design-system task (with user approval).

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../auth_manager.dart';
 
 import '/backend/backend.dart';
+import '/components/app_message.dart';
+import 'auth_error_message.dart';
 import 'anonymous_auth.dart';
 import 'apple_auth.dart';
 import 'email_auth.dart';
@@ -123,23 +125,22 @@ class FirebaseAuthManager extends AuthManager
     }
   }
 
+  /// Sends the reset email. Returns true when it was sent; on failure shows
+  /// the error and returns false (the caller shows the success message).
   @override
-  Future resetPassword({
+  Future<bool> resetPassword({
     required String email,
     required BuildContext context,
   }) async {
     try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email.trim());
+      return true;
     } on FirebaseAuthException catch (e) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: ${e.message!}')),
-      );
-      return null;
+      if (context.mounted) {
+        showAppMessage(context, authErrorMessage(e.code));
+      }
+      return false;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Password reset email sent')),
-    );
   }
 
   @override
@@ -331,19 +332,16 @@ class FirebaseAuthManager extends AuthManager
           ? null
           : RaceCentralFirebaseUser.fromUserCredential(userCredential);
     } on FirebaseAuthException catch (e) {
-      final errorMsg = switch (e.code) {
-        'email-already-in-use' =>
-          'Error: The email is already in use by a different account',
-        'INVALID_LOGIN_CREDENTIALS' ||
-        'invalid-login-credentials' ||
-        'invalid-credential' =>
-          'Error: The supplied auth credential is incorrect, malformed or has expired',
-        _ => 'Error: ${e.message!}',
-      };
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errorMsg)),
-      );
+      if (context.mounted) {
+        showAppMessage(context, authErrorMessage(e.code));
+      }
+      return null;
+    } catch (e) {
+      // e.g. the Firestore user doc could not be read/created.
+      debugPrint('Sign-in/create account failed: $e');
+      if (context.mounted) {
+        showAppMessage(context, authErrorMessage(''));
+      }
       return null;
     }
   }

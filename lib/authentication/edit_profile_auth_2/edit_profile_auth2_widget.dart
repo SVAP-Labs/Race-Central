@@ -3,6 +3,7 @@ import '/backend/backend.dart';
 import '/backend/firebase_storage/storage.dart';
 import '/backend/schema/enums/enums.dart';
 import '/backend/supabase/supabase.dart';
+import '/backend/user_setup.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -1440,6 +1441,13 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
                       // Scrutineer); Driver only when there is none yet.
                       final roleToSave =
                           currentUserDocument?.role ?? UserRole.Driver;
+                      // Signup may have failed before creating the
+                      // app_users row; add it so the update below lands.
+                      await ensureAppUserRow(
+                        firebaseUid: currentUserUid,
+                        email: currentUserEmail,
+                        role: roleToSave,
+                      );
                       await AppUsersTable().update(
                         data: {
                           'dob': supaSerialize<DateTime>(_model.datePicked),

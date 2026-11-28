@@ -2,6 +2,27 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-28 — PG page 2: Login / Create account / Forgot password, fixes A–G (uncommitted)
+- A: signup setup is retry-safe — `lib/backend/user_setup.dart` (`completeSignup`, `ensureAppUserRow`,
+  pure `signupRole`/`newAppUserRowData`). Create page resumes a half-made signup when already signed in
+  with the same email; Create Profile save inserts a missing `app_users` row before its update.
+  Same data as before for a normal signup (email now trimmed). `app_users.firebase_uid` is UNIQUE.
+- B: Forgot password success dialog only when sent (`resetPassword` returns bool). C: FFButtonWidget
+  already blocks double taps (review finding was wrong); Enter-key paths guarded by `isSubmitting`.
+- D: plain-language Firebase errors (`auth_error_message.dart`) shown with new shared styled message
+  `lib/components/app_message.dart` (`showAppMessage`, error/success/info) — use it for feedback
+  messages instead of plain SnackBars (user wants neat, styled messages).
+- E/F/G: form validators (`lib/authentication/auth_validators.dart`), error text in theme error colour,
+  one autofocus, Enter = next/submit, AutofillGroup, Login↔Create use `go`. H: terms link stays external.
+- No Google sign-in button exists in the app (code only) — nothing to test for it in M1.
+- QA PASS; its 2 notes fixed (login email trimmed; `prepareAuthEvent` only before a real account
+  creation). Accepted: a signed-in user with no role who re-enters their own email on Create account
+  skips the password (own session, role kept, rows never updated).
+- Proof: 235/235 tests (35 new: helpers, app_message, auth form widget tests, user_setup), analyze
+  0 errors / 72 warnings / 6 infos (baseline). Not testable until S2 fakes: `completeSignup`, resume
+  path, reset-success dialog → user checks one signup, one login, one reset in the app.
+- Next: PG2 (visual items I, J).
+
 ## 2026-11-28 — Scrutineer home pull-to-refresh (uncommitted; QA findings fixed)
 - `RefreshIndicator` (theme primary) around the event list, `Positioned.fill` so the whole page area is
   pullable, `ScrollConfiguration` with all drag devices so a mouse can pull on desktop web,

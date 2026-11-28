@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-28 — Scrutineer home pull-to-refresh (uncommitted; QA findings fixed)
+- `RefreshIndicator` (theme primary) around the event list, `Positioned.fill` so the whole page area is
+  pullable, `ScrollConfiguration` with all drag devices so a mouse can pull on desktop web,
+  AlwaysScrollable physics. Refresh failure keeps the list + SnackBar.
+- QA blocking bug fixed: `setState(() => x = Future…)` returned a Future → debug assert → false
+  "Couldn't refresh". Now block body; catch narrowed to `on Exception`.
+- Verified: 200/200 unit tests (incl. QA's `scruitneer_landing_refresh_test.dart`), analyze clean.
+  Diff is mostly re-indentation (view with ignore-whitespace).
+
 ## 2026-11-27 — OA1 step A: scrutineer home filtered by organiser (uncommitted; QA PASS)
 - New `lib/backend/supabase/scrutineer_access.dart`: Firebase uid → `app_users` → `organiser_users`
   (`scrutiny`/`assistant_scrutineer`) → public events of those organisers. Scrutineer landing uses it

@@ -4,16 +4,23 @@ Single source for "what's next". Read this first when resuming work. Update it w
 added, started, finished or decided. Status: `DECIDE` (needs user decision) · `TODO` · `DOING` ·
 `DONE (date)` · `DEFERRED`. Owner = agent that does the work; `qa-reviewer` reviews every code task.
 
-## ▶ Resume here (state at end of 2026-11-27)
-- **Uncommitted work in the tree** (user reviews + commits; part already staged by the user): T1, T1c,
-  R1, R2, R6, R7, W1 — see project-log 2026-11-27. Proof: 182/182 tests pass; `flutter analyze` 0 errors /
-  72 warnings / 6 infos (baseline). QA PASS.
-- **Environment ready:** Flutter 3.47.6 from `C:\Installation\flutter` (on PATH), Android SDK 36,
-  emulator `Pixel_6_API_Test`; app runs in Chrome. Testing against PROD with test logins only.
-- **Waiting on the user:** M1 manual Chrome check; O1 (organiser web app vs `app_users.role`);
-  B1 bug decisions (b `isUrlPDF`, c `calculateAge`); E5 test logins; D3 web hosting.
-- **Next suggested work:** T2 (CI: analyze + test on push) → S0 (field matrix before consolidation) →
-  T1e (testable seams in custom actions) → U1 (design-system proposal).
+## ▶ Resume here (state at end of 2026-11-28)
+- **Current work: page-by-page review (task PG).** For each page: list problems (bugs, UX, consistency)
+  → user picks → fix → `qa-reviewer` → user checks via hot reload (VS Code "Race Central — Chrome",
+  `.vscode/launch.json`). Done: (1) Landing splash screen; scrutineer home (OA1 organiser filter +
+  pull-to-refresh). **Next page: Login / Create account / Forgot password**, then driver home + events
+  list, IAME, MECO, JK forms, scrutiny forms, event info pages, profile, scrutineer pages.
+- **Uncommitted work in the tree** (user reviews + commits): T1, T1c, R1, R2, R6, R7, W1 (2026-11-27)
+  + splash fixes, OA1, pull-to-refresh, E6 launch configs, new agents/memory (2026-11-27/28) — see
+  project-log. Proof: 200/200 unit tests; analyze 0 errors / 72 warnings / 6 infos (baseline).
+- **Agents:** championship reps `meco-/iame-/jk-championship` + `scrutineer` (advise/verify, sonnet);
+  `flutter-dev`, `qa-reviewer` on opus; rest sonnet. Field matrices (S0) drafted, user answers in
+  decisions.md "S0 answers".
+- **Waiting on the user:** link the 6 unlinked scrutineers + test Scrutineer login in `organiser_users`
+  (role `scrutiny`) before deploying OA1; M1 manual check; E5 test logins; D3 web hosting; printable
+  sheet details (SC1); B5/UP1 shared upload component (later).
+- **Open bug tasks:** B2 (S0 leftovers), B3 (time stored 5h30 late — code fix only, when scheduled),
+  B4 (IAME payment_amount), B6 (block resubmit of rejected entries).
 
 ## Decisions needed from the user
 | ID | Decision | Notes |

@@ -1,3 +1,5 @@
+import '/backend/supabase/supabase.dart';
+import '/pages/user_pages/iame_pages/iame_form_helpers.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/form_field_controller.dart';
@@ -6,6 +8,55 @@ import 'iame_registration_widget.dart' show IameRegistrationWidget;
 import 'package:flutter/material.dart';
 
 class IameRegistrationModel extends FlutterFlowModel<IameRegistrationWidget> {
+  /// Fee row of this event + category (loaded once by the payment page). Used
+  /// to save the same "Total Payable" the page shows as `payment_amount`.
+  Future<List<EventCategoriesRow>>? feeRowFuture;
+  EventCategoriesRow? feeRow;
+
+  /// Page shown in the PageView (0-based), for the step header.
+  int currentStep = 0;
+
+  /// "Total Payable": entry (or late) fee + tyre fee + fuel fee.
+  int totalPayable(DateTime? lateFeeDate) => iameTotalPayable(
+        entryOrLateFee: iameEntryFee(
+          entryFee: feeRow?.entryFee,
+          lateEntryFee: feeRow?.lateEntryFee,
+          now: getCurrentTimestamp,
+          lateFeeDate: lateFeeDate,
+        ),
+        tyreFee: feeRow?.tyreFee,
+        fuelFee: feeRow?.fuelFee,
+      );
+
+  /// Upper/Title-case the typed text the same way on every platform before a
+  /// page is saved (the as-you-type formatter only runs on web/desktop, to
+  /// avoid Android keyboard glitches).
+  void normalizeTextCase() {
+    void apply(TextEditingController? controller, TextCapitalization mode) {
+      if (controller == null) {
+        return;
+      }
+      final normalized = controller.text.toCapitalization(mode);
+      if (normalized != controller.text) {
+        controller.text = normalized;
+      }
+    }
+
+    const caps = TextCapitalization.characters;
+    const words = TextCapitalization.words;
+    apply(fmsciLicenseTextController, caps);
+    apply(addressLaneTextController, words);
+    apply(streetLaneTextController, words);
+    apply(cityTextTextController, caps);
+    apply(stateTextFieldTextController, caps);
+    apply(countryTextFieldTextController, caps);
+    apply(emergencyTextFieldTextController, caps);
+    apply(relationshipTextFieldTextController, caps);
+    apply(entrantManagerTextController, words);
+    apply(entrantFmsciTextController, caps);
+    apply(paymentRefernceTextController, caps);
+  }
+
   ///  Local state fields for this page.
 
   String? psCategory;

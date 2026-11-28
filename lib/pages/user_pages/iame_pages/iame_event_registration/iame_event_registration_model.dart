@@ -10,6 +10,10 @@ class IameEventRegistrationModel
 
   bool? psIsUserAlreadyRegistered;
 
+  /// Problem shown inline above the buttons (a SnackBar would be hidden
+  /// behind the bottom sheet).
+  String? formError;
+
   ///  State fields for stateful widgets in this component.
 
   final formKey = GlobalKey<FormState>();

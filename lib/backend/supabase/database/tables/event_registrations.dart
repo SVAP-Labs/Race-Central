@@ -214,4 +214,10 @@ class EventRegistrationsRow extends SupabaseDataRow {
 
   String? get shareSlot => getField<String>('share_slot');
   set shareSlot(String? value) => setField<String>('share_slot', value);
+
+  // Page 5 medical question of the IAME form ('Yes' / 'No'). Added by the
+  // user 2026-11-28.
+  String? get medicalDisclosure => getField<String>('medical_disclosure');
+  set medicalDisclosure(String? value) =>
+      setField<String>('medical_disclosure', value);
 }

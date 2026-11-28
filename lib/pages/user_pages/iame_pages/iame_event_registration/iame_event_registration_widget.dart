@@ -1,3 +1,5 @@
+import '/components/status_chip.dart';
+import '/components/app_message.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/supabase.dart';
@@ -370,6 +372,15 @@ class _IameEventRegistrationWidgetState
                         ),
                       ].divide(SizedBox(height: 8.0)),
                     ),
+                    if (_model.formError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8.0),
+                        child: StatusChip(
+                          type: AppMessageType.error,
+                          icon: Icons.error_outline_rounded,
+                          label: _model.formError!,
+                        ),
+                      ),
                     Row(
                       mainAxisSize: MainAxisSize.max,
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -419,6 +430,19 @@ class _IameEventRegistrationWidgetState
                         ),
                         FFButtonWidget(
                           onPressed: () async {
+                            // Category and team are both required (user,
+                            // 2026-11-28): Register does nothing without them.
+                            if ((_model.categoryValue ?? '').isEmpty) {
+                              safeSetState(() => _model.formError =
+                                  'Please choose your entry category.');
+                              return;
+                            }
+                            if ((_model.teamNameValue ?? '').isEmpty) {
+                              safeSetState(() => _model.formError =
+                                  'Please choose your team.');
+                              return;
+                            }
+                            safeSetState(() => _model.formError = null);
                             _model.queryExistingApplication =
                                 await EventRegistrationsTable().queryRows(
                               queryFn: (q) => q
@@ -438,25 +462,8 @@ class _IameEventRegistrationWidgetState
                             );
                             if (_model.queryExistingApplication?.firstOrNull !=
                                 null) {
-                              await showDialog(
-                                context: context,
-                                builder: (alertDialogContext) {
-                                  return WebViewAware(
-                                    child: AlertDialog(
-                                      title: Text('Alert !!'),
-                                      content: Text(
-                                          'You have already Registered for this category in the selected event.'),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(alertDialogContext),
-                                          child: Text('Ok'),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              );
+                              safeSetState(() => _model.formError =
+                                  'You have already registered for this category in this event.');
                             } else {
                               var confirmDialogResponse = await showDialog<
                                       bool>(
@@ -465,9 +472,9 @@ class _IameEventRegistrationWidgetState
                                       return WebViewAware(
                                         child: AlertDialog(
                                           title:
-                                              Text('Register for the Event  !'),
+                                              Text('Register for this event?'),
                                           content: Text(
-                                              'Proceed to Register for the Event !!'),
+                                              'This creates your entry form. You can complete it now or later from Registered Events.'),
                                           actions: [
                                             TextButton(
                                               onPressed: () => Navigator.pop(
@@ -477,7 +484,7 @@ class _IameEventRegistrationWidgetState
                                             TextButton(
                                               onPressed: () => Navigator.pop(
                                                   alertDialogContext, true),
-                                              child: Text('Confirm'),
+                                              child: Text('Register'),
                                             ),
                                           ],
                                         ),
@@ -498,25 +505,10 @@ class _IameEventRegistrationWidgetState
                                   'status': 'pending_submission',
                                   'championship_id': widget.pChmpshipID,
                                 });
-                                await showDialog(
-                                  context: context,
-                                  builder: (alertDialogContext) {
-                                    return WebViewAware(
-                                      child: AlertDialog(
-                                        title: Text(
-                                            'Registration form Created !!'),
-                                        content: Text(
-                                            'Please complete the Registration form . Check in Registered Events Tab .'),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () => Navigator.pop(
-                                                alertDialogContext),
-                                            child: Text('OK'),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
+                                showAppMessage(
+                                  context,
+                                  'Entry form created. Please complete all pages and submit it.',
+                                  type: AppMessageType.success,
                                 );
 
                                 context.goNamed(

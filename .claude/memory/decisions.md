@@ -2,6 +2,21 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-11-29 — A submitted IAME entry form is view-only (all fields locked, not just the declaration).
+  No banner hiding for landscape + keyboard (known limit accepted).
+
+- 2026-11-29 — IAME Submit requires the payment screenshot (new upload or one saved earlier); a draft
+  can still be saved without it. After submitting, the declaration checkbox stays visible (ticked) but
+  is locked. — Payment proof is mandatory; the agreement must not change after submission.
+
+- 2026-11-28 — IAME form: Category AND Team are required in the registration sheet (Register does nothing
+  without them). Late fee follows each event's own `evenLateFeeDate` (never a fixed date): from that date
+  the late entry fee replaces the entry fee in the shown total and in `payment_amount`. Medical answer is
+  stored in `event_registrations.medical_disclosure` (text 'Yes'/'No', column added by the user).
+  Rejected entries can't be saved or submitted. Approved entries never open the form (Race tab only).
+  Typed CAPS/Title text is stored the same on every platform. `registered_at` written by the app is UTC
+  from now on (existing rows unchanged).
+
 - 2026-11-28 — Entry approval = `event_registrations.status = 'approved'` everywhere in this app. Race
   Day (driver home) lists approved, not-completed entries (was `somOK = true`). Events list "Approved"
   status opens Race Day. Rejected entries get no button. — One rule for "approved"; DB had 84 rows

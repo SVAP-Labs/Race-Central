@@ -2,6 +2,31 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-29 — IAME form bottom cut-off fixed (uncommitted; QA PASS)
+- Outer non-scrolling SingleChildScrollView → Expanded; form area fixed 0.9h → Expanded (banner stays
+  0.1h). Each page scrolls to its buttons; user's spacers kept. Tests: `iame_form_layout_test.dart`
+  (web/Android/iPhone, keyboard, web resize). 310 tests, analyze 0 errors / 69 warnings.
+- Known limit: phone LANDSCAPE with keyboard open — banner (0.1 of full screen) + header leave no room
+  for the page. Possible fix: hide banner while the keyboard is open. JK/MECO pages may have the same
+  old frame — check when reviewing them.
+
+## 2026-11-28 — PG page 4: IAME entry form (uncommitted; Winter Cup LIVE)
+- Step 1 (behaviour, iame-championship verified OK, QA PASS after fixes): Submit only for
+  pending_submission (rejected → red label, B6); Option-1 missing → message; RPC casts safe; sheet
+  requires Category + Team; picsum image removed; date-picker cancel keeps date; emergency phone split
+  at first '-' (`splitStoredPhone`); FMSCI card not hidden by missing Firestore doc (fetch kept);
+  `payment_amount` = shown total via `iame_form_helpers.dart` (B4; Winter Cup still 29,200 until its
+  late-fee date, then 38,050); CAPS/Title normalised at save on all platforms (`normalizeTextCase`);
+  Submit `registered_at` in UTC (B3, this field); `medical_disclosure` saved on P4 (column added by
+  user). QA fixes: rejected chip wrapped in Flexible (overflow), fee future resets on error.
+- Step 2 (visual, revertible: `PG4_iame_step2_visual.patch` in session scratchpad): step header
+  (`step_progress_header.dart`), styled messages, 'Save & Next', status pills; sheet errors shown
+  inline (SnackBars hide behind bottom sheets). QA PASS after fix: header moved inside the fixed
+  0.9h PageView container (it pushed page bottoms off-screen). Pre-existing: that layout already
+  hides 16-97 px at the bottom of each page (no scroll) — candidate layout fix later.
+- Proof: 296 tests, analyze 0 errors / 69 warnings (was 72).
+- Note: a draft submitted on/after the late-fee date stores the late total even if paid earlier.
+
 ## 2026-11-28 — PG page 3: driver events list + Race Day + nav bars (uncommitted)
 - Step 1 (behaviour): `lib/backend/supabase/driver_entries.dart` — registrations + ONE events query
   (was one query per card), `DriverEntriesLoader` cache; reloads on pull-to-refresh

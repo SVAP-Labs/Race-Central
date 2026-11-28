@@ -11,7 +11,8 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   pull-to-refresh); (2) Login / Create account / Forgot password — fixes A–G done 2026-11-28 (see
   project-log), visual items I + J done on trial (PG2, user reviewing); (3) driver events list + Race Day +
   nav bars — step 1 (behaviour) done 2026-11-28, step 2 (visual: empty states, status labels, nav bar look)
-  next, separately revertible; then
+  done (QA PASS); (4) IAME form — steps 1+2, bottom cut-off fix, payment-proof + locked declaration done 2026-11-28/29
+  (QA PASS); open: IA1 view-only form. **Next: user decides** (MECO / JK forms or IA1); then
   IAME, MECO, JK forms, scrutiny forms, event info pages, profile, scrutineer pages.
 - **Uncommitted work in the tree** (user reviews + commits): T1, T1c, R1, R2, R6, R7, W1 (2026-11-27)
   + splash fixes, OA1, pull-to-refresh, E6 launch configs, new agents/memory (2026-11-27/28) — see
@@ -92,6 +93,7 @@ Testing writes to production: use only the E5 test accounts/event, never real dr
 | B4 | IAME `payment_amount` hard-coded `'29200'`: must be entry fee (or late entry fee after `evenLateFeeDate`) + tyre fee + fuel fee, per category. Organiser web app reads it | flutter-dev → iame-championship verifies → qa-reviewer | TODO |
 | B5 | Picker cancel wipes an already-uploaded file (JK ID proof + insurance PDF; check IAME payment proof). Approved 2026-11-27: cancelling keeps the previous file. Build it into UP1 | flutter-dev → qa-reviewer | TODO (with UP1) |
 | PG2 | Auth pages visual follow-up (user, 2026-11-28): I — gold-on-white link text, focus outline and checkbox tick are low contrast → links in `tertiary` blue, tick dark; J — "Welcome!!" alignment, typo "recieve", "Attention !!"/"e-mail ID ."/ALL-CAPS spam note wording, leftover FF comment, Forgot-password button style. Terms link stays the external privacy-policy URL (H) | flutter-dev | DONE (2026-11-28), on trial — user reviews in the app and may revert (patch kept outside repo) |
+| IA1 | IAME form view-only once submitted: lock every field on all six pages when status != pending_submission (approved never opens the form; rejected already can't Save/Submit). Optional polish: locked checkbox keeps brand blue instead of disabled grey | flutter-dev → iame-championship verifies → qa-reviewer | TODO (approved 2026-11-29, user schedules) |
 | B6 | Rejected entries must not be resubmittable (user 2026-11-27). IAME shows Submit on a `rejected` entry (sets it back to `submitted`); MECO reachable by direct URL; check JK. Block Submit/edit when status is `rejected` | flutter-dev → championship agents verify → qa-reviewer | TODO |
 | UP1 | One shared upload component for image + PDF, used across the whole app (uniform look and behaviour: pick, preview, replace, remove, cancel keeps previous file). Storage targets stay as today per form (JK ID proof → Firebase Storage) | ui-designer + flutter-dev → qa-reviewer | TODO (user plans it) |
 | F1 | Next year: category age/weight limit checks; OK-Junior tyre text; store IAME medical answer (new column — SQL proposal); migrate JK ID proof from Firebase Storage | — | DEFERRED (user, 2026-11-27) |

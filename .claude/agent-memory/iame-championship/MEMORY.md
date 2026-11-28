@@ -30,6 +30,12 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 - Payment-proof image upload is mandatory (live, inline). Declaration stays pre-ticked. Medical answer to be
   stored later (needs column). Series India R5 closed; Winter Cup starting — its fee config must be complete.
 
+## Step 1 fixes verified (2026-11-28, uncommitted) — see field-matrix §10
+- payment_amount = Total Payable (Winter Cup 29,200 until 19 Dec, 38,050 from 20 Dec); medical_disclosure column now
+  written on P4; registered_at UTC on submit; case normalised at save; rejected entries can't re-submit.
+- DB: trigger `event_registrations_stamp_times` is BEFORE INSERT OR UPDATE but only stamps registered_at on INSERT.
+- Winter Cup live 2026-11-28: 8 entries (Junior 5, Senior 3); `events.evenLateFeeDate` is type date.
+
 ## Open
 - Field matrix (S0): `field-matrix.md` built 2026-11-27 (draft, 43 rows) — awaiting user sign-off and answers to
   its §9 open questions.

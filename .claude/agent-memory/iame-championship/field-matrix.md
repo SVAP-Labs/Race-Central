@@ -234,6 +234,32 @@ Observation only.
     validators. On page load it sets the three fee radios to `"true"` if their controllers already exist (RW:108-116)
     — normally a no-op because page 5 is not built yet.
 
+## 10. Changes after step 1 (verified 2026-11-28, uncommitted; line numbers = RW current)
+Sections 1-8 describe the code at 0b4ee9a (pre-change); where they differ, THIS section wins.
+- #1/Sheet: Register needs a category (ES:423-427, message), before the duplicate check. Quirk 8 fixed.
+- #11 FMSCI, #15-23, #27, #30, #38: `normalizeTextCase()` (model:~30-55) runs at save on every platform: CAPS for FMSCI,
+  city, state, country(OTHERS), emergency name, relationship, entrant FMSCI, UTR; Title for address 1/2, entrant manager.
+  Called in P0 save (RW:1746), P2 save (RW:5667), P3 save (RW:7029), P5 Save (RW:10035) and Submit (RW:10369), pending only.
+- #12 P1: Option 1 not chosen -> message (RW:2625); RPC result casts default to [] (RW:77-85, 97-105).
+- #24/#25 phone prefill: `splitStoredPhone` at first '-'; none -> '+91' + whole value (RW:157-163); null-safe.
+- #31 medical: radio default = saved `medical_disclosure` else 'No' (RW:7245); P4 pending Next writes
+  `event_registrations.medical_disclosure` (RW:7482-7494). Column exists (text, nullable). 8 live rows all NULL.
+- #35/#41 `payment_amount` = Total Payable string (no commas, e.g. '29200') on Save (RW:10083) and Submit (RW:10480);
+  omitted if fee row not loaded (`_model.feeRow`, set when the P5 fee FutureBuilder resolves). Null fees count 0, no crash.
+  Rule: `now < events.evenLateFeeDate` (date, local midnight) -> entry_fee else late_entry_fee, + tyre + fuel.
+  Winter Cup (all 4 categories): until 19 Dec = 17,700+7,500+4,000 = **29,200**; from 20 Dec = 26,550+11,500 = **38,050**.
+  Round 5 (closed) would give 0+... text fees "Rs.23,600/-" parse to 0.
+- #37 date picker cancel keeps the chosen date.
+- #43 Submit `registered_at` = `now.toUtc().toIso8601String()` (RW:~10454). Column timestamptz NOT NULL; trigger
+  `event_registrations_stamp_times` (BEFORE INSERT OR UPDATE) only stamps registered_at on INSERT, so the value sticks.
+  Other timestamps (`tyre_PaymentTime`, `paid_at`) still local-midnight without offset (unchanged).
+- P5 status button: submitted -> label, approved -> label, pending_submission -> Submit, else (rejected) -> red
+  StatusChip "This entry was rejected and can't be submitted again." (RW:10611-10618). Quirk 9 (rejected re-submit) fixed.
+- P0 FMSCI card no longer hidden when the Firestore `racingControl_appSupport` doc is missing (fetch kept, unused).
+- Picsum placeholder removed. Quirks fixed by step 1: 1 (amount), 2 (fuel NULL crash), 5 (medical not saved), 7, 8, 9,
+  12, 13, 14, 15, and 16 (case now identical on all platforms).
+- Unchanged: all other columns/values per page, RPCs, storage upload, number lock, Firestore writes.
+
 ## 9. Open questions for the user
 1. Should `payment_amount` be the shown total (per category, early/late) instead of fixed 29,200? Is 29,200 Winter
    Cup–specific?

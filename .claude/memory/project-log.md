@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-28 — PG page 3: driver events list + Race Day + nav bars (uncommitted)
+- Step 1 (behaviour): `lib/backend/supabase/driver_entries.dart` — registrations + ONE events query
+  (was one query per card), `DriverEntriesLoader` cache; reloads on pull-to-refresh
+  (`lib/components/pull_to_refresh.dart`) and when the page is shown again (`didUpdateWidget` →
+  `invalidate()`; QA found go-back reuses the page State → stale status). Race Day lists
+  `status = 'approved'` (was somOK). "Approved" opens Race Day. Guards: null cover/name/reg-end
+  can't crash lists. Championship button removed. Nav bars share `lib/components/app_nav_bar.dart`;
+  main tabs `go`, Profile pushed, current tab inert. Sealing tab via `go` → no back arrow there.
+- Step 2 (visual, revertible alone; patch `PG3_step2_visual.patch` in session scratchpad):
+  `app_empty_state.dart` (text cards, no images — user), `status_chip.dart` (approved green tappable,
+  rejected red label, no button), nav bar white floating, gold pill + blue icon for the open tab.
+- Proof: 265 tests (QA added reload-hook + nav layout tests), analyze 0 errors / 72 warnings. QA PASS
+  (step 1 after the reload fix, step 2). Notes: green chip icon ~2.7:1 on its tint (text is black).
+- Trigger check (user question): `seed_race_results_on_approval` only on change TO approved, upserts,
+  never wipes results; nothing deleted when moved back to pending; scrutiny rows are created by the
+  organiser web app (UNIQUE registration_id on driver_scrutiny / kart_scrutiny_check).
+
 ## 2026-11-28 — PG2: auth pages visual items I + J (uncommitted, on trial)
 - I: "Create Account" / "Sign in here" links gold → `tertiary` blue; terms checkbox tick light grey →
   `primaryText`. Focus outlines left gold (app-wide pattern; decide in U1, not per page).

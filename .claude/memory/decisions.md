@@ -2,6 +2,19 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-11-28 — Entry approval = `event_registrations.status = 'approved'` everywhere in this app. Race
+  Day (driver home) lists approved, not-completed entries (was `somOK = true`). Events list "Approved"
+  status opens Race Day. Rejected entries get no button. — One rule for "approved"; DB had 84 rows
+  approved with somOK false (all past events).
+- 2026-11-28 — Event fields (dates, cover image, championship, colours) are made mandatory in the
+  organiser web app (user does it). This app only guards so one bad row can't crash a list. No SQL
+  proposal. Finished events are hidden by organisers; this app does not filter by date (list stays
+  ordered by start date, nearest first).
+- 2026-11-28 — Driver/Scrutineer nav bars share one component (`lib/components/app_nav_bar.dart`);
+  each role keeps its own tab list and page loading. Main tabs switch with `go`; Profile is pushed.
+- 2026-11-28 — Race Day "Championship" button hidden (did nothing). Race Day sign-out when the profile
+  has no name stays as is (handled via landing page).
+
 - 2026-11-27 — Scrutineer access (final): the Firebase role alone decides who is a scrutineer
   (`Scruitneer`); no temporary/driver-to-scrutineer switching. A scrutineer sees an organiser's public
   events only when linked in `organiser_users` with role `scrutiny` (managed in the organiser web app;

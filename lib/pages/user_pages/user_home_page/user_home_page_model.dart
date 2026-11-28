@@ -1,3 +1,4 @@
+import '/backend/supabase/driver_entries.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/components/driver_nav_bar/driver_nav_bar_widget.dart';
@@ -11,6 +12,9 @@ class UserHomePageModel extends FlutterFlowModel<UserHomePageWidget> {
   bool isRegistered = false;
 
   ///  State fields for stateful widgets in this page.
+
+  // Approved entries + their events (2 queries), reloaded on pull-down.
+  final entries = DriverEntriesLoader(approvedOnly: true);
 
   // Stores action output result for [Backend Call - Query Rows] action in driverscruitny widget.
   List<ChampionshipCategoriesRow>? queriedChampionshipCategory;

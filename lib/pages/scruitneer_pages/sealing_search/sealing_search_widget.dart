@@ -1597,7 +1597,7 @@ class _SealingSearchWidgetState extends State<SealingSearchWidget> {
                   child: wrapWithModel(
                     model: _model.scrutineerNavBarModel,
                     updateCallback: () => safeSetState(() {}),
-                    child: ScruitneerNavBarWidget(),
+                    child: ScruitneerNavBarWidget(current: ScrutineerTab.sealing),
                   ),
                 ),
               ),

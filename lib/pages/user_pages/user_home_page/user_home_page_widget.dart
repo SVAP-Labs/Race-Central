@@ -1,3 +1,7 @@
+import '/components/app_empty_state.dart';
+import '/backend/supabase/driver_entries.dart';
+import '/components/app_message.dart';
+import '/components/pull_to_refresh.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_animations.dart';
@@ -101,10 +105,32 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
   }
 
   @override
+  void didUpdateWidget(covariant UserHomePageWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Shown again (e.g. go back from a form reuses this State): reload the
+    // entries so a just-submitted registration shows its new status.
+    _model.entries.invalidate();
+  }
+
+  @override
   void dispose() {
     _model.dispose();
 
     super.dispose();
+  }
+
+  /// Pull-to-refresh: reloads the entries; keeps the list if it fails.
+  Future<void> _refreshEntries() async {
+    try {
+      await _model.entries.refresh();
+      if (mounted) {
+        safeSetState(() {});
+      }
+    } on Exception {
+      if (mounted) {
+        showAppMessage(context, "Couldn't refresh. Check your connection.");
+      }
+    }
   }
 
   @override
@@ -155,286 +181,354 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
           top: true,
           child: Stack(
             children: [
-              SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding:
-                          EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      child: AuthUserStreamWidget(
-                        builder: (context) =>
-                            FutureBuilder<List<EventRegistrationsRow>>(
-                          future: EventRegistrationsTable().queryRows(
-                            queryFn: (q) => q
-                                .eqOrNull(
-                                  'driver_id',
-                                  valueOrDefault(
-                                      currentUserDocument?.supaBaseUID, ''),
-                                )
-                                .eqOrNull(
-                                  'isEventCompleted',
-                                  false,
-                                )
-                                .eqOrNull(
-                                  'somOK',
-                                  true,
-                                ),
-                          ),
-                          builder: (context, snapshot) {
-                            // Customize what your widget looks like when it's loading.
-                            if (!snapshot.hasData) {
-                              return Center(
-                                child: SizedBox(
-                                  width: 40.0,
-                                  height: 40.0,
-                                  child: SpinKitWave(
-                                    color: FlutterFlowTheme.of(context).primary,
-                                    size: 40.0,
-                                  ),
-                                ),
-                              );
-                            }
-                            List<EventRegistrationsRow>
-                                listViewEventRegistrationsRowList =
-                                snapshot.data!;
-
-                            if (listViewEventRegistrationsRowList.isEmpty) {
-                              return Image.asset(
-                                'assets/images/Gemini_Generated_Image_t2xh33t2xh33t2xh.png',
-                              );
-                            }
-
-                            return ListView.separated(
-                              padding: EdgeInsets.fromLTRB(
-                                0,
-                                16.0,
-                                0,
-                                16.0,
-                              ),
-                              primary: false,
-                              shrinkWrap: true,
-                              scrollDirection: Axis.vertical,
-                              itemCount:
-                                  listViewEventRegistrationsRowList.length,
-                              separatorBuilder: (_, __) =>
-                                  SizedBox(height: 16.0),
-                              itemBuilder: (context, listViewIndex) {
-                                final listViewEventRegistrationsRow =
-                                    listViewEventRegistrationsRowList[
-                                        listViewIndex];
-                                return FutureBuilder<List<EventsRow>>(
-                                  future: EventsTable().querySingleRow(
-                                    queryFn: (q) => q.eqOrNull(
-                                      'event_uid',
-                                      listViewEventRegistrationsRow.eventId,
-                                    ),
-                                  ),
-                                  builder: (context, snapshot) {
-                                    // Customize what your widget looks like when it's loading.
-                                    if (!snapshot.hasData) {
-                                      return Center(
-                                        child: SizedBox(
-                                          width: 40.0,
-                                          height: 40.0,
-                                          child: SpinKitWave(
-                                            color: FlutterFlowTheme.of(context)
-                                                .primary,
-                                            size: 40.0,
-                                          ),
-                                        ),
-                                      );
-                                    }
-                                    List<EventsRow> cardEventsRowList =
-                                        snapshot.data!;
-
-                                    final cardEventsRow =
-                                        cardEventsRowList.isNotEmpty
-                                            ? cardEventsRowList.first
-                                            : null;
-
-                                    return Card(
-                                      clipBehavior: Clip.antiAliasWithSaveLayer,
-                                      color: FlutterFlowTheme.of(context)
-                                          .secondaryBackground,
-                                      elevation: 15.0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(12.0),
+              // Pull down to reload Race Day (also with a mouse on web).
+              Positioned.fill(
+                child: PullToRefresh(
+                  onRefresh: _refreshEntries,
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              16.0, 0.0, 16.0, 0.0),
+                          child: AuthUserStreamWidget(
+                            builder: (context) =>
+                                FutureBuilder<List<DriverEntry>>(
+                              // Approved, not completed entries (status
+                              // 'approved'; was somOK = true until 2026-11-28).
+                              future: _model.entries.forDriver(valueOrDefault(
+                                  currentUserDocument?.supaBaseUID, '')),
+                              builder: (context, snapshot) {
+                                // Customize what your widget looks like when it's loading.
+                                if (!snapshot.hasData) {
+                                  return Center(
+                                    child: SizedBox(
+                                      width: 40.0,
+                                      height: 40.0,
+                                      child: SpinKitWave(
+                                        color: FlutterFlowTheme.of(context)
+                                            .primary,
+                                        size: 40.0,
                                       ),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Padding(
-                                            padding: EdgeInsets.all(4.0),
-                                            child: ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(12.0),
-                                              child: Image.network(
-                                                getCORSProxyUrl(
-                                                  cardEventsRow!
-                                                      .eventCoverImage!,
-                                                ),
-                                                width:
-                                                    MediaQuery.sizeOf(context)
+                                    ),
+                                  );
+                                }
+                                List<DriverEntry>
+                                    listViewEventRegistrationsRowList =
+                                    snapshot.data!;
+
+                                if (listViewEventRegistrationsRowList.isEmpty) {
+                                  return AppEmptyState(
+                                    icon: Icons.sports_score_rounded,
+                                    title: 'No race yet',
+                                    message:
+                                        'Once an organiser approves your registration, your race appears here. Pull down to refresh.',
+                                  );
+                                }
+
+                                return ListView.separated(
+                                  padding: EdgeInsets.fromLTRB(
+                                    0,
+                                    16.0,
+                                    0,
+                                    16.0,
+                                  ),
+                                  primary: false,
+                                  shrinkWrap: true,
+                                  scrollDirection: Axis.vertical,
+                                  itemCount:
+                                      listViewEventRegistrationsRowList.length,
+                                  separatorBuilder: (_, __) =>
+                                      SizedBox(height: 16.0),
+                                  itemBuilder: (context, listViewIndex) {
+                                    final listViewEventRegistrationsRow =
+                                        listViewEventRegistrationsRowList[
+                                                listViewIndex]
+                                            .registration;
+                                    return Builder(
+                                      builder: (context) {
+                                        final cardEventsRow =
+                                            listViewEventRegistrationsRowList[
+                                                    listViewIndex]
+                                                .event;
+                                        // Guard: event row missing -> no card.
+                                        if (cardEventsRow == null) {
+                                          return SizedBox.shrink();
+                                        }
+
+                                        return Card(
+                                          clipBehavior:
+                                              Clip.antiAliasWithSaveLayer,
+                                          color: FlutterFlowTheme.of(context)
+                                              .secondaryBackground,
+                                          elevation: 15.0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(12.0),
+                                          ),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Padding(
+                                                padding: EdgeInsets.all(4.0),
+                                                child: ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          12.0),
+                                                  child: Image.network(
+                                                    getCORSProxyUrl(
+                                                      cardEventsRow
+                                                              .eventCoverImage ??
+                                                          '',
+                                                    ),
+                                                    errorBuilder:
+                                                        (context, _, __) =>
+                                                            Container(
+                                                      height: 200.0,
+                                                      color:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .alternate,
+                                                      child: Icon(
+                                                        Icons.image_outlined,
+                                                        color:
+                                                            FlutterFlowTheme.of(
+                                                                    context)
+                                                                .secondaryText,
+                                                        size: 40.0,
+                                                      ),
+                                                    ),
+                                                    width: MediaQuery.sizeOf(
+                                                                context)
                                                             .width *
                                                         1.0,
-                                                height: 200.0,
-                                                fit: BoxFit.cover,
+                                                    height: 200.0,
+                                                    fit: BoxFit.cover,
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                          ),
-                                          Padding(
-                                            padding: EdgeInsets.all(16.0),
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Row(
+                                              Padding(
+                                                padding: EdgeInsets.all(16.0),
+                                                child: Column(
                                                   mainAxisSize:
-                                                      MainAxisSize.max,
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment
-                                                          .spaceBetween,
+                                                      MainAxisSize.min,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
                                                   children: [
-                                                    Expanded(
-                                                      child: Container(
-                                                        width:
-                                                            MediaQuery.sizeOf(
-                                                                        context)
+                                                    Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.max,
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .spaceBetween,
+                                                      children: [
+                                                        Expanded(
+                                                          child: Container(
+                                                            width: MediaQuery
+                                                                        .sizeOf(
+                                                                            context)
                                                                     .width *
                                                                 0.7,
-                                                        decoration:
-                                                            BoxDecoration(),
-                                                        child: Text(
-                                                          valueOrDefault<
-                                                              String>(
-                                                            cardEventsRow
-                                                                .eventName,
-                                                            'Event Loading ...',
-                                                          ),
-                                                          style: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .titleLarge
-                                                              .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w600,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleLarge
-                                                                      .fontStyle,
-                                                                ),
-                                                                fontSize: 16.0,
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleLarge
-                                                                    .fontStyle,
+                                                            decoration:
+                                                                BoxDecoration(),
+                                                            child: Text(
+                                                              valueOrDefault<
+                                                                  String>(
+                                                                cardEventsRow
+                                                                    .eventName,
+                                                                'Event Loading ...',
                                                               ),
+                                                              style: FlutterFlowTheme
+                                                                      .of(context)
+                                                                  .titleLarge
+                                                                  .override(
+                                                                    font: GoogleFonts
+                                                                        .interTight(
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w600,
+                                                                      fontStyle: FlutterFlowTheme.of(
+                                                                              context)
+                                                                          .titleLarge
+                                                                          .fontStyle,
+                                                                    ),
+                                                                    fontSize:
+                                                                        16.0,
+                                                                    letterSpacing:
+                                                                        0.0,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                    fontStyle: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .titleLarge
+                                                                        .fontStyle,
+                                                                  ),
+                                                            ),
+                                                          ),
                                                         ),
-                                                      ),
-                                                    ),
-                                                    Material(
-                                                      color: Colors.transparent,
-                                                      elevation: 10.0,
-                                                      shape:
-                                                          RoundedRectangleBorder(
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(12.0),
-                                                      ),
-                                                      child: Container(
-                                                        width:
-                                                            MediaQuery.sizeOf(
-                                                                        context)
+                                                        Material(
+                                                          color: Colors
+                                                              .transparent,
+                                                          elevation: 10.0,
+                                                          shape:
+                                                              RoundedRectangleBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        12.0),
+                                                          ),
+                                                          child: Container(
+                                                            width: MediaQuery
+                                                                        .sizeOf(
+                                                                            context)
                                                                     .width *
                                                                 0.15,
-                                                        height: 30.0,
-                                                        decoration:
-                                                            BoxDecoration(
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .alternate,
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      12.0),
-                                                        ),
-                                                        alignment:
-                                                            AlignmentDirectional(
-                                                                0.0, 0.0),
-                                                        child: Text(
-                                                          valueOrDefault<
-                                                              String>(
-                                                            listViewEventRegistrationsRow
-                                                                .entryNumber
-                                                                ?.toString(),
-                                                            '###',
+                                                            height: 30.0,
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color: FlutterFlowTheme
+                                                                      .of(context)
+                                                                  .alternate,
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                          12.0),
+                                                            ),
+                                                            alignment:
+                                                                AlignmentDirectional(
+                                                                    0.0, 0.0),
+                                                            child: Text(
+                                                              valueOrDefault<
+                                                                  String>(
+                                                                listViewEventRegistrationsRow
+                                                                    .entryNumber
+                                                                    ?.toString(),
+                                                                '###',
+                                                              ),
+                                                              style: FlutterFlowTheme
+                                                                      .of(context)
+                                                                  .titleLarge
+                                                                  .override(
+                                                                    font: GoogleFonts
+                                                                        .interTight(
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w600,
+                                                                      fontStyle: FlutterFlowTheme.of(
+                                                                              context)
+                                                                          .titleLarge
+                                                                          .fontStyle,
+                                                                    ),
+                                                                    color: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .error,
+                                                                    fontSize:
+                                                                        19.0,
+                                                                    letterSpacing:
+                                                                        0.0,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                    fontStyle: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .titleLarge
+                                                                        .fontStyle,
+                                                                  ),
+                                                            ),
                                                           ),
-                                                          style: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .titleLarge
-                                                              .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w600,
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    Padding(
+                                                      padding:
+                                                          EdgeInsetsDirectional
+                                                              .fromSTEB(
+                                                                  0.0,
+                                                                  8.0,
+                                                                  0.0,
+                                                                  0.0),
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.max,
+                                                        children: [
+                                                          Icon(
+                                                            Icons
+                                                                .calendar_today,
+                                                            color: FlutterFlowTheme
+                                                                    .of(context)
+                                                                .accent2,
+                                                            size: 16.0,
+                                                          ),
+                                                          Text(
+                                                            '${dateTimeFormat("yMMMd", cardEventsRow.eventStartDate)} - ${dateTimeFormat("yMMMd", cardEventsRow.eventEndDate)}',
+                                                            style: FlutterFlowTheme
+                                                                    .of(context)
+                                                                .bodyMedium
+                                                                .override(
+                                                                  font:
+                                                                      GoogleFonts
+                                                                          .inter(
+                                                                    fontWeight: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .bodyMedium
+                                                                        .fontWeight,
+                                                                    fontStyle: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .bodyMedium
+                                                                        .fontStyle,
+                                                                  ),
+                                                                  color: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .secondaryText,
+                                                                  letterSpacing:
+                                                                      0.0,
+                                                                  fontWeight: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontWeight,
                                                                   fontStyle: FlutterFlowTheme.of(
                                                                           context)
-                                                                      .titleLarge
+                                                                      .bodyMedium
                                                                       .fontStyle,
                                                                 ),
-                                                                color: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .error,
-                                                                fontSize: 19.0,
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleLarge
-                                                                    .fontStyle,
-                                                              ),
-                                                        ),
+                                                          ),
+                                                        ].divide(SizedBox(
+                                                            width: 8.0)),
                                                       ),
                                                     ),
-                                                  ],
-                                                ),
-                                                Padding(
-                                                  padding: EdgeInsetsDirectional
-                                                      .fromSTEB(
-                                                          0.0, 8.0, 0.0, 0.0),
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.max,
-                                                    children: [
-                                                      Icon(
-                                                        Icons.calendar_today,
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
+                                                    Padding(
+                                                      padding:
+                                                          EdgeInsetsDirectional
+                                                              .fromSTEB(
+                                                                  0.0,
+                                                                  4.0,
+                                                                  0.0,
+                                                                  0.0),
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.max,
+                                                        children: [
+                                                          Icon(
+                                                            Icons.location_on,
+                                                            color: FlutterFlowTheme
+                                                                    .of(context)
                                                                 .accent2,
-                                                        size: 16.0,
-                                                      ),
-                                                      Text(
-                                                        '${dateTimeFormat("yMMMd", cardEventsRow.eventStartDate)} - ${dateTimeFormat("yMMMd", cardEventsRow.eventEndDate)}',
-                                                        style:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
+                                                            size: 16.0,
+                                                          ),
+                                                          Text(
+                                                            valueOrDefault<
+                                                                String>(
+                                                              cardEventsRow
+                                                                  .raceEventLocation,
+                                                              'Loading ...',
+                                                            ),
+                                                            style: FlutterFlowTheme
+                                                                    .of(context)
                                                                 .bodyMedium
                                                                 .override(
                                                                   font:
@@ -463,97 +557,43 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
                                                                       .bodyMedium
                                                                       .fontStyle,
                                                                 ),
+                                                          ),
+                                                        ].divide(SizedBox(
+                                                            width: 8.0)),
                                                       ),
-                                                    ].divide(
-                                                        SizedBox(width: 8.0)),
-                                                  ),
-                                                ),
-                                                Padding(
-                                                  padding: EdgeInsetsDirectional
-                                                      .fromSTEB(
-                                                          0.0, 4.0, 0.0, 0.0),
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.max,
-                                                    children: [
-                                                      Icon(
-                                                        Icons.location_on,
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
+                                                    ),
+                                                    Padding(
+                                                      padding:
+                                                          EdgeInsetsDirectional
+                                                              .fromSTEB(
+                                                                  0.0,
+                                                                  4.0,
+                                                                  0.0,
+                                                                  0.0),
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.max,
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .center,
+                                                        children: [
+                                                          Icon(
+                                                            Icons
+                                                                .groups_rounded,
+                                                            color: FlutterFlowTheme
+                                                                    .of(context)
                                                                 .accent2,
-                                                        size: 16.0,
-                                                      ),
-                                                      Text(
-                                                        valueOrDefault<String>(
-                                                          cardEventsRow
-                                                              .raceEventLocation,
-                                                          'Loading ...',
-                                                        ),
-                                                        style:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .bodyMedium
-                                                                .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
-                                                                  color: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .secondaryText,
-                                                                  letterSpacing:
-                                                                      0.0,
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                      ),
-                                                    ].divide(
-                                                        SizedBox(width: 8.0)),
-                                                  ),
-                                                ),
-                                                Padding(
-                                                  padding: EdgeInsetsDirectional
-                                                      .fromSTEB(
-                                                          0.0, 4.0, 0.0, 0.0),
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.max,
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .center,
-                                                    children: [
-                                                      Icon(
-                                                        Icons.groups_rounded,
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .accent2,
-                                                        size: 16.0,
-                                                      ),
-                                                      Text(
-                                                        valueOrDefault<String>(
-                                                          listViewEventRegistrationsRow
-                                                              .teamName,
-                                                          'Loading ...',
-                                                        ),
-                                                        style:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
+                                                            size: 16.0,
+                                                          ),
+                                                          Text(
+                                                            valueOrDefault<
+                                                                String>(
+                                                              listViewEventRegistrationsRow
+                                                                  .teamName,
+                                                              'Loading ...',
+                                                            ),
+                                                            style: FlutterFlowTheme
+                                                                    .of(context)
                                                                 .bodyMedium
                                                                 .override(
                                                                   font:
@@ -577,1733 +617,1368 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
                                                                       .bodyMedium
                                                                       .fontStyle,
                                                                 ),
+                                                          ),
+                                                        ].divide(SizedBox(
+                                                            width: 8.0)),
                                                       ),
-                                                    ].divide(
-                                                        SizedBox(width: 8.0)),
-                                                  ),
-                                                ),
-                                                Padding(
-                                                  padding: EdgeInsetsDirectional
-                                                      .fromSTEB(
-                                                          0.0, 4.0, 0.0, 0.0),
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.max,
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .spaceBetween,
-                                                    children: [
-                                                      Container(
+                                                    ),
+                                                    Padding(
+                                                      padding:
+                                                          EdgeInsetsDirectional
+                                                              .fromSTEB(
+                                                                  0.0,
+                                                                  4.0,
+                                                                  0.0,
+                                                                  0.0),
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.max,
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .spaceBetween,
+                                                        children: [
+                                                          Container(
+                                                            decoration:
+                                                                BoxDecoration(),
+                                                            child: Row(
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .max,
+                                                              children: [
+                                                                Icon(
+                                                                  Icons
+                                                                      .category,
+                                                                  color: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .accent2,
+                                                                  size: 16.0,
+                                                                ),
+                                                                Text(
+                                                                  valueOrDefault<
+                                                                      String>(
+                                                                    listViewEventRegistrationsRow
+                                                                        .category,
+                                                                    'Loading..',
+                                                                  ),
+                                                                  style: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .titleMedium
+                                                                      .override(
+                                                                        font: GoogleFonts
+                                                                            .interTight(
+                                                                          fontWeight:
+                                                                              FontWeight.w600,
+                                                                          fontStyle: FlutterFlowTheme.of(context)
+                                                                              .titleMedium
+                                                                              .fontStyle,
+                                                                        ),
+                                                                        color: FlutterFlowTheme.of(context)
+                                                                            .success,
+                                                                        fontSize:
+                                                                            16.0,
+                                                                        letterSpacing:
+                                                                            0.0,
+                                                                        fontWeight:
+                                                                            FontWeight.w600,
+                                                                        fontStyle: FlutterFlowTheme.of(context)
+                                                                            .titleMedium
+                                                                            .fontStyle,
+                                                                      ),
+                                                                ),
+                                                              ].divide(SizedBox(
+                                                                  width: 8.0)),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    Divider(
+                                                      thickness: 2.0,
+                                                      color:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .alternate,
+                                                    ),
+                                                    Padding(
+                                                      padding:
+                                                          EdgeInsetsDirectional
+                                                              .fromSTEB(
+                                                                  0.0,
+                                                                  5.0,
+                                                                  0.0,
+                                                                  0.0),
+                                                      child: Container(
+                                                        width:
+                                                            MediaQuery.sizeOf(
+                                                                        context)
+                                                                    .width *
+                                                                1.0,
                                                         decoration:
-                                                            BoxDecoration(),
+                                                            BoxDecoration(
+                                                          color: FlutterFlowTheme
+                                                                  .of(context)
+                                                              .secondaryBackground,
+                                                        ),
                                                         child: Row(
                                                           mainAxisSize:
                                                               MainAxisSize.max,
+                                                          mainAxisAlignment:
+                                                              MainAxisAlignment
+                                                                  .center,
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .start,
                                                           children: [
-                                                            Icon(
-                                                              Icons.category,
-                                                              color: FlutterFlowTheme
-                                                                      .of(context)
-                                                                  .accent2,
-                                                              size: 16.0,
-                                                            ),
-                                                            Text(
-                                                              valueOrDefault<
-                                                                  String>(
-                                                                listViewEventRegistrationsRow
-                                                                    .category,
-                                                                'Loading..',
-                                                              ),
-                                                              style: FlutterFlowTheme
-                                                                      .of(context)
-                                                                  .titleMedium
-                                                                  .override(
-                                                                    font: GoogleFonts
-                                                                        .interTight(
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w600,
-                                                                      fontStyle: FlutterFlowTheme.of(
+                                                            Container(
+                                                              width: MediaQuery
+                                                                          .sizeOf(
                                                                               context)
-                                                                          .titleMedium
-                                                                          .fontStyle,
-                                                                    ),
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .success,
-                                                                    fontSize:
-                                                                        16.0,
-                                                                    letterSpacing:
-                                                                        0.0,
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w600,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleMedium
-                                                                        .fontStyle,
+                                                                      .width *
+                                                                  0.4,
+                                                              decoration:
+                                                                  BoxDecoration(
+                                                                color: FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .secondaryBackground,
+                                                              ),
+                                                              child: Column(
+                                                                mainAxisSize:
+                                                                    MainAxisSize
+                                                                        .max,
+                                                                children: [
+                                                                  Padding(
+                                                                    padding:
+                                                                        EdgeInsets.all(
+                                                                            4.0),
+                                                                    child:
+                                                                        FFButtonWidget(
+                                                                      onPressed:
+                                                                          () async {
+                                                                        _model.queriedChampionshipCategory =
+                                                                            await ChampionshipCategoriesTable().queryRows(
+                                                                          queryFn: (q) =>
+                                                                              q.eqOrNull(
+                                                                            'category_name',
+                                                                            listViewEventRegistrationsRow.category,
+                                                                          ),
+                                                                        );
+                                                                        if (_model.queriedChampionshipCategory?.firstOrNull?.categoryType ==
+                                                                            'karting') {
+                                                                          context
+                                                                              .pushNamed(
+                                                                            KartDriverScrutinycheckWidget.routeName,
+                                                                            queryParameters:
+                                                                                {
+                                                                              'driverScrutinyID': serializeParam(
+                                                                                listViewEventRegistrationsRow.driverScrutinyId,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'eventRegID': serializeParam(
+                                                                                listViewEventRegistrationsRow.id,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'pCategory': serializeParam(
+                                                                                listViewEventRegistrationsRow.category,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                            }.withoutNulls,
+                                                                          );
+                                                                        } else if ((_model.queriedChampionshipCategory?.firstOrNull?.categoryType == 'touring') ||
+                                                                            (_model.queriedChampionshipCategory?.firstOrNull?.categoryType ==
+                                                                                'f4') ||
+                                                                            (_model.queriedChampionshipCategory?.firstOrNull?.categoryType ==
+                                                                                'onemake_4w')) {
+                                                                          context
+                                                                              .pushNamed(
+                                                                            AdultDriverScrutinycheckWidget.routeName,
+                                                                            queryParameters:
+                                                                                {
+                                                                              'driverScrutinyID': serializeParam(
+                                                                                listViewEventRegistrationsRow.driverScrutinyId,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'eventRegID': serializeParam(
+                                                                                listViewEventRegistrationsRow.id,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'pCategory': serializeParam(
+                                                                                listViewEventRegistrationsRow.category,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                            }.withoutNulls,
+                                                                          );
+                                                                        } else if (_model.queriedChampionshipCategory?.firstOrNull?.categoryType ==
+                                                                            'onemake_2w') {
+                                                                          context
+                                                                              .pushNamed(
+                                                                            TwoWheelDriverScrutinycheckWidget.routeName,
+                                                                            queryParameters:
+                                                                                {
+                                                                              'driverScrutinyID': serializeParam(
+                                                                                listViewEventRegistrationsRow.driverScrutinyId,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'eventRegID': serializeParam(
+                                                                                listViewEventRegistrationsRow.id,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'pCategory': serializeParam(
+                                                                                listViewEventRegistrationsRow.category,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                            }.withoutNulls,
+                                                                          );
+                                                                        } else {
+                                                                          await showDialog(
+                                                                            context:
+                                                                                context,
+                                                                            builder:
+                                                                                (alertDialogContext) {
+                                                                              return WebViewAware(
+                                                                                child: AlertDialog(
+                                                                                  title: Text('Error'),
+                                                                                  content: Text('Error in Fetching category '),
+                                                                                  actions: [
+                                                                                    TextButton(
+                                                                                      onPressed: () => Navigator.pop(alertDialogContext),
+                                                                                      child: Text('Ok'),
+                                                                                    ),
+                                                                                  ],
+                                                                                ),
+                                                                              );
+                                                                            },
+                                                                          );
+                                                                        }
+
+                                                                        FFAppState().userChoosenEvent =
+                                                                            cardEventsRow.eventUid!;
+                                                                        safeSetState(
+                                                                            () {});
+
+                                                                        safeSetState(
+                                                                            () {});
+                                                                      },
+                                                                      text:
+                                                                          'Driver Scrutiny',
+                                                                      icon:
+                                                                          Icon(
+                                                                        Icons
+                                                                            .badge_rounded,
+                                                                        size:
+                                                                            18.0,
+                                                                      ),
+                                                                      options:
+                                                                          FFButtonOptions(
+                                                                        width: MediaQuery.sizeOf(context).width *
+                                                                            1.0,
+                                                                        height:
+                                                                            30.0,
+                                                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                                                            16.0,
+                                                                            0.0,
+                                                                            16.0,
+                                                                            0.0),
+                                                                        iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0),
+                                                                        iconColor:
+                                                                            FlutterFlowTheme.of(context).primaryText,
+                                                                        color: FlutterFlowTheme.of(context)
+                                                                            .secondaryBackground,
+                                                                        textStyle: FlutterFlowTheme.of(context)
+                                                                            .titleSmall
+                                                                            .override(
+                                                                              font: GoogleFonts.interTight(
+                                                                                fontWeight: FontWeight.normal,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                              color: FlutterFlowTheme.of(context).primaryText,
+                                                                              fontSize: 14.0,
+                                                                              letterSpacing: 0.0,
+                                                                              fontWeight: FontWeight.normal,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                            ),
+                                                                        elevation:
+                                                                            10.0,
+                                                                        borderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).alternate,
+                                                                        ),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(8.0),
+                                                                        hoverColor:
+                                                                            FlutterFlowTheme.of(context).alternate,
+                                                                        hoverBorderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).success,
+                                                                        ),
+                                                                      ),
+                                                                    ).animateOnPageLoad(
+                                                                            animationsMap['buttonOnPageLoadAnimation1']!),
                                                                   ),
+                                                                  Padding(
+                                                                    padding:
+                                                                        EdgeInsets.all(
+                                                                            4.0),
+                                                                    child:
+                                                                        FFButtonWidget(
+                                                                      onPressed:
+                                                                          () async {
+                                                                        FFAppState().userChoosenEvent =
+                                                                            cardEventsRow.eventUid!;
+                                                                        safeSetState(
+                                                                            () {});
+
+                                                                        context
+                                                                            .pushNamed(
+                                                                          SchedulePageWidget
+                                                                              .routeName,
+                                                                          queryParameters:
+                                                                              {
+                                                                            'eventName':
+                                                                                serializeParam(
+                                                                              cardEventsRow.eventName,
+                                                                              ParamType.String,
+                                                                            ),
+                                                                            'eventID':
+                                                                                serializeParam(
+                                                                              cardEventsRow.eventUid,
+                                                                              ParamType.String,
+                                                                            ),
+                                                                          }.withoutNulls,
+                                                                        );
+                                                                      },
+                                                                      text:
+                                                                          'Schedule',
+                                                                      icon:
+                                                                          Icon(
+                                                                        Icons
+                                                                            .event_rounded,
+                                                                        size:
+                                                                            18.0,
+                                                                      ),
+                                                                      options:
+                                                                          FFButtonOptions(
+                                                                        width: MediaQuery.sizeOf(context).width *
+                                                                            1.0,
+                                                                        height:
+                                                                            30.0,
+                                                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                                                            16.0,
+                                                                            0.0,
+                                                                            16.0,
+                                                                            0.0),
+                                                                        iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0),
+                                                                        iconColor:
+                                                                            FlutterFlowTheme.of(context).primaryText,
+                                                                        color: FlutterFlowTheme.of(context)
+                                                                            .secondaryBackground,
+                                                                        textStyle: FlutterFlowTheme.of(context)
+                                                                            .titleSmall
+                                                                            .override(
+                                                                              font: GoogleFonts.interTight(
+                                                                                fontWeight: FontWeight.normal,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                              color: FlutterFlowTheme.of(context).primaryText,
+                                                                              fontSize: 14.0,
+                                                                              letterSpacing: 0.0,
+                                                                              fontWeight: FontWeight.normal,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                            ),
+                                                                        elevation:
+                                                                            10.0,
+                                                                        borderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).alternate,
+                                                                        ),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(8.0),
+                                                                        hoverColor:
+                                                                            FlutterFlowTheme.of(context).alternate,
+                                                                        hoverBorderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).success,
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                  Padding(
+                                                                    padding:
+                                                                        EdgeInsets.all(
+                                                                            4.0),
+                                                                    child:
+                                                                        FFButtonWidget(
+                                                                      onPressed:
+                                                                          () async {
+                                                                        context
+                                                                            .pushNamed(
+                                                                          OfEntryListPageWidget
+                                                                              .routeName,
+                                                                          queryParameters:
+                                                                              {
+                                                                            'eventID':
+                                                                                serializeParam(
+                                                                              cardEventsRow.eventUid,
+                                                                              ParamType.String,
+                                                                            ),
+                                                                            'eventName':
+                                                                                serializeParam(
+                                                                              cardEventsRow.eventName,
+                                                                              ParamType.String,
+                                                                            ),
+                                                                            'category':
+                                                                                serializeParam(
+                                                                              listViewEventRegistrationsRow.category,
+                                                                              ParamType.String,
+                                                                            ),
+                                                                          }.withoutNulls,
+                                                                        );
+                                                                      },
+                                                                      text:
+                                                                          'Entry List',
+                                                                      icon:
+                                                                          Icon(
+                                                                        Icons
+                                                                            .list_alt_rounded,
+                                                                        size:
+                                                                            18.0,
+                                                                      ),
+                                                                      options:
+                                                                          FFButtonOptions(
+                                                                        width: MediaQuery.sizeOf(context).width *
+                                                                            1.0,
+                                                                        height:
+                                                                            30.0,
+                                                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                                                            16.0,
+                                                                            0.0,
+                                                                            16.0,
+                                                                            0.0),
+                                                                        iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0),
+                                                                        iconColor:
+                                                                            FlutterFlowTheme.of(context).primaryText,
+                                                                        color: FlutterFlowTheme.of(context)
+                                                                            .secondaryBackground,
+                                                                        textStyle: FlutterFlowTheme.of(context)
+                                                                            .titleSmall
+                                                                            .override(
+                                                                              font: GoogleFonts.interTight(
+                                                                                fontWeight: FontWeight.normal,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                              color: FlutterFlowTheme.of(context).primaryText,
+                                                                              fontSize: 14.0,
+                                                                              letterSpacing: 0.0,
+                                                                              fontWeight: FontWeight.normal,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                            ),
+                                                                        elevation:
+                                                                            10.0,
+                                                                        borderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).alternate,
+                                                                        ),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(8.0),
+                                                                        hoverColor:
+                                                                            FlutterFlowTheme.of(context).alternate,
+                                                                        hoverBorderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).success,
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                  Padding(
+                                                                    padding:
+                                                                        EdgeInsets.all(
+                                                                            4.0),
+                                                                    child:
+                                                                        FFButtonWidget(
+                                                                      onPressed:
+                                                                          () async {
+                                                                        context
+                                                                            .pushNamed(
+                                                                          RaceResultsWidget
+                                                                              .routeName,
+                                                                          queryParameters:
+                                                                              {
+                                                                            'eventID':
+                                                                                serializeParam(
+                                                                              cardEventsRow.eventUid,
+                                                                              ParamType.String,
+                                                                            ),
+                                                                          }.withoutNulls,
+                                                                        );
+                                                                      },
+                                                                      text:
+                                                                          'Race Results',
+                                                                      icon:
+                                                                          Icon(
+                                                                        Icons
+                                                                            .emoji_events,
+                                                                        size:
+                                                                            18.0,
+                                                                      ),
+                                                                      options:
+                                                                          FFButtonOptions(
+                                                                        width: MediaQuery.sizeOf(context).width *
+                                                                            1.0,
+                                                                        height:
+                                                                            30.0,
+                                                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                                                            16.0,
+                                                                            0.0,
+                                                                            16.0,
+                                                                            0.0),
+                                                                        iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0),
+                                                                        iconColor:
+                                                                            FlutterFlowTheme.of(context).primaryText,
+                                                                        color: FlutterFlowTheme.of(context)
+                                                                            .secondaryBackground,
+                                                                        textStyle: FlutterFlowTheme.of(context)
+                                                                            .titleSmall
+                                                                            .override(
+                                                                              font: GoogleFonts.interTight(
+                                                                                fontWeight: FontWeight.normal,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                              color: FlutterFlowTheme.of(context).primaryText,
+                                                                              fontSize: 14.0,
+                                                                              letterSpacing: 0.0,
+                                                                              fontWeight: FontWeight.normal,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                            ),
+                                                                        elevation:
+                                                                            10.0,
+                                                                        borderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).alternate,
+                                                                        ),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(8.0),
+                                                                        hoverColor:
+                                                                            FlutterFlowTheme.of(context).alternate,
+                                                                        hoverBorderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).success,
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                  Padding(
+                                                                    padding:
+                                                                        EdgeInsets.all(
+                                                                            4.0),
+                                                                    child:
+                                                                        FFButtonWidget(
+                                                                      onPressed:
+                                                                          () async {
+                                                                        context
+                                                                            .pushNamed(
+                                                                          TrackdetailsWidget
+                                                                              .routeName,
+                                                                          queryParameters:
+                                                                              {
+                                                                            'trackID':
+                                                                                serializeParam(
+                                                                              cardEventsRow.trackDetails,
+                                                                              ParamType.String,
+                                                                            ),
+                                                                          }.withoutNulls,
+                                                                        );
+                                                                      },
+                                                                      text:
+                                                                          'Track Info',
+                                                                      icon:
+                                                                          Icon(
+                                                                        Icons
+                                                                            .map_rounded,
+                                                                        size:
+                                                                            18.0,
+                                                                      ),
+                                                                      options:
+                                                                          FFButtonOptions(
+                                                                        width: MediaQuery.sizeOf(context).width *
+                                                                            1.0,
+                                                                        height:
+                                                                            30.0,
+                                                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                                                            16.0,
+                                                                            0.0,
+                                                                            16.0,
+                                                                            0.0),
+                                                                        iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0),
+                                                                        iconColor:
+                                                                            FlutterFlowTheme.of(context).primaryText,
+                                                                        color: FlutterFlowTheme.of(context)
+                                                                            .secondaryBackground,
+                                                                        textStyle: FlutterFlowTheme.of(context)
+                                                                            .titleSmall
+                                                                            .override(
+                                                                              font: GoogleFonts.interTight(
+                                                                                fontWeight: FontWeight.normal,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                              color: FlutterFlowTheme.of(context).primaryText,
+                                                                              fontSize: 14.0,
+                                                                              letterSpacing: 0.0,
+                                                                              fontWeight: FontWeight.normal,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                            ),
+                                                                        elevation:
+                                                                            10.0,
+                                                                        borderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).alternate,
+                                                                        ),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(8.0),
+                                                                        hoverColor:
+                                                                            FlutterFlowTheme.of(context).alternate,
+                                                                        hoverBorderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).success,
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                  if (valueOrDefault<
+                                                                      bool>(
+                                                                    cardEventsRow.eventLiveTimingLink !=
+                                                                            null &&
+                                                                        cardEventsRow.eventLiveTimingLink !=
+                                                                            '',
+                                                                    false,
+                                                                  ))
+                                                                    Padding(
+                                                                      padding:
+                                                                          EdgeInsets.all(
+                                                                              4.0),
+                                                                      child:
+                                                                          FFButtonWidget(
+                                                                        onPressed:
+                                                                            () async {
+                                                                          context
+                                                                              .pushNamed(
+                                                                            LiveTimingViewWidget.routeName,
+                                                                            queryParameters:
+                                                                                {
+                                                                              'eventID': serializeParam(
+                                                                                cardEventsRow.eventUid,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                            }.withoutNulls,
+                                                                          );
+                                                                        },
+                                                                        text:
+                                                                            'Live Timing',
+                                                                        icon:
+                                                                            Icon(
+                                                                          Icons
+                                                                              .timer_sharp,
+                                                                          size:
+                                                                              18.0,
+                                                                        ),
+                                                                        options:
+                                                                            FFButtonOptions(
+                                                                          width:
+                                                                              MediaQuery.sizeOf(context).width * 1.0,
+                                                                          height:
+                                                                              30.0,
+                                                                          padding: EdgeInsetsDirectional.fromSTEB(
+                                                                              16.0,
+                                                                              0.0,
+                                                                              16.0,
+                                                                              0.0),
+                                                                          iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                              0.0,
+                                                                              0.0,
+                                                                              0.0,
+                                                                              0.0),
+                                                                          iconColor:
+                                                                              FlutterFlowTheme.of(context).primaryText,
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).secondaryBackground,
+                                                                          textStyle: FlutterFlowTheme.of(context)
+                                                                              .titleSmall
+                                                                              .override(
+                                                                                font: GoogleFonts.interTight(
+                                                                                  fontWeight: FontWeight.normal,
+                                                                                  fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                                ),
+                                                                                color: FlutterFlowTheme.of(context).primaryText,
+                                                                                fontSize: 14.0,
+                                                                                letterSpacing: 0.0,
+                                                                                fontWeight: FontWeight.normal,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                          elevation:
+                                                                              10.0,
+                                                                          borderSide:
+                                                                              BorderSide(
+                                                                            color:
+                                                                                FlutterFlowTheme.of(context).alternate,
+                                                                          ),
+                                                                          borderRadius:
+                                                                              BorderRadius.circular(8.0),
+                                                                          hoverColor:
+                                                                              FlutterFlowTheme.of(context).alternate,
+                                                                          hoverBorderSide:
+                                                                              BorderSide(
+                                                                            color:
+                                                                                FlutterFlowTheme.of(context).success,
+                                                                          ),
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                ].divide(SizedBox(
+                                                                    height:
+                                                                        2.0)),
+                                                              ),
+                                                            ),
+                                                            Container(
+                                                              width: MediaQuery
+                                                                          .sizeOf(
+                                                                              context)
+                                                                      .width *
+                                                                  0.4,
+                                                              decoration:
+                                                                  BoxDecoration(
+                                                                color: FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .secondaryBackground,
+                                                              ),
+                                                              child: Column(
+                                                                mainAxisSize:
+                                                                    MainAxisSize
+                                                                        .min,
+                                                                children: [
+                                                                  Padding(
+                                                                    padding:
+                                                                        EdgeInsets.all(
+                                                                            4.0),
+                                                                    child:
+                                                                        FFButtonWidget(
+                                                                      onPressed:
+                                                                          () async {
+                                                                        _model.fetchingEventCategortype =
+                                                                            await ChampionshipCategoriesTable().queryRows(
+                                                                          queryFn: (q) =>
+                                                                              q.eqOrNull(
+                                                                            'category_name',
+                                                                            listViewEventRegistrationsRow.category,
+                                                                          ),
+                                                                        );
+                                                                        if (_model.fetchingEventCategortype?.firstOrNull?.categoryType ==
+                                                                            'touring') {
+                                                                          context
+                                                                              .pushNamed(
+                                                                            TouringVehicleScrutinyWidget.routeName,
+                                                                            queryParameters:
+                                                                                {
+                                                                              'kartScrutinyID': serializeParam(
+                                                                                listViewEventRegistrationsRow.kartScrutinyId,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'eventRegistrationID': serializeParam(
+                                                                                listViewEventRegistrationsRow.id,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'category': serializeParam(
+                                                                                listViewEventRegistrationsRow.category,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'isTurboAllowed': serializeParam(
+                                                                                _model.fetchingEventCategortype?.firstOrNull?.isTurboAllowed,
+                                                                                ParamType.bool,
+                                                                              ),
+                                                                            }.withoutNulls,
+                                                                          );
+                                                                        } else if (_model.fetchingEventCategortype?.firstOrNull?.categoryType ==
+                                                                            'f4') {
+                                                                          context
+                                                                              .pushNamed(
+                                                                            OpenWheelVehicleScrutinyWidget.routeName,
+                                                                            queryParameters:
+                                                                                {
+                                                                              'kartScrutinyID': serializeParam(
+                                                                                listViewEventRegistrationsRow.kartScrutinyId,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'eventRegistrationID': serializeParam(
+                                                                                listViewEventRegistrationsRow.id,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'category': serializeParam(
+                                                                                listViewEventRegistrationsRow.category,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                            }.withoutNulls,
+                                                                          );
+                                                                        } else if (_model.fetchingEventCategortype?.firstOrNull?.categoryType ==
+                                                                            'onemake_2w') {
+                                                                          context
+                                                                              .pushNamed(
+                                                                            TwoWheelerScrutinyWidget.routeName,
+                                                                            queryParameters:
+                                                                                {
+                                                                              'kartScrutinyID': serializeParam(
+                                                                                listViewEventRegistrationsRow.kartScrutinyId,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'eventRegistrationID': serializeParam(
+                                                                                listViewEventRegistrationsRow.id,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'category': serializeParam(
+                                                                                listViewEventRegistrationsRow.category,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                            }.withoutNulls,
+                                                                          );
+                                                                        } else if (_model.fetchingEventCategortype?.firstOrNull?.categoryType ==
+                                                                            'karting') {
+                                                                          context
+                                                                              .pushNamed(
+                                                                            KartScrutinycheckWidget.routeName,
+                                                                            queryParameters:
+                                                                                {
+                                                                              'kartScrutinyID': serializeParam(
+                                                                                listViewEventRegistrationsRow.kartScrutinyId,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'eventRegistrationID': serializeParam(
+                                                                                listViewEventRegistrationsRow.id,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'category': serializeParam(
+                                                                                listViewEventRegistrationsRow.category,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                            }.withoutNulls,
+                                                                          );
+                                                                        } else if (_model.fetchingEventCategortype?.firstOrNull?.categoryType ==
+                                                                            'onemake_4w') {
+                                                                          context
+                                                                              .pushNamed(
+                                                                            Onemake4WScrutinyFormWidget.routeName,
+                                                                            queryParameters:
+                                                                                {
+                                                                              'kartScrutinyID': serializeParam(
+                                                                                listViewEventRegistrationsRow.kartScrutinyId,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'eventRegistrationID': serializeParam(
+                                                                                listViewEventRegistrationsRow.id,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'category': serializeParam(
+                                                                                listViewEventRegistrationsRow.category,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                              'isTurboAllowed': serializeParam(
+                                                                                _model.fetchingEventCategortype?.firstOrNull?.isTurboAllowed,
+                                                                                ParamType.bool,
+                                                                              ),
+                                                                            }.withoutNulls,
+                                                                          );
+                                                                        } else {
+                                                                          await showDialog(
+                                                                            context:
+                                                                                context,
+                                                                            builder:
+                                                                                (alertDialogContext) {
+                                                                              return WebViewAware(
+                                                                                child: AlertDialog(
+                                                                                  title: Text('Error'),
+                                                                                  content: Text('Error in Fetching category '),
+                                                                                  actions: [
+                                                                                    TextButton(
+                                                                                      onPressed: () => Navigator.pop(alertDialogContext),
+                                                                                      child: Text('Ok'),
+                                                                                    ),
+                                                                                  ],
+                                                                                ),
+                                                                              );
+                                                                            },
+                                                                          );
+                                                                        }
+
+                                                                        FFAppState().userChoosenEvent =
+                                                                            cardEventsRow.eventUid!;
+                                                                        safeSetState(
+                                                                            () {});
+
+                                                                        safeSetState(
+                                                                            () {});
+                                                                      },
+                                                                      text:
+                                                                          'Vehicle Scrutiny',
+                                                                      icon:
+                                                                          Icon(
+                                                                        Icons
+                                                                            .directions_car,
+                                                                        size:
+                                                                            18.0,
+                                                                      ),
+                                                                      options:
+                                                                          FFButtonOptions(
+                                                                        width: MediaQuery.sizeOf(context).width *
+                                                                            1.0,
+                                                                        height:
+                                                                            30.0,
+                                                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                                                            16.0,
+                                                                            0.0,
+                                                                            16.0,
+                                                                            0.0),
+                                                                        iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0),
+                                                                        iconColor:
+                                                                            FlutterFlowTheme.of(context).primaryText,
+                                                                        color: FlutterFlowTheme.of(context)
+                                                                            .secondaryBackground,
+                                                                        textStyle: FlutterFlowTheme.of(context)
+                                                                            .titleSmall
+                                                                            .override(
+                                                                              font: GoogleFonts.interTight(
+                                                                                fontWeight: FontWeight.normal,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                              color: FlutterFlowTheme.of(context).primaryText,
+                                                                              fontSize: 14.0,
+                                                                              letterSpacing: 0.0,
+                                                                              fontWeight: FontWeight.normal,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                            ),
+                                                                        elevation:
+                                                                            10.0,
+                                                                        borderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).alternate,
+                                                                        ),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(8.0),
+                                                                        hoverColor:
+                                                                            FlutterFlowTheme.of(context).alternate,
+                                                                        hoverBorderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).success,
+                                                                        ),
+                                                                      ),
+                                                                    ).animateOnPageLoad(
+                                                                            animationsMap['buttonOnPageLoadAnimation2']!),
+                                                                  ),
+                                                                  Padding(
+                                                                    padding:
+                                                                        EdgeInsets.all(
+                                                                            4.0),
+                                                                    child:
+                                                                        FFButtonWidget(
+                                                                      onPressed:
+                                                                          () async {
+                                                                        context
+                                                                            .pushNamed(
+                                                                          NoticeBoardPageWidget
+                                                                              .routeName,
+                                                                          queryParameters:
+                                                                              {
+                                                                            'eventId':
+                                                                                serializeParam(
+                                                                              cardEventsRow.eventUid,
+                                                                              ParamType.String,
+                                                                            ),
+                                                                            'eventName':
+                                                                                serializeParam(
+                                                                              cardEventsRow.eventName,
+                                                                              ParamType.String,
+                                                                            ),
+                                                                          }.withoutNulls,
+                                                                        );
+                                                                      },
+                                                                      text:
+                                                                          'Notice Board',
+                                                                      icon:
+                                                                          Icon(
+                                                                        Icons
+                                                                            .campaign,
+                                                                        size:
+                                                                            18.0,
+                                                                      ),
+                                                                      options:
+                                                                          FFButtonOptions(
+                                                                        width: MediaQuery.sizeOf(context).width *
+                                                                            1.0,
+                                                                        height:
+                                                                            30.0,
+                                                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                                                            16.0,
+                                                                            0.0,
+                                                                            16.0,
+                                                                            0.0),
+                                                                        iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0),
+                                                                        iconColor:
+                                                                            FlutterFlowTheme.of(context).primaryText,
+                                                                        color: FlutterFlowTheme.of(context)
+                                                                            .secondaryBackground,
+                                                                        textStyle: FlutterFlowTheme.of(context)
+                                                                            .titleSmall
+                                                                            .override(
+                                                                              font: GoogleFonts.interTight(
+                                                                                fontWeight: FontWeight.normal,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                              color: FlutterFlowTheme.of(context).primaryText,
+                                                                              fontSize: 14.0,
+                                                                              letterSpacing: 0.0,
+                                                                              fontWeight: FontWeight.normal,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                            ),
+                                                                        elevation:
+                                                                            10.0,
+                                                                        borderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).alternate,
+                                                                        ),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(8.0),
+                                                                        hoverColor:
+                                                                            FlutterFlowTheme.of(context).alternate,
+                                                                        hoverBorderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).success,
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                  Padding(
+                                                                    padding:
+                                                                        EdgeInsets.all(
+                                                                            4.0),
+                                                                    child:
+                                                                        FFButtonWidget(
+                                                                      onPressed:
+                                                                          () async {
+                                                                        context
+                                                                            .pushNamed(
+                                                                          RegulationsPageWidget
+                                                                              .routeName,
+                                                                          queryParameters:
+                                                                              {
+                                                                            'championshipId':
+                                                                                serializeParam(
+                                                                              cardEventsRow.eventChampionship,
+                                                                              ParamType.String,
+                                                                            ),
+                                                                          }.withoutNulls,
+                                                                        );
+                                                                      },
+                                                                      text:
+                                                                          'Regulations',
+                                                                      icon:
+                                                                          Icon(
+                                                                        Icons
+                                                                            .description_rounded,
+                                                                        size:
+                                                                            18.0,
+                                                                      ),
+                                                                      options:
+                                                                          FFButtonOptions(
+                                                                        width: MediaQuery.sizeOf(context).width *
+                                                                            1.0,
+                                                                        height:
+                                                                            30.0,
+                                                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                                                            16.0,
+                                                                            0.0,
+                                                                            16.0,
+                                                                            0.0),
+                                                                        iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0),
+                                                                        iconColor:
+                                                                            FlutterFlowTheme.of(context).primaryText,
+                                                                        color: FlutterFlowTheme.of(context)
+                                                                            .secondaryBackground,
+                                                                        textStyle: FlutterFlowTheme.of(context)
+                                                                            .titleSmall
+                                                                            .override(
+                                                                              font: GoogleFonts.interTight(
+                                                                                fontWeight: FontWeight.normal,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                              color: FlutterFlowTheme.of(context).primaryText,
+                                                                              fontSize: 14.0,
+                                                                              letterSpacing: 0.0,
+                                                                              fontWeight: FontWeight.normal,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                            ),
+                                                                        elevation:
+                                                                            10.0,
+                                                                        borderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).alternate,
+                                                                        ),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(8.0),
+                                                                        hoverColor:
+                                                                            FlutterFlowTheme.of(context).alternate,
+                                                                        hoverBorderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).success,
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                  Padding(
+                                                                    padding:
+                                                                        EdgeInsets.all(
+                                                                            4.0),
+                                                                    child:
+                                                                        FFButtonWidget(
+                                                                      onPressed:
+                                                                          () async {
+                                                                        context
+                                                                            .pushNamed(
+                                                                          StreamingPageWidget
+                                                                              .routeName,
+                                                                          queryParameters:
+                                                                              {
+                                                                            'eventID':
+                                                                                serializeParam(
+                                                                              cardEventsRow.eventUid,
+                                                                              ParamType.String,
+                                                                            ),
+                                                                          }.withoutNulls,
+                                                                        );
+                                                                      },
+                                                                      text:
+                                                                          'Live Stream',
+                                                                      icon:
+                                                                          Icon(
+                                                                        Icons
+                                                                            .live_tv,
+                                                                        size:
+                                                                            18.0,
+                                                                      ),
+                                                                      options:
+                                                                          FFButtonOptions(
+                                                                        width: MediaQuery.sizeOf(context).width *
+                                                                            1.0,
+                                                                        height:
+                                                                            30.0,
+                                                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                                                            16.0,
+                                                                            0.0,
+                                                                            16.0,
+                                                                            0.0),
+                                                                        iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0,
+                                                                            0.0),
+                                                                        iconColor:
+                                                                            FlutterFlowTheme.of(context).primaryText,
+                                                                        color: FlutterFlowTheme.of(context)
+                                                                            .secondaryBackground,
+                                                                        textStyle: FlutterFlowTheme.of(context)
+                                                                            .titleSmall
+                                                                            .override(
+                                                                              font: GoogleFonts.interTight(
+                                                                                fontWeight: FontWeight.normal,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                              color: FlutterFlowTheme.of(context).primaryText,
+                                                                              fontSize: 14.0,
+                                                                              letterSpacing: 0.0,
+                                                                              fontWeight: FontWeight.normal,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                            ),
+                                                                        elevation:
+                                                                            10.0,
+                                                                        borderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).alternate,
+                                                                        ),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(8.0),
+                                                                        hoverColor:
+                                                                            FlutterFlowTheme.of(context).alternate,
+                                                                        hoverBorderSide:
+                                                                            BorderSide(
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).success,
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                  if (valueOrDefault<
+                                                                      bool>(
+                                                                    (cardEventsRow.eventType ==
+                                                                            'Karting') ||
+                                                                        (cardEventsRow.eventType ==
+                                                                            'Karting_IAME'),
+                                                                    false,
+                                                                  ))
+                                                                    Padding(
+                                                                      padding:
+                                                                          EdgeInsets.all(
+                                                                              4.0),
+                                                                      child:
+                                                                          FFButtonWidget(
+                                                                        onPressed:
+                                                                            () async {
+                                                                          context
+                                                                              .pushNamed(
+                                                                            StreamingPageWidget.routeName,
+                                                                            queryParameters:
+                                                                                {
+                                                                              'eventID': serializeParam(
+                                                                                cardEventsRow.eventUid,
+                                                                                ParamType.String,
+                                                                              ),
+                                                                            }.withoutNulls,
+                                                                          );
+                                                                        },
+                                                                        text:
+                                                                            'Allocated Tyres',
+                                                                        icon:
+                                                                            Icon(
+                                                                          Icons
+                                                                              .tire_repair,
+                                                                          size:
+                                                                              18.0,
+                                                                        ),
+                                                                        options:
+                                                                            FFButtonOptions(
+                                                                          width:
+                                                                              MediaQuery.sizeOf(context).width * 1.0,
+                                                                          height:
+                                                                              30.0,
+                                                                          padding: EdgeInsetsDirectional.fromSTEB(
+                                                                              16.0,
+                                                                              0.0,
+                                                                              16.0,
+                                                                              0.0),
+                                                                          iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                              0.0,
+                                                                              0.0,
+                                                                              0.0,
+                                                                              0.0),
+                                                                          iconColor:
+                                                                              FlutterFlowTheme.of(context).primaryText,
+                                                                          color:
+                                                                              FlutterFlowTheme.of(context).secondaryBackground,
+                                                                          textStyle: FlutterFlowTheme.of(context)
+                                                                              .titleSmall
+                                                                              .override(
+                                                                                font: GoogleFonts.interTight(
+                                                                                  fontWeight: FontWeight.normal,
+                                                                                  fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                                ),
+                                                                                color: FlutterFlowTheme.of(context).primaryText,
+                                                                                fontSize: 14.0,
+                                                                                letterSpacing: 0.0,
+                                                                                fontWeight: FontWeight.normal,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                          elevation:
+                                                                              10.0,
+                                                                          borderSide:
+                                                                              BorderSide(
+                                                                            color:
+                                                                                FlutterFlowTheme.of(context).alternate,
+                                                                          ),
+                                                                          borderRadius:
+                                                                              BorderRadius.circular(8.0),
+                                                                          hoverColor:
+                                                                              FlutterFlowTheme.of(context).alternate,
+                                                                          hoverBorderSide:
+                                                                              BorderSide(
+                                                                            color:
+                                                                                FlutterFlowTheme.of(context).success,
+                                                                          ),
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                ].divide(SizedBox(
+                                                                    height:
+                                                                        2.0)),
+                                                              ),
                                                             ),
                                                           ].divide(SizedBox(
-                                                              width: 8.0)),
+                                                              width: 5.0)),
                                                         ),
                                                       ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                Divider(
-                                                  thickness: 2.0,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .alternate,
-                                                ),
-                                                Padding(
-                                                  padding: EdgeInsetsDirectional
-                                                      .fromSTEB(
-                                                          0.0, 5.0, 0.0, 0.0),
-                                                  child: Container(
-                                                    width: MediaQuery.sizeOf(
-                                                                context)
-                                                            .width *
-                                                        1.0,
-                                                    decoration: BoxDecoration(
-                                                      color: FlutterFlowTheme
-                                                              .of(context)
-                                                          .secondaryBackground,
                                                     ),
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.max,
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .center,
-                                                      crossAxisAlignment:
-                                                          CrossAxisAlignment
-                                                              .start,
-                                                      children: [
-                                                        Container(
-                                                          width:
-                                                              MediaQuery.sizeOf(
-                                                                          context)
-                                                                      .width *
-                                                                  0.4,
-                                                          decoration:
-                                                              BoxDecoration(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .secondaryBackground,
-                                                          ),
-                                                          child: Column(
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .max,
-                                                            children: [
-                                                              Padding(
-                                                                padding:
-                                                                    EdgeInsets
-                                                                        .all(
-                                                                            4.0),
-                                                                child:
-                                                                    FFButtonWidget(
-                                                                  onPressed:
-                                                                      () async {
-                                                                    _model.queriedChampionshipCategory =
-                                                                        await ChampionshipCategoriesTable()
-                                                                            .queryRows(
-                                                                      queryFn:
-                                                                          (q) =>
-                                                                              q.eqOrNull(
-                                                                        'category_name',
-                                                                        listViewEventRegistrationsRow
-                                                                            .category,
-                                                                      ),
-                                                                    );
-                                                                    if (_model
-                                                                            .queriedChampionshipCategory
-                                                                            ?.firstOrNull
-                                                                            ?.categoryType ==
-                                                                        'karting') {
-                                                                      context
-                                                                          .pushNamed(
-                                                                        KartDriverScrutinycheckWidget
-                                                                            .routeName,
-                                                                        queryParameters:
-                                                                            {
-                                                                          'driverScrutinyID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.driverScrutinyId,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'eventRegID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.id,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'pCategory':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.category,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                        }.withoutNulls,
-                                                                      );
-                                                                    } else if ((_model.queriedChampionshipCategory?.firstOrNull?.categoryType == 'touring') ||
-                                                                        (_model.queriedChampionshipCategory?.firstOrNull?.categoryType ==
-                                                                            'f4') ||
-                                                                        (_model.queriedChampionshipCategory?.firstOrNull?.categoryType ==
-                                                                            'onemake_4w')) {
-                                                                      context
-                                                                          .pushNamed(
-                                                                        AdultDriverScrutinycheckWidget
-                                                                            .routeName,
-                                                                        queryParameters:
-                                                                            {
-                                                                          'driverScrutinyID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.driverScrutinyId,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'eventRegID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.id,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'pCategory':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.category,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                        }.withoutNulls,
-                                                                      );
-                                                                    } else if (_model
-                                                                            .queriedChampionshipCategory
-                                                                            ?.firstOrNull
-                                                                            ?.categoryType ==
-                                                                        'onemake_2w') {
-                                                                      context
-                                                                          .pushNamed(
-                                                                        TwoWheelDriverScrutinycheckWidget
-                                                                            .routeName,
-                                                                        queryParameters:
-                                                                            {
-                                                                          'driverScrutinyID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.driverScrutinyId,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'eventRegID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.id,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'pCategory':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.category,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                        }.withoutNulls,
-                                                                      );
-                                                                    } else {
-                                                                      await showDialog(
-                                                                        context:
-                                                                            context,
-                                                                        builder:
-                                                                            (alertDialogContext) {
-                                                                          return WebViewAware(
-                                                                            child:
-                                                                                AlertDialog(
-                                                                              title: Text('Error'),
-                                                                              content: Text('Error in Fetching category '),
-                                                                              actions: [
-                                                                                TextButton(
-                                                                                  onPressed: () => Navigator.pop(alertDialogContext),
-                                                                                  child: Text('Ok'),
-                                                                                ),
-                                                                              ],
-                                                                            ),
-                                                                          );
-                                                                        },
-                                                                      );
-                                                                    }
-
-                                                                    FFAppState()
-                                                                            .userChoosenEvent =
-                                                                        cardEventsRow
-                                                                            .eventUid!;
-                                                                    safeSetState(
-                                                                        () {});
-
-                                                                    safeSetState(
-                                                                        () {});
-                                                                  },
-                                                                  text:
-                                                                      'Driver Scrutiny',
-                                                                  icon: Icon(
-                                                                    Icons
-                                                                        .badge_rounded,
-                                                                    size: 18.0,
-                                                                  ),
-                                                                  options:
-                                                                      FFButtonOptions(
-                                                                    width: MediaQuery.sizeOf(context)
-                                                                            .width *
-                                                                        1.0,
-                                                                    height:
-                                                                        30.0,
-                                                                    padding: EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            16.0,
-                                                                            0.0,
-                                                                            16.0,
-                                                                            0.0),
-                                                                    iconPadding:
-                                                                        EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                    iconColor: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .primaryText,
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .secondaryBackground,
-                                                                    textStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.interTight(
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).primaryText,
-                                                                          fontSize:
-                                                                              14.0,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.normal,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
-                                                                    elevation:
-                                                                        10.0,
-                                                                    borderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                    ),
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            8.0),
-                                                                    hoverColor:
-                                                                        FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                    hoverBorderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .success,
-                                                                    ),
-                                                                  ),
-                                                                ).animateOnPageLoad(
-                                                                        animationsMap[
-                                                                            'buttonOnPageLoadAnimation1']!),
-                                                              ),
-                                                              Padding(
-                                                                padding:
-                                                                    EdgeInsets
-                                                                        .all(
-                                                                            4.0),
-                                                                child:
-                                                                    FFButtonWidget(
-                                                                  onPressed:
-                                                                      () async {
-                                                                    FFAppState()
-                                                                            .userChoosenEvent =
-                                                                        cardEventsRow
-                                                                            .eventUid!;
-                                                                    safeSetState(
-                                                                        () {});
-
-                                                                    context
-                                                                        .pushNamed(
-                                                                      SchedulePageWidget
-                                                                          .routeName,
-                                                                      queryParameters:
-                                                                          {
-                                                                        'eventName':
-                                                                            serializeParam(
-                                                                          cardEventsRow
-                                                                              .eventName,
-                                                                          ParamType
-                                                                              .String,
-                                                                        ),
-                                                                        'eventID':
-                                                                            serializeParam(
-                                                                          cardEventsRow
-                                                                              .eventUid,
-                                                                          ParamType
-                                                                              .String,
-                                                                        ),
-                                                                      }.withoutNulls,
-                                                                    );
-                                                                  },
-                                                                  text:
-                                                                      'Schedule',
-                                                                  icon: Icon(
-                                                                    Icons
-                                                                        .event_rounded,
-                                                                    size: 18.0,
-                                                                  ),
-                                                                  options:
-                                                                      FFButtonOptions(
-                                                                    width: MediaQuery.sizeOf(context)
-                                                                            .width *
-                                                                        1.0,
-                                                                    height:
-                                                                        30.0,
-                                                                    padding: EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            16.0,
-                                                                            0.0,
-                                                                            16.0,
-                                                                            0.0),
-                                                                    iconPadding:
-                                                                        EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                    iconColor: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .primaryText,
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .secondaryBackground,
-                                                                    textStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.interTight(
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).primaryText,
-                                                                          fontSize:
-                                                                              14.0,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.normal,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
-                                                                    elevation:
-                                                                        10.0,
-                                                                    borderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                    ),
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            8.0),
-                                                                    hoverColor:
-                                                                        FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                    hoverBorderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .success,
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                              Padding(
-                                                                padding:
-                                                                    EdgeInsets
-                                                                        .all(
-                                                                            4.0),
-                                                                child:
-                                                                    FFButtonWidget(
-                                                                  onPressed:
-                                                                      () async {
-                                                                    context
-                                                                        .pushNamed(
-                                                                      OfEntryListPageWidget
-                                                                          .routeName,
-                                                                      queryParameters:
-                                                                          {
-                                                                        'eventID':
-                                                                            serializeParam(
-                                                                          cardEventsRow
-                                                                              .eventUid,
-                                                                          ParamType
-                                                                              .String,
-                                                                        ),
-                                                                        'eventName':
-                                                                            serializeParam(
-                                                                          cardEventsRow
-                                                                              .eventName,
-                                                                          ParamType
-                                                                              .String,
-                                                                        ),
-                                                                        'category':
-                                                                            serializeParam(
-                                                                          listViewEventRegistrationsRow
-                                                                              .category,
-                                                                          ParamType
-                                                                              .String,
-                                                                        ),
-                                                                      }.withoutNulls,
-                                                                    );
-                                                                  },
-                                                                  text:
-                                                                      'Entry List',
-                                                                  icon: Icon(
-                                                                    Icons
-                                                                        .list_alt_rounded,
-                                                                    size: 18.0,
-                                                                  ),
-                                                                  options:
-                                                                      FFButtonOptions(
-                                                                    width: MediaQuery.sizeOf(context)
-                                                                            .width *
-                                                                        1.0,
-                                                                    height:
-                                                                        30.0,
-                                                                    padding: EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            16.0,
-                                                                            0.0,
-                                                                            16.0,
-                                                                            0.0),
-                                                                    iconPadding:
-                                                                        EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                    iconColor: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .primaryText,
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .secondaryBackground,
-                                                                    textStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.interTight(
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).primaryText,
-                                                                          fontSize:
-                                                                              14.0,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.normal,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
-                                                                    elevation:
-                                                                        10.0,
-                                                                    borderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                    ),
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            8.0),
-                                                                    hoverColor:
-                                                                        FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                    hoverBorderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .success,
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                              Padding(
-                                                                padding:
-                                                                    EdgeInsets
-                                                                        .all(
-                                                                            4.0),
-                                                                child:
-                                                                    FFButtonWidget(
-                                                                  onPressed:
-                                                                      () async {
-                                                                    context
-                                                                        .pushNamed(
-                                                                      RaceResultsWidget
-                                                                          .routeName,
-                                                                      queryParameters:
-                                                                          {
-                                                                        'eventID':
-                                                                            serializeParam(
-                                                                          cardEventsRow
-                                                                              .eventUid,
-                                                                          ParamType
-                                                                              .String,
-                                                                        ),
-                                                                      }.withoutNulls,
-                                                                    );
-                                                                  },
-                                                                  text:
-                                                                      'Race Results',
-                                                                  icon: Icon(
-                                                                    Icons
-                                                                        .emoji_events,
-                                                                    size: 18.0,
-                                                                  ),
-                                                                  options:
-                                                                      FFButtonOptions(
-                                                                    width: MediaQuery.sizeOf(context)
-                                                                            .width *
-                                                                        1.0,
-                                                                    height:
-                                                                        30.0,
-                                                                    padding: EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            16.0,
-                                                                            0.0,
-                                                                            16.0,
-                                                                            0.0),
-                                                                    iconPadding:
-                                                                        EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                    iconColor: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .primaryText,
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .secondaryBackground,
-                                                                    textStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.interTight(
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).primaryText,
-                                                                          fontSize:
-                                                                              14.0,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.normal,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
-                                                                    elevation:
-                                                                        10.0,
-                                                                    borderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                    ),
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            8.0),
-                                                                    hoverColor:
-                                                                        FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                    hoverBorderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .success,
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                              Padding(
-                                                                padding:
-                                                                    EdgeInsets
-                                                                        .all(
-                                                                            4.0),
-                                                                child:
-                                                                    FFButtonWidget(
-                                                                  onPressed:
-                                                                      () async {
-                                                                    context
-                                                                        .pushNamed(
-                                                                      TrackdetailsWidget
-                                                                          .routeName,
-                                                                      queryParameters:
-                                                                          {
-                                                                        'trackID':
-                                                                            serializeParam(
-                                                                          cardEventsRow
-                                                                              .trackDetails,
-                                                                          ParamType
-                                                                              .String,
-                                                                        ),
-                                                                      }.withoutNulls,
-                                                                    );
-                                                                  },
-                                                                  text:
-                                                                      'Track Info',
-                                                                  icon: Icon(
-                                                                    Icons
-                                                                        .map_rounded,
-                                                                    size: 18.0,
-                                                                  ),
-                                                                  options:
-                                                                      FFButtonOptions(
-                                                                    width: MediaQuery.sizeOf(context)
-                                                                            .width *
-                                                                        1.0,
-                                                                    height:
-                                                                        30.0,
-                                                                    padding: EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            16.0,
-                                                                            0.0,
-                                                                            16.0,
-                                                                            0.0),
-                                                                    iconPadding:
-                                                                        EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                    iconColor: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .primaryText,
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .secondaryBackground,
-                                                                    textStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.interTight(
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).primaryText,
-                                                                          fontSize:
-                                                                              14.0,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.normal,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
-                                                                    elevation:
-                                                                        10.0,
-                                                                    borderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                    ),
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            8.0),
-                                                                    hoverColor:
-                                                                        FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                    hoverBorderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .success,
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                              if (valueOrDefault<
-                                                                  bool>(
-                                                                cardEventsRow
-                                                                            .eventLiveTimingLink !=
-                                                                        null &&
-                                                                    cardEventsRow
-                                                                            .eventLiveTimingLink !=
-                                                                        '',
-                                                                false,
-                                                              ))
-                                                                Padding(
-                                                                  padding:
-                                                                      EdgeInsets
-                                                                          .all(
-                                                                              4.0),
-                                                                  child:
-                                                                      FFButtonWidget(
-                                                                    onPressed:
-                                                                        () async {
-                                                                      context
-                                                                          .pushNamed(
-                                                                        LiveTimingViewWidget
-                                                                            .routeName,
-                                                                        queryParameters:
-                                                                            {
-                                                                          'eventID':
-                                                                              serializeParam(
-                                                                            cardEventsRow.eventUid,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                        }.withoutNulls,
-                                                                      );
-                                                                    },
-                                                                    text:
-                                                                        'Live Timing',
-                                                                    icon: Icon(
-                                                                      Icons
-                                                                          .timer_sharp,
-                                                                      size:
-                                                                          18.0,
-                                                                    ),
-                                                                    options:
-                                                                        FFButtonOptions(
-                                                                      width: MediaQuery.sizeOf(context)
-                                                                              .width *
-                                                                          1.0,
-                                                                      height:
-                                                                          30.0,
-                                                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                                                          16.0,
-                                                                          0.0,
-                                                                          16.0,
-                                                                          0.0),
-                                                                      iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                                                          0.0,
-                                                                          0.0,
-                                                                          0.0,
-                                                                          0.0),
-                                                                      iconColor:
-                                                                          FlutterFlowTheme.of(context)
-                                                                              .primaryText,
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .secondaryBackground,
-                                                                      textStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .titleSmall
-                                                                          .override(
-                                                                            font:
-                                                                                GoogleFonts.interTight(
-                                                                              fontWeight: FontWeight.normal,
-                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                            ),
-                                                                            color:
-                                                                                FlutterFlowTheme.of(context).primaryText,
-                                                                            fontSize:
-                                                                                14.0,
-                                                                            letterSpacing:
-                                                                                0.0,
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                      elevation:
-                                                                          10.0,
-                                                                      borderSide:
-                                                                          BorderSide(
-                                                                        color: FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                      ),
-                                                                      borderRadius:
-                                                                          BorderRadius.circular(
-                                                                              8.0),
-                                                                      hoverColor:
-                                                                          FlutterFlowTheme.of(context)
-                                                                              .alternate,
-                                                                      hoverBorderSide:
-                                                                          BorderSide(
-                                                                        color: FlutterFlowTheme.of(context)
-                                                                            .success,
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                            ].divide(SizedBox(
-                                                                height: 2.0)),
-                                                          ),
-                                                        ),
-                                                        Container(
-                                                          width:
-                                                              MediaQuery.sizeOf(
-                                                                          context)
-                                                                      .width *
-                                                                  0.4,
-                                                          decoration:
-                                                              BoxDecoration(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .secondaryBackground,
-                                                          ),
-                                                          child: Column(
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .min,
-                                                            children: [
-                                                              Padding(
-                                                                padding:
-                                                                    EdgeInsets
-                                                                        .all(
-                                                                            4.0),
-                                                                child:
-                                                                    FFButtonWidget(
-                                                                  onPressed:
-                                                                      () async {
-                                                                    _model.fetchingEventCategortype =
-                                                                        await ChampionshipCategoriesTable()
-                                                                            .queryRows(
-                                                                      queryFn:
-                                                                          (q) =>
-                                                                              q.eqOrNull(
-                                                                        'category_name',
-                                                                        listViewEventRegistrationsRow
-                                                                            .category,
-                                                                      ),
-                                                                    );
-                                                                    if (_model
-                                                                            .fetchingEventCategortype
-                                                                            ?.firstOrNull
-                                                                            ?.categoryType ==
-                                                                        'touring') {
-                                                                      context
-                                                                          .pushNamed(
-                                                                        TouringVehicleScrutinyWidget
-                                                                            .routeName,
-                                                                        queryParameters:
-                                                                            {
-                                                                          'kartScrutinyID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.kartScrutinyId,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'eventRegistrationID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.id,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'category':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.category,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'isTurboAllowed':
-                                                                              serializeParam(
-                                                                            _model.fetchingEventCategortype?.firstOrNull?.isTurboAllowed,
-                                                                            ParamType.bool,
-                                                                          ),
-                                                                        }.withoutNulls,
-                                                                      );
-                                                                    } else if (_model
-                                                                            .fetchingEventCategortype
-                                                                            ?.firstOrNull
-                                                                            ?.categoryType ==
-                                                                        'f4') {
-                                                                      context
-                                                                          .pushNamed(
-                                                                        OpenWheelVehicleScrutinyWidget
-                                                                            .routeName,
-                                                                        queryParameters:
-                                                                            {
-                                                                          'kartScrutinyID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.kartScrutinyId,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'eventRegistrationID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.id,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'category':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.category,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                        }.withoutNulls,
-                                                                      );
-                                                                    } else if (_model
-                                                                            .fetchingEventCategortype
-                                                                            ?.firstOrNull
-                                                                            ?.categoryType ==
-                                                                        'onemake_2w') {
-                                                                      context
-                                                                          .pushNamed(
-                                                                        TwoWheelerScrutinyWidget
-                                                                            .routeName,
-                                                                        queryParameters:
-                                                                            {
-                                                                          'kartScrutinyID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.kartScrutinyId,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'eventRegistrationID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.id,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'category':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.category,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                        }.withoutNulls,
-                                                                      );
-                                                                    } else if (_model
-                                                                            .fetchingEventCategortype
-                                                                            ?.firstOrNull
-                                                                            ?.categoryType ==
-                                                                        'karting') {
-                                                                      context
-                                                                          .pushNamed(
-                                                                        KartScrutinycheckWidget
-                                                                            .routeName,
-                                                                        queryParameters:
-                                                                            {
-                                                                          'kartScrutinyID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.kartScrutinyId,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'eventRegistrationID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.id,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'category':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.category,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                        }.withoutNulls,
-                                                                      );
-                                                                    } else if (_model
-                                                                            .fetchingEventCategortype
-                                                                            ?.firstOrNull
-                                                                            ?.categoryType ==
-                                                                        'onemake_4w') {
-                                                                      context
-                                                                          .pushNamed(
-                                                                        Onemake4WScrutinyFormWidget
-                                                                            .routeName,
-                                                                        queryParameters:
-                                                                            {
-                                                                          'kartScrutinyID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.kartScrutinyId,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'eventRegistrationID':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.id,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'category':
-                                                                              serializeParam(
-                                                                            listViewEventRegistrationsRow.category,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                          'isTurboAllowed':
-                                                                              serializeParam(
-                                                                            _model.fetchingEventCategortype?.firstOrNull?.isTurboAllowed,
-                                                                            ParamType.bool,
-                                                                          ),
-                                                                        }.withoutNulls,
-                                                                      );
-                                                                    } else {
-                                                                      await showDialog(
-                                                                        context:
-                                                                            context,
-                                                                        builder:
-                                                                            (alertDialogContext) {
-                                                                          return WebViewAware(
-                                                                            child:
-                                                                                AlertDialog(
-                                                                              title: Text('Error'),
-                                                                              content: Text('Error in Fetching category '),
-                                                                              actions: [
-                                                                                TextButton(
-                                                                                  onPressed: () => Navigator.pop(alertDialogContext),
-                                                                                  child: Text('Ok'),
-                                                                                ),
-                                                                              ],
-                                                                            ),
-                                                                          );
-                                                                        },
-                                                                      );
-                                                                    }
-
-                                                                    FFAppState()
-                                                                            .userChoosenEvent =
-                                                                        cardEventsRow
-                                                                            .eventUid!;
-                                                                    safeSetState(
-                                                                        () {});
-
-                                                                    safeSetState(
-                                                                        () {});
-                                                                  },
-                                                                  text:
-                                                                      'Vehicle Scrutiny',
-                                                                  icon: Icon(
-                                                                    Icons
-                                                                        .directions_car,
-                                                                    size: 18.0,
-                                                                  ),
-                                                                  options:
-                                                                      FFButtonOptions(
-                                                                    width: MediaQuery.sizeOf(context)
-                                                                            .width *
-                                                                        1.0,
-                                                                    height:
-                                                                        30.0,
-                                                                    padding: EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            16.0,
-                                                                            0.0,
-                                                                            16.0,
-                                                                            0.0),
-                                                                    iconPadding:
-                                                                        EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                    iconColor: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .primaryText,
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .secondaryBackground,
-                                                                    textStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.interTight(
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).primaryText,
-                                                                          fontSize:
-                                                                              14.0,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.normal,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
-                                                                    elevation:
-                                                                        10.0,
-                                                                    borderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                    ),
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            8.0),
-                                                                    hoverColor:
-                                                                        FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                    hoverBorderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .success,
-                                                                    ),
-                                                                  ),
-                                                                ).animateOnPageLoad(
-                                                                        animationsMap[
-                                                                            'buttonOnPageLoadAnimation2']!),
-                                                              ),
-                                                              Padding(
-                                                                padding:
-                                                                    EdgeInsets
-                                                                        .all(
-                                                                            4.0),
-                                                                child:
-                                                                    FFButtonWidget(
-                                                                  onPressed:
-                                                                      () async {
-                                                                    context
-                                                                        .pushNamed(
-                                                                      NoticeBoardPageWidget
-                                                                          .routeName,
-                                                                      queryParameters:
-                                                                          {
-                                                                        'eventId':
-                                                                            serializeParam(
-                                                                          cardEventsRow
-                                                                              .eventUid,
-                                                                          ParamType
-                                                                              .String,
-                                                                        ),
-                                                                        'eventName':
-                                                                            serializeParam(
-                                                                          cardEventsRow
-                                                                              .eventName,
-                                                                          ParamType
-                                                                              .String,
-                                                                        ),
-                                                                      }.withoutNulls,
-                                                                    );
-                                                                  },
-                                                                  text:
-                                                                      'Notice Board',
-                                                                  icon: Icon(
-                                                                    Icons
-                                                                        .campaign,
-                                                                    size: 18.0,
-                                                                  ),
-                                                                  options:
-                                                                      FFButtonOptions(
-                                                                    width: MediaQuery.sizeOf(context)
-                                                                            .width *
-                                                                        1.0,
-                                                                    height:
-                                                                        30.0,
-                                                                    padding: EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            16.0,
-                                                                            0.0,
-                                                                            16.0,
-                                                                            0.0),
-                                                                    iconPadding:
-                                                                        EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                    iconColor: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .primaryText,
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .secondaryBackground,
-                                                                    textStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.interTight(
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).primaryText,
-                                                                          fontSize:
-                                                                              14.0,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.normal,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
-                                                                    elevation:
-                                                                        10.0,
-                                                                    borderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                    ),
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            8.0),
-                                                                    hoverColor:
-                                                                        FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                    hoverBorderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .success,
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                              Padding(
-                                                                padding:
-                                                                    EdgeInsets
-                                                                        .all(
-                                                                            4.0),
-                                                                child:
-                                                                    FFButtonWidget(
-                                                                  onPressed:
-                                                                      () {
-                                                                    print(
-                                                                        'championship pressed ...');
-                                                                  },
-                                                                  text:
-                                                                      'Championship',
-                                                                  icon: Icon(
-                                                                    Icons
-                                                                        .leaderboard_rounded,
-                                                                    size: 18.0,
-                                                                  ),
-                                                                  options:
-                                                                      FFButtonOptions(
-                                                                    width: MediaQuery.sizeOf(context)
-                                                                            .width *
-                                                                        1.0,
-                                                                    height:
-                                                                        30.0,
-                                                                    padding: EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            16.0,
-                                                                            0.0,
-                                                                            16.0,
-                                                                            0.0),
-                                                                    iconPadding:
-                                                                        EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                    iconColor: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .primaryText,
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .secondaryBackground,
-                                                                    textStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.interTight(
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).primaryText,
-                                                                          fontSize:
-                                                                              14.0,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.normal,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
-                                                                    elevation:
-                                                                        10.0,
-                                                                    borderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                    ),
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            8.0),
-                                                                    hoverColor:
-                                                                        FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                    hoverBorderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .success,
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                              Padding(
-                                                                padding:
-                                                                    EdgeInsets
-                                                                        .all(
-                                                                            4.0),
-                                                                child:
-                                                                    FFButtonWidget(
-                                                                  onPressed:
-                                                                      () async {
-                                                                    context
-                                                                        .pushNamed(
-                                                                      RegulationsPageWidget
-                                                                          .routeName,
-                                                                      queryParameters:
-                                                                          {
-                                                                        'championshipId':
-                                                                            serializeParam(
-                                                                          cardEventsRow
-                                                                              .eventChampionship,
-                                                                          ParamType
-                                                                              .String,
-                                                                        ),
-                                                                      }.withoutNulls,
-                                                                    );
-                                                                  },
-                                                                  text:
-                                                                      'Regulations',
-                                                                  icon: Icon(
-                                                                    Icons
-                                                                        .description_rounded,
-                                                                    size: 18.0,
-                                                                  ),
-                                                                  options:
-                                                                      FFButtonOptions(
-                                                                    width: MediaQuery.sizeOf(context)
-                                                                            .width *
-                                                                        1.0,
-                                                                    height:
-                                                                        30.0,
-                                                                    padding: EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            16.0,
-                                                                            0.0,
-                                                                            16.0,
-                                                                            0.0),
-                                                                    iconPadding:
-                                                                        EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                    iconColor: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .primaryText,
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .secondaryBackground,
-                                                                    textStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.interTight(
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).primaryText,
-                                                                          fontSize:
-                                                                              14.0,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.normal,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
-                                                                    elevation:
-                                                                        10.0,
-                                                                    borderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                    ),
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            8.0),
-                                                                    hoverColor:
-                                                                        FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                    hoverBorderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .success,
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                              Padding(
-                                                                padding:
-                                                                    EdgeInsets
-                                                                        .all(
-                                                                            4.0),
-                                                                child:
-                                                                    FFButtonWidget(
-                                                                  onPressed:
-                                                                      () async {
-                                                                    context
-                                                                        .pushNamed(
-                                                                      StreamingPageWidget
-                                                                          .routeName,
-                                                                      queryParameters:
-                                                                          {
-                                                                        'eventID':
-                                                                            serializeParam(
-                                                                          cardEventsRow
-                                                                              .eventUid,
-                                                                          ParamType
-                                                                              .String,
-                                                                        ),
-                                                                      }.withoutNulls,
-                                                                    );
-                                                                  },
-                                                                  text:
-                                                                      'Live Stream',
-                                                                  icon: Icon(
-                                                                    Icons
-                                                                        .live_tv,
-                                                                    size: 18.0,
-                                                                  ),
-                                                                  options:
-                                                                      FFButtonOptions(
-                                                                    width: MediaQuery.sizeOf(context)
-                                                                            .width *
-                                                                        1.0,
-                                                                    height:
-                                                                        30.0,
-                                                                    padding: EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            16.0,
-                                                                            0.0,
-                                                                            16.0,
-                                                                            0.0),
-                                                                    iconPadding:
-                                                                        EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                    iconColor: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .primaryText,
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .secondaryBackground,
-                                                                    textStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.interTight(
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).primaryText,
-                                                                          fontSize:
-                                                                              14.0,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.normal,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
-                                                                    elevation:
-                                                                        10.0,
-                                                                    borderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                    ),
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            8.0),
-                                                                    hoverColor:
-                                                                        FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                    hoverBorderSide:
-                                                                        BorderSide(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .success,
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                              if (valueOrDefault<
-                                                                  bool>(
-                                                                (cardEventsRow
-                                                                            .eventType ==
-                                                                        'Karting') ||
-                                                                    (cardEventsRow
-                                                                            .eventType ==
-                                                                        'Karting_IAME'),
-                                                                false,
-                                                              ))
-                                                                Padding(
-                                                                  padding:
-                                                                      EdgeInsets
-                                                                          .all(
-                                                                              4.0),
-                                                                  child:
-                                                                      FFButtonWidget(
-                                                                    onPressed:
-                                                                        () async {
-                                                                      context
-                                                                          .pushNamed(
-                                                                        StreamingPageWidget
-                                                                            .routeName,
-                                                                        queryParameters:
-                                                                            {
-                                                                          'eventID':
-                                                                              serializeParam(
-                                                                            cardEventsRow.eventUid,
-                                                                            ParamType.String,
-                                                                          ),
-                                                                        }.withoutNulls,
-                                                                      );
-                                                                    },
-                                                                    text:
-                                                                        'Allocated Tyres',
-                                                                    icon: Icon(
-                                                                      Icons
-                                                                          .tire_repair,
-                                                                      size:
-                                                                          18.0,
-                                                                    ),
-                                                                    options:
-                                                                        FFButtonOptions(
-                                                                      width: MediaQuery.sizeOf(context)
-                                                                              .width *
-                                                                          1.0,
-                                                                      height:
-                                                                          30.0,
-                                                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                                                          16.0,
-                                                                          0.0,
-                                                                          16.0,
-                                                                          0.0),
-                                                                      iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                                                          0.0,
-                                                                          0.0,
-                                                                          0.0,
-                                                                          0.0),
-                                                                      iconColor:
-                                                                          FlutterFlowTheme.of(context)
-                                                                              .primaryText,
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .secondaryBackground,
-                                                                      textStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .titleSmall
-                                                                          .override(
-                                                                            font:
-                                                                                GoogleFonts.interTight(
-                                                                              fontWeight: FontWeight.normal,
-                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                            ),
-                                                                            color:
-                                                                                FlutterFlowTheme.of(context).primaryText,
-                                                                            fontSize:
-                                                                                14.0,
-                                                                            letterSpacing:
-                                                                                0.0,
-                                                                            fontWeight:
-                                                                                FontWeight.normal,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                      elevation:
-                                                                          10.0,
-                                                                      borderSide:
-                                                                          BorderSide(
-                                                                        color: FlutterFlowTheme.of(context)
-                                                                            .alternate,
-                                                                      ),
-                                                                      borderRadius:
-                                                                          BorderRadius.circular(
-                                                                              8.0),
-                                                                      hoverColor:
-                                                                          FlutterFlowTheme.of(context)
-                                                                              .alternate,
-                                                                      hoverBorderSide:
-                                                                          BorderSide(
-                                                                        color: FlutterFlowTheme.of(context)
-                                                                            .success,
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                            ].divide(SizedBox(
-                                                                height: 2.0)),
-                                                          ),
-                                                        ),
-                                                      ].divide(
-                                                          SizedBox(width: 5.0)),
-                                                    ),
-                                                  ),
+                                                  ],
                                                 ),
-                                              ],
-                                            ),
+                                              ),
+                                            ],
                                           ),
-                                        ],
-                                      ),
+                                        );
+                                      },
                                     );
                                   },
                                 );
                               },
-                            );
-                          },
+                            ),
+                          ),
                         ),
-                      ),
+                        Container(
+                          width: double.infinity,
+                          height: 100.0,
+                          decoration: BoxDecoration(),
+                        ),
+                      ],
                     ),
-                    Container(
-                      width: double.infinity,
-                      height: 100.0,
-                      decoration: BoxDecoration(),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               Align(
@@ -2311,7 +1986,7 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
                 child: wrapWithModel(
                   model: _model.driverNavBarModel,
                   updateCallback: () => safeSetState(() {}),
-                  child: DriverNavBarWidget(),
+                  child: DriverNavBarWidget(current: DriverTab.race),
                 ),
               ),
               Align(

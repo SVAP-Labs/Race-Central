@@ -42,5 +42,11 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
   contrast). Checkbox tick on gold uses `primaryText`.
 - Messages are plain, polite sentences ("Please enter …"), no "Error:" prefix, no raw backend text.
 
+## Shared components (2026-11-28)
+- `AppEmptyState(icon, title, message)` — every empty list; text card with brand icon badge, no images.
+- `StatusChip(type, icon, label, onTap?)` — status pills (success/error/info); tappable only with onTap.
+- `AppNavBar` — bottom bar for both roles (white, floating, gold pill + blue icon on the open tab).
+- `PullToRefresh` — pull-down reload in theme gold, mouse drag on web.
+
 ## Spacing, radii, components, screen patterns
 To be defined by `ui-designer` on its first design-system task (with user approval).

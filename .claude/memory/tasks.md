@@ -9,7 +9,9 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   → user picks → fix → `qa-reviewer` → user checks via hot reload (VS Code "Race Central — Chrome",
   `.vscode/launch.json`). Done: (1) Landing splash screen; scrutineer home (OA1 organiser filter +
   pull-to-refresh); (2) Login / Create account / Forgot password — fixes A–G done 2026-11-28 (see
-  project-log), visual items I + J done on trial (PG2, user reviewing), then driver home + events list,
+  project-log), visual items I + J done on trial (PG2, user reviewing); (3) driver events list + Race Day +
+  nav bars — step 1 (behaviour) done 2026-11-28, step 2 (visual: empty states, status labels, nav bar look)
+  next, separately revertible; then
   IAME, MECO, JK forms, scrutiny forms, event info pages, profile, scrutineer pages.
 - **Uncommitted work in the tree** (user reviews + commits): T1, T1c, R1, R2, R6, R7, W1 (2026-11-27)
   + splash fixes, OA1, pull-to-refresh, E6 launch configs, new agents/memory (2026-11-27/28) — see

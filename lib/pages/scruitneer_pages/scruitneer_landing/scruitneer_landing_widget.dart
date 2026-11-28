@@ -615,7 +615,7 @@ class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
                     child: wrapWithModel(
                       model: _model.scruitneerNavBarModel,
                       updateCallback: () => safeSetState(() {}),
-                      child: ScruitneerNavBarWidget(),
+                      child: ScruitneerNavBarWidget(current: ScrutineerTab.scrutiny),
                     ),
                   ),
                 ],

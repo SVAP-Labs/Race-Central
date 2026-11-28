@@ -112,13 +112,18 @@ class _Auth2ForgotPasswordWidgetState extends State<Auth2ForgotPasswordWidget>
         builder: (alertDialogContext) {
           return WebViewAware(
             child: AlertDialog(
-              title: Text('✅ Password reset link sent !!'),
+              icon: Icon(
+                Icons.mark_email_read_outlined,
+                color: FlutterFlowTheme.of(context).success,
+                size: 40.0,
+              ),
+              title: Text('Reset link sent'),
               content: Text(
-                  "Reset Password email sent to $email . If you don't see it within a few minutes,  please check your Spam or Junk folder."),
+                  "We've sent a password reset link to $email. If it isn't in your inbox within a few minutes, please check your Spam or Junk folder."),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(alertDialogContext),
-                  child: Text('Ok'),
+                  child: Text('OK'),
                 ),
               ],
             ),
@@ -311,7 +316,7 @@ class _Auth2ForgotPasswordWidgetState extends State<Auth2ForgotPasswordWidget>
                                 padding: EdgeInsetsDirectional.fromSTEB(
                                     0.0, 8.0, 0.0, 24.0),
                                 child: Text(
-                                  'Please fill out your email below in order to recieve a reset password link.',
+                                  "Enter the email address you signed up with and we'll send you a link to reset your password.",
                                   textAlign: TextAlign.start,
                                   style: FlutterFlowTheme.of(context)
                                       .labelLarge
@@ -564,7 +569,7 @@ class _Auth2ForgotPasswordWidgetState extends State<Auth2ForgotPasswordWidget>
                             ].divide(SizedBox(width: 8.0)),
                           ),
                           Text(
-                            'The forgot password email will be sent to your Registered email address.',
+                            'The reset link is sent to the email address registered on your account.',
                             style: FlutterFlowTheme.of(context)
                                 .bodyMedium
                                 .override(
@@ -604,7 +609,7 @@ class _Auth2ForgotPasswordWidgetState extends State<Auth2ForgotPasswordWidget>
                                 Flexible(
                                   flex: 2,
                                   child: Text(
-                                    'PLEASE CHECK THE SPAM /JUNK FOLDER IF NOT FOUND IN INBOX.',
+                                    "Can't find the email? Please check your Spam or Junk folder.",
                                     maxLines: 2,
                                     style: FlutterFlowTheme.of(context)
                                         .labelMedium

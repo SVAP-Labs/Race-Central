@@ -38,6 +38,8 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
   from `lib/components/app_message.dart` — floating rounded card, icon, accent from `error`/`success`/
   `tertiary`. Don't add new plain-text `SnackBar(content: Text(...))`.
 - Form field errors: `Form` + validators; `errorStyle` = `bodySmall` in theme `error`, `errorMaxLines: 2`.
+- Text links on white ("Create Account", "Forgot password?") use `tertiary` blue, w600 — not gold (low
+  contrast). Checkbox tick on gold uses `primaryText`.
 - Messages are plain, polite sentences ("Please enter …"), no "Error:" prefix, no raw backend text.
 
 ## Spacing, radii, components, screen patterns

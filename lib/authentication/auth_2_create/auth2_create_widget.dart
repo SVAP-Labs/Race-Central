@@ -840,7 +840,7 @@ class _Auth2CreateWidgetState extends State<Auth2CreateWidget>
                                                     .primary,
                                             checkColor:
                                                 FlutterFlowTheme.of(context)
-                                                    .info,
+                                                    .primaryText,
                                           ),
                                         ),
                                         Expanded(
@@ -984,8 +984,6 @@ class _Auth2CreateWidgetState extends State<Auth2CreateWidget>
                                       ),
                                     ),
                                   ),
-
-                                  // You will have to add an action on this rich text to go to your login page.
                                   Align(
                                     alignment: AlignmentDirectional(0.0, 0.0),
                                     child: Padding(
@@ -1040,7 +1038,7 @@ class _Auth2CreateWidgetState extends State<Auth2CreateWidget>
                                                       color:
                                                           FlutterFlowTheme.of(
                                                                   context)
-                                                              .primary,
+                                                              .tertiary,
                                                       letterSpacing: 0.0,
                                                       fontWeight:
                                                           FontWeight.w600,

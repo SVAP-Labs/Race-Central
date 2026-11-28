@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-28 — PG2: auth pages visual items I + J (uncommitted, on trial)
+- I: "Create Account" / "Sign in here" links gold → `tertiary` blue; terms checkbox tick light grey →
+  `primaryText`. Focus outlines left gold (app-wide pattern; decide in U1, not per page).
+- J: "Welcome!!" → "Welcome!" (left-aligned like its subtitle); Forgot password is now a blue text link
+  right-aligned under the password field (was a full-width grey button at the bottom); removed FF
+  leftover comments; Forgot page wording (typo "recieve", spam note no longer ALL CAPS, info text);
+  success dialog: mail icon (theme success), "Reset link sent", clearer text, "OK".
+- User asked for these separately so they can be reverted alone: revert patch kept in the session
+  scratchpad (`git apply -R PG2_I_J.patch`). Proof: 235/235 tests, analyze 0 errors / 72 warnings.
+
 ## 2026-11-28 — PG page 2: Login / Create account / Forgot password, fixes A–G (uncommitted)
 - A: signup setup is retry-safe — `lib/backend/user_setup.dart` (`completeSignup`, `ensureAppUserRow`,
   pure `signupRole`/`newAppUserRowData`). Create page resumes a half-made signup when already signed in

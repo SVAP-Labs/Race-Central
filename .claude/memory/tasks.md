@@ -4,21 +4,23 @@ Single source for "what's next". Read this first when resuming work. Update it w
 added, started, finished or decided. Status: `DECIDE` (needs user decision) · `TODO` · `DOING` ·
 `DONE (date)` · `DEFERRED`. Owner = agent that does the work; `qa-reviewer` reviews every code task.
 
-## ▶ Resume here (state at end of 2026-11-28)
+## ▶ Resume here (state at end of 2026-11-29)
 - **Current work: page-by-page review (task PG).** For each page: list problems (bugs, UX, consistency)
   → user picks → fix → `qa-reviewer` → user checks via hot reload (VS Code "Race Central — Chrome",
-  `.vscode/launch.json`). Done: (1) Landing splash screen; scrutineer home (OA1 organiser filter +
-  pull-to-refresh); (2) Login / Create account / Forgot password — fixes A–G done 2026-11-28 (see
-  project-log), visual items I + J done on trial (PG2, user reviewing); (3) driver events list + Race Day +
-  nav bars — step 1 (behaviour) done 2026-11-28, step 2 (visual: empty states, status labels, nav bar look)
-  done (QA PASS); (4) IAME form — steps 1+2, bottom cut-off fix, payment-proof + locked declaration done 2026-11-28/29
-  (QA PASS); IA1 view-only form done 2026-11-29 (QA PASS, user to check in app). (5) **JK form (PG-JK,
-  started 2026-11-29; MECO postponed by user)**: step 1 review done (jk-championship, flutter-dev,
-  ui-designer) — problem list J1–J24 + questions given to user. User approved A+B+C (see decisions.md
-  2026-11-29); A+B+C DONE (uncommitted; QA PASS, jk/iame/scrutineer OK) — user checks in app; D (visual,
-  JK yellow not blue) DONE 2026-11-29 (QA PASS; open: D10 pages 3–4, D12 later). Step header (IAME component) + team skip by `noTeamName` DONE 2026-11-29
-  (QA PASS, jk OK; user checks in app). Then
-  IAME, MECO, JK forms, scrutiny forms, event info pages, profile, scrutineer pages.
+  `.vscode/launch.json`). Done so far: (1) Landing splash + scrutineer home; (2) Login / Create account /
+  Forgot password; (3) driver events list + Race Day + nav bars; (4) IAME form (steps 1+2, layout, payment
+  proof, IA1 view-only); (5) JK form (A+B+C fixes, step header + team skip by `noTeamName`, visual pass D
+  with event-colour accents) — all QA PASS 2026-11-29, user checks in the app (see project-log).
+- **NEXT (user, 2026-11-29): (6) Scrutineer pages, then (7) Profile page (`auth_2_edit_profile` +
+  first-time Create Profile). MECO form postponed by the user — do it later**, then scrutiny forms and
+  event info pages. Start each with the review list (use `scrutineer` agent for scrutineer pages).
+- **Open items on done pages (not blocking):** JK D10 spacing pages 3–4; clear-icon tap targets; D12
+  shared input decoration (all forms, later); JK Back button still filled (offered outlined); JK
+  page-4 Save writes 'NA' to attachmentLink without a PDF (pre-existing, user decides); MECO form
+  likely has the old frame (bottom cut-off) + no step header — check when reviewing it.
+- **Rules learned this session:** entry-form accent = event `event_pColour` (fills) + mustard `#D4B91F`
+  (JK titles); category flags `lot_CompNumber` / `noTeamName` drive JK behaviour; never drop a
+  `font:` override whose weight differs from the base style (design-system.md).
 - **Uncommitted work in the tree** (user reviews + commits): T1, T1c, R1, R2, R6, R7, W1 (2026-11-27)
   + splash fixes, OA1, pull-to-refresh, E6 launch configs, new agents/memory (2026-11-27/28) — see
   project-log. Proof: 200/200 unit tests; analyze 0 errors / 72 warnings / 6 infos (baseline).

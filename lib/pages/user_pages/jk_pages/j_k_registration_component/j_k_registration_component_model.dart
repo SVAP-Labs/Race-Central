@@ -11,6 +11,15 @@ class JKRegistrationComponentModel
 
   bool? psIsUserAlreadyRegistered;
 
+  /// Categories of the event, loaded once (not on every rebuild).
+  Future<List<EventCategoriesRow>>? categoriesFuture;
+
+  /// Inline message under the category dropdown (e.g. no category chosen).
+  String? formError;
+
+  /// True while Register is running, so a double tap can't insert twice.
+  bool isBusy = false;
+
   ///  State fields for stateful widgets in this component.
 
   final formKey = GlobalKey<FormState>();

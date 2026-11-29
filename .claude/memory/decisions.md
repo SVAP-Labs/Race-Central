@@ -2,6 +2,32 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-11-29 — JK form (PG-JK): rejected and approved entries never open the registration form, for JK
+  **and IAME** (page refuses them, not only the events-list button). Team required for every non-one-make
+  JK category. Unchosen JK number options 2 and 3 both stored as `'-'`. JK gets no fee/payment step. JK
+  accents use a JK yellow, not IAME's blue. JK form fixes A (J1, J3, J4) approved; J2 dropped (DB
+  `category` is NOT NULL). Group C waits for the user to approve the plan.
+  Follow-up answers (same day): J1 save guard yes; J2 → show a warning in the Register sheet when no
+  category is picked; J3 yes; IAME page-3 save should ALSO write address/emergency to Supabase `app_users`
+  (like JK). Preview + driver scrutiny-form choice must read `event_categories.category_type` (C7 yes;
+  ignore "F4 & RE GT Cup Round 1"). C1 = only the empty-rookie crash (event colour + banner are now
+  mandatory at event creation). One-make: no team. No number range → message "contact the organiser".
+  FMSCI circular link stays as is (external).
+  JK insurance PDF is mandatory for Submit (new upload or one saved earlier); a draft Save without a PDF
+  may still store 'NA' in attachmentLink (like IAME's payment proof rule).
+
+- 2026-11-29 — Entry-form accent colour = the event's `events.event_pColour` (passed to forms as
+  `eventpColour`), set by the organiser — NOT a fixed theme colour, so a colour change in the organiser
+  app updates the form. "JK yellow" = JK events' `#ffed00` (other JK events use `#D50000`); IAME's
+  "blue" is its event colour `#0A47A2`. Don't replace event-colour fills with theme tokens.
+  JK events stay `#ffed00` (user). JK page titles + text/icon accents on white keep the mustard
+  `#D4B91F` (one constant in `jk_form_helpers.dart`); fills (buttons, progress bar) use the event colour.
+
+- 2026-11-29 — JK category behaviour comes from `event_categories` flags, not names/types:
+  `lot_CompNumber` (number by lot, driver doesn't pick — RE today, kept as a flag for future
+  categories), `noTeamName` (no team page; one-make types also skip), `isTurboAllowed`,
+  `hasRookieCategory`. JK form shows the same step header as IAME, counting only pages the driver sees.
+
 - 2026-11-29 — IAME form page 3 (address + emergency contact) is filled from the driver's Firestore
   profile, not the registration row. Intentional: these are personal details that don't change per
   entry. Don't "fix" it.

@@ -48,5 +48,22 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
 - `AppNavBar` — bottom bar for both roles (white, floating, gold pill + blue icon on the open tab).
 - `PullToRefresh` — pull-down reload in theme gold, mouse drag on web.
 
+## Entry forms: event accent (2026-11-29)
+- Fills follow the organiser's event colour (`events.event_pColour`, `widget.eventpColour`): buttons, progress
+  bar, filled Submit, outlined borders. Use `eventAccent(context, css)` (fallback theme `primary`) and
+  `onAccent(fill)` (black/white by luminance) from `lib/pages/user_pages/registration_form_helpers.dart`.
+  Never replace event-colour fills with theme tokens.
+- Text/icons on white must not use the event colour (JK events are `#ffed00`, unreadable): JK page titles and
+  decorative accents use `kJkTitleMustard` (`#D4B91F`, `jk_form_helpers.dart`, user-approved). Real links and
+  the "Step n of m" text stay `tertiary` blue.
+- `StepProgressHeader(accentColor:)` colours the bar (default theme `primary`); JK and IAME pass the event accent.
+- Card style (JK form): `secondaryBackground` fill, `alternate` 1dp border, radius 12, padding 16; 16 page
+  margin, 12 between cards. Primary action = one filled event-colour button; secondary actions (Choose PDF,
+  Preview, Save) outlined with white fill, `primaryText` text; destructive text button in `error`.
+- Buttons 48dp high; no ad-hoc `font: GoogleFonts...` overrides, use `.override(color/weight)` only.
+- Never drop a `font: GoogleFonts...` override whose weight (or italic style/family) differs from the base style's: google_fonts bakes the weight into the family and `override()` keeps the base family when `font:` is null, so the weight would silently revert. Only remove it when it equals the base (title/headline/display = InterTight w600, body/label = Inter normal).
+- Dropdowns (`FlutterFlowDropDown`) in the entry form: `secondaryBackground` fill, `alternate` border 1dp, radius 8, margin 12 horizontal, `hidesUnderline: true`; no dark focus border. The Register sheet's dropdown gets its border from its wrapping Container (same `alternate`).
+- Bottom sheet: 20dp top radius, 40x4 `alternate` drag handle, shadow from `tertiary` alpha 0.14.
+
 ## Spacing, radii, components, screen patterns
 To be defined by `ui-designer` on its first design-system task (with user approval).

@@ -2,6 +2,55 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-29 — PG-JK: JK form fixes A+B+C (uncommitted; QA + rep checks PENDING)
+- flutter-dev implemented all approved items (see decisions.md 2026-11-29): J1 id guards, J2 category
+  message, J3 busy guards, J4 try/catch + showAppMessage; J5 layout, J6 lock, J7 refuse approved/rejected
+  (JK + IAME), J8 picker cancel keeps file, J9 UTC, J10 case normalisation, J11 messages, J12 cached
+  futures; C1–C8. IAME page-3 `app_users` write already existed — only guard + try/catch added.
+- New shared `lib/pages/user_pages/registration_form_helpers.dart` (iame_form_helpers forwards),
+  `jk_pages/jk_form_helpers.dart`; C7 in preview_button, user_home_page, scruitneer with_a_drop_page.
+- Proof (developer): analyze 0/69/6 baseline, 338 tests (16 new). Live data: only JKTRF R1 (race-control
+  only) has null `event_categories.category_type`; Winter Cup all set.
+- Verified: QA PASS with notes (343 tests, analyze 0/69/6); iame OK; jk OK; scrutineer OK for current
+  events. QA follow-ups fixed (J12 cached event/category futures, team onChanged guard, no numbers
+  message on refused entries). User: no message needed for past events with null category_type.
+- Open: user app check on the test event; page-4 Save writes 'NA' to attachmentLink when no PDF
+  (pre-existing) — user to decide; group D (visual, JK yellow) next.
+
+## 2026-11-29 — PG-JK group D: JK visual pass (uncommitted; jk OK, QA PASS after fix)
+- Accent rule (user): fills (buttons, Submit, progress bar) = event colour `event_pColour` via
+  `eventAccent()` (fallback theme primary) with `onAccent()` text (black/white by luminance), in
+  `registration_form_helpers.dart`; titles + text/icon accents on white = mustard `kJkTitleMustard`
+  #D4B91F (`jk_form_helpers.dart`); links stay tertiary. JK events keep #ffed00.
+- D1 cards → secondaryBackground/alternate; D2/D3 titles+headings mustard; D4 20 on-fill sites onAccent;
+  D5 'Save & Next' on save buttons pages 2–4; D6 all buttons 48; D7 ~159 redundant GoogleFonts
+  overrides removed (13 with non-base weight restored after QA found weight changes); D8 Documents
+  buttons (Submit filled, others outlined mustard, Remove in error); D9 Register sheet (handle, radius,
+  filled Register, Expanded buttons); D10 spacing 16/12 on pages 1–2 only; D11 semantic labels.
+  StepProgressHeader got optional `accentColor` — JK + IAME pass the event colour. All 8 JK dropdowns:
+  light `alternate` 1dp border (user request). Hard-coded colours in JK files 16 → 0 (+1 named const).
+- Proof: 377 tests, analyze 0/69/6. Not seen on a device.
+- Open: D10 spacing pages 3–4, clear-icon tap targets, D12 shared input decoration (later); Back button
+  still filled (offered outlined); mustard text ~2:1 contrast (user's choice).
+
+## 2026-11-29 — JK form: step header + team skip by `noTeamName` (uncommitted; jk OK, QA PASS)
+- Reused `StepProgressHeader` inside the PageView container (as IAME): titles Vehicle / Racing number
+  ("Racing number (by lot)" when `lot_CompNumber` is not false) / Address & emergency / Entrant team /
+  Documents & submit. Team skipped → 4 steps (pages 0,1,2,4). Page tracked via `onPageChanged`
+  (`_model.currentPage`); the 2↔4 jump passes page 3 but shows as step 3 of 4, never "Entrant team".
+- Team skip (3 nav sites + page-3 "choose your team" check) now `jkSkipsTeamPage(row)` =
+  `noTeamName == true || onemake_2w/4w` — identical for every current category (prod: `noTeamName`
+  true only on one-make rows; 9 legacy null-type rows keep the team page).
+- Files: `jk_form_helpers.dart` (jkSkipsTeamPage, jkStepTitles, jkStepIndex; unused kJkFormSteps
+  removed), `j_k_registration_model.dart`, `j_k_registration_widget.dart`; tests
+  `jk_step_header_test.dart` (13), `jk_form_layout_test.dart` (18, frame copy: web/Android/iPhone/SE,
+  keyboard, resize). Proof: 374 tests, analyze 0 errors / 69 warnings.
+- Category flags `lot_CompNumber`, `noTeamName`, `isTurboAllowed`, `hasRookieCategory` documented by
+  the user → jk-championship + supabase-data memory. Note: an organiser setting `noTeamName` on a
+  non-one-make category now hides its team page (intended).
+- User check: F4/touring 5 steps, Levitas/RE 4 steps, RE title "(by lot)"; Next/Back/skip update the
+  header; page bottoms not cut off (phone, iPhone, web).
+
 ## 2026-11-29 — IA1: IAME form view-only once submitted (uncommitted; iame OK, QA PASS)
 - `locked = iameFormLocked(row?.status)` (true unless `pending_submission`; null row = locked) in
   `iame_registration_widget.dart`: 17 text fields `readOnly` + clear-X hidden (no `enabled:false`, text

@@ -1,3 +1,5 @@
+import '/components/app_message.dart';
+import '/components/step_progress_header.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
@@ -13,14 +15,16 @@ import '/flutter_flow/form_field_controller.dart';
 import '/flutter_flow/upload_data.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/index.dart';
+import '/pages/user_pages/jk_pages/jk_form_helpers.dart';
+import '/pages/user_pages/registration_form_helpers.dart';
 import 'package:styled_divider/styled_divider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:webviewx_plus/webviewx_plus.dart';
 import 'j_k_registration_model.dart';
 export 'j_k_registration_model.dart';
@@ -90,6 +94,9 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
         false,
       );
       _model.psCategory = widget.category;
+      // ID proof comes from the profile, whatever the number RPCs return (C2).
+      _model.psIdProofUrl =
+          valueOrDefault(currentUserDocument?.userIdProof, '');
       safeSetState(() {});
       _model.apiResulto4e8 =
           await SupabaseDBAPIGroup.getUniqueEntryNumberCall.call(
@@ -98,17 +105,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
         vDriverId: widget.driverID,
       );
 
-      if ((_model.apiResulto4e8?.succeeded ?? true)) {
-        _model.psAvailableNumber = (getJsonField(
+      // A missing response is a failure, not a success (C2).
+      final numbersOk = _model.apiResulto4e8?.succeeded ?? false;
+      if (numbersOk) {
+        _model.psAvailableNumber = jsonStringList(getJsonField(
           (_model.apiResulto4e8?.jsonBody ?? ''),
           r'''$''',
           true,
-        ) as List?)!
-            .map<String>((e) => e.toString())
-            .toList()
-            .cast<String>()
-            .toList()
-            .cast<String>();
+        ));
         safeSetState(() {});
       }
       _model.apiResultallNumbers =
@@ -117,20 +121,24 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
         vEventID: widget.eventID,
       );
 
-      if ((_model.apiResultallNumbers?.succeeded ?? true)) {
-        _model.psallCategoryNumbers = (getJsonField(
+      final allNumbersOk = _model.apiResultallNumbers?.succeeded ?? false;
+      if (allNumbersOk) {
+        _model.psallCategoryNumbers = jsonStringList(getJsonField(
           (_model.apiResultallNumbers?.jsonBody ?? ''),
           r'''$.*.generated_number''',
           true,
-        ) as List?)!
-            .map<String>((e) => e.toString())
-            .toList()
-            .cast<String>()
-            .toList()
-            .cast<String>();
-        _model.psIdProofUrl =
-            valueOrDefault(currentUserDocument?.userIdProof, '');
+        ));
         safeSetState(() {});
+      }
+      // No numbers message for an entry the page refuses (approved/rejected).
+      final rowForMessage = await _model.registrationRowFuture;
+      final refused = _model.refusedEntryHandled ||
+          registrationFormRefused(rowForMessage?.firstOrNull?.status);
+      if ((!numbersOk || !allNumbersOk) && mounted && !refused) {
+        showAppMessage(
+          context,
+          'Could not load the racing numbers. Please check your connection and reopen the form.',
+        );
       }
     });
 
@@ -172,19 +180,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
         text: currentUserDocument?.eventEmegencyDetails.relationship);
     _model.relationshipTextFieldFocusNode ??= FocusNode();
 
-    _model.textController12 ??= TextEditingController(
-        text: valueOrDefault<String>(
-      (String var1) {
-        return var1.split('-').first;
-      }(currentUserDocument!.eventEmegencyDetails.emergencyPhone),
-      '+91',
-    ));
+    // Stored as '<code>-<number>'; split at the first '-' like IAME (C4).
+    final storedPhone = splitStoredPhone(
+        currentUserDocument?.eventEmegencyDetails.emergencyPhone);
+    _model.textController12 ??= TextEditingController(text: storedPhone.code);
     _model.textFieldFocusNode1 ??= FocusNode();
 
-    _model.emergencycontactTextFieldTextController1 ??= TextEditingController(
-        text: (String var1) {
-      return var1.split('-').last;
-    }(currentUserDocument!.eventEmegencyDetails.emergencyPhone));
+    _model.emergencycontactTextFieldTextController1 ??=
+        TextEditingController(text: storedPhone.number);
     _model.emergencycontactTextFieldFocusNode1 ??= FocusNode();
 
     _model.emergencycontactTextFieldTextController2 ??= TextEditingController(
@@ -271,10 +274,9 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<EventRegistrationsRow>>(
-      future: EventRegistrationsTable().querySingleRow(
+  /// Queries this driver's registration row (event + category).
+  Future<List<EventRegistrationsRow>> _queryRegistrationRow() =>
+      EventRegistrationsTable().querySingleRow(
         queryFn: (q) => q
             .eqOrNull(
               'driver_id',
@@ -288,7 +290,99 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
               'category',
               widget.category,
             ),
-      ),
+      );
+
+  /// Re-reads the registration row after a save (the page used to re-query
+  /// on every rebuild; parts of it depend on the saved values and status).
+  void _refreshRegistrationRow() {
+    _model.registrationRowFuture = _queryRegistrationRow();
+    safeSetState(() {});
+  }
+
+  /// Guards an update: false (with a message) when the match id is missing,
+  /// because `eqOrNull('id', null)` would update every row (J1).
+  bool _canWrite(String? id) {
+    if (hasMatchId(id)) {
+      return true;
+    }
+    showAppMessage(context, kRegistrationMissingIdMessage);
+    return false;
+  }
+
+  /// Runs [action] once at a time (double-tap guard, J3); a failure shows a
+  /// styled error instead of failing silently (J4).
+  Future<void> _runBusy(Future<void> Function() action) async {
+    if (_model.isBusy) {
+      return;
+    }
+    _model.isBusy = true;
+    try {
+      await action();
+    } catch (_) {
+      if (mounted) {
+        showAppMessage(context, kRegistrationSaveFailedMessage);
+      }
+    } finally {
+      _model.isBusy = false;
+    }
+  }
+
+  /// Teams of the category's championship, queried once. Never unfiltered:
+  /// empty while the category is loading or has no championship category
+  /// (`eqOrNull` would drop the filter and return every team) (C3, J12).
+  Future<List<ChampionshipTeamsRow>> _teamsFuture() {
+    if (_model.queriedCategory == null) {
+      return Future.value(<ChampionshipTeamsRow>[]);
+    }
+    final championshipCategoryId =
+        _model.queriedCategory?.firstOrNull?.championshipCategoryId;
+    if (!hasMatchId(championshipCategoryId)) {
+      return _model.teamsFuture ??= Future.value(<ChampionshipTeamsRow>[]);
+    }
+    return _model.teamsFuture ??= ChampionshipTeamsTable().queryRows(
+      queryFn: (q) => q
+          .eqOrNull(
+            'championship_category_id',
+            championshipCategoryId,
+          )
+          .order('team_name', ascending: true),
+    );
+  }
+
+  /// Whether an insurance PDF is chosen: '' (removed or not loaded yet) and
+  /// 'NA' (none saved) both mean no PDF (C6).
+  bool get _hasPdf {
+    final url = _model.psPdfUrl ?? '';
+    return url.isNotEmpty && url != 'NA';
+  }
+
+  /// Approved/rejected entries never open the form (J7): message, then back.
+  void _refuseEntry() {
+    if (_model.refusedEntryHandled) {
+      return;
+    }
+    _model.refusedEntryHandled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      showAppMessage(
+        context,
+        kRegistrationRefusedMessage,
+        type: AppMessageType.info,
+      );
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.goNamed(UserEventsListPageWidget.routeName);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<EventRegistrationsRow>>(
+      future: _model.registrationRowFuture ??= _queryRegistrationRow(),
       builder: (context, snapshot) {
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
@@ -314,6 +408,26 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                 ? jKRegistrationEventRegistrationsRowList.first
                 : null;
 
+        // Approved and rejected entries never open the form (J7, user
+        // 2026-11-29): no form, a short message and back.
+        if (registrationFormRefused(
+            jKRegistrationEventRegistrationsRow?.status)) {
+          _refuseEntry();
+          return Scaffold(
+            backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+          );
+        }
+
+        // View-only unless the entry is still pending_submission (J6, same
+        // rule as IAME); the route's isReadOnly is still honoured.
+        final locked = widget.isReadOnly ||
+            registrationFormLocked(
+                jKRegistrationEventRegistrationsRow?.status);
+
+        // Same rule as the Next/Back buttons that skip page 3 (team).
+        final skipTeamPage =
+            jkSkipsTeamPage(_model.queriedCategory?.firstOrNull);
+
         return GestureDetector(
           onTap: () {
             FocusScope.of(context).unfocus();
@@ -338,28 +452,15 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                 },
                 child: Icon(
                   Icons.arrow_back,
-                  color: colorFromCssString(
-                    widget.eventpText!,
-                    defaultColor: Colors.black,
-                  ),
+                  semanticLabel: 'Back',
+                  color: onAccent(eventAccent(context, widget.eventpColour)),
                   size: 24.0,
                 ),
               ),
               title: Text(
                 'Event Entry Form',
                 style: FlutterFlowTheme.of(context).headlineMedium.override(
-                      font: GoogleFonts.interTight(
-                        fontWeight: FlutterFlowTheme.of(context)
-                            .headlineMedium
-                            .fontWeight,
-                        fontStyle: FlutterFlowTheme.of(context)
-                            .headlineMedium
-                            .fontStyle,
-                      ),
-                      color: colorFromCssString(
-                        widget.eventpText!,
-                        defaultColor: Colors.black,
-                      ),
+                      color: onAccent(eventAccent(context, widget.eventpColour)),
                       fontSize: 22.0,
                       letterSpacing: 0.0,
                       fontWeight: FlutterFlowTheme.of(context)
@@ -375,12 +476,13 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
             ),
             body: SafeArea(
               top: true,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+              // Fills the space under the app bar exactly; each form page
+              // scrolls by itself (bottom cut-off fix, same as IAME).
+              child: Column(
+                  mainAxisSize: MainAxisSize.max,
                   children: [
                     FutureBuilder<List<EventsRow>>(
-                      future: EventsTable().querySingleRow(
+                      future: _model.eventFuture ??= EventsTable().querySingleRow(
                         queryFn: (q) => q.eqOrNull(
                           'event_uid',
                           widget.eventID,
@@ -435,21 +537,40 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                         );
                       },
                     ),
-                    Container(
-                      width: MediaQuery.sizeOf(context).width * 1.0,
-                      height: MediaQuery.sizeOf(context).height * 0.9,
+                    Expanded(
                       child: Padding(
                         padding:
                             EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0),
-                        child: PageView(
+                        child: Column(
+                          children: [
+                            // Inside the padded form area, like IAME, so the page
+                            // bottoms and buttons stay where they were.
+                            StepProgressHeader(
+                              step: jkStepIndex(_model.currentPage,
+                                  skipTeam: skipTeamPage),
+                              titles: jkStepTitles(
+                                  skipTeam: skipTeamPage,
+                                  // Same rule as the number page: anything but
+                                  // false means "allocated via lot" (C5).
+                                  numberByLot: _model.queriedCategory?.firstOrNull !=
+                                          null &&
+                                      _model.queriedCategory!.first
+                                              .lotCompNumber !=
+                                          false),
+                              accentColor:
+                                  eventAccent(context, widget.eventpColour),
+                            ),
+                            Expanded(
+                              child: PageView(
+                          onPageChanged: (i) =>
+                              safeSetState(() => _model.currentPage = i),
                           physics: const NeverScrollableScrollPhysics(),
                           controller: _model.pageViewController ??=
                               PageController(initialPage: 0),
                           scrollDirection: Axis.horizontal,
                           children: [
                             Padding(
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  10.0, 0.0, 10.0, 0.0),
+                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                               child: SingleChildScrollView(
                                 primary: false,
                                 child: Column(
@@ -459,22 +580,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                       alignment:
                                           AlignmentDirectional(-1.0, 0.0),
                                       child: Padding(
-                                        padding: EdgeInsetsDirectional.fromSTEB(
-                                            10.0, 10.0, 0.0, 0.0),
+                                        padding: EdgeInsetsDirectional.fromSTEB(0.0, 12.0, 0.0, 0.0),
                                         child: Text(
                                           'Register for the event - Basic Info',
                                           style: FlutterFlowTheme.of(context)
                                               .titleMedium
                                               .override(
-                                                font: GoogleFonts.interTight(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleMedium
-                                                          .fontStyle,
-                                                ),
-                                                color: Color(0xFFD4B91F),
+font: GoogleFonts.interTight(fontWeight: FontWeight.bold, fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle),
+                                                color: kJkTitleMustard,
                                                 letterSpacing: 0.0,
                                                 fontWeight: FontWeight.bold,
                                                 fontStyle:
@@ -486,10 +599,9 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                       ),
                                     ),
                                     Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 10.0, 10.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(0.0, 12.0, 0.0, 0.0),
                                       child: FutureBuilder<List<EventsRow>>(
-                                        future: EventsTable().querySingleRow(
+                                        future: _model.eventFuture ??= EventsTable().querySingleRow(
                                           queryFn: (q) => q.eqOrNull(
                                             'event_uid',
                                             widget.eventID,
@@ -525,11 +637,11 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                     .width *
                                                 1.0,
                                             decoration: BoxDecoration(
-                                              color: Color(0xFFF0F0F0),
+                                              color: FlutterFlowTheme.of(context).secondaryBackground,
                                               borderRadius:
                                                   BorderRadius.circular(12.0),
                                               border: Border.all(
-                                                color: Color(0xFFE0E0E0),
+                                                color: FlutterFlowTheme.of(context).alternate,
                                                 width: 1.0,
                                               ),
                                             ),
@@ -550,16 +662,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
+font: GoogleFonts.interTight(fontWeight: FontWeight.bold, fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .primaryText,
@@ -599,18 +702,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .bodySmall
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .secondaryText,
@@ -639,18 +730,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .bodySmall
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .secondaryText,
@@ -692,18 +771,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .bodySmall
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .secondaryText,
@@ -741,25 +808,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                               AlignmentDirectional(-1.0, 0.0),
                                           child: Padding(
                                             padding:
-                                                EdgeInsetsDirectional.fromSTEB(
-                                                    10.0, 10.0, 0.0, 0.0),
+                                                EdgeInsetsDirectional.fromSTEB(0.0, 12.0, 0.0, 0.0),
                                             child: Text(
                                               'Applicant Details ',
                                               style: FlutterFlowTheme.of(
                                                       context)
                                                   .titleMedium
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontStyle,
-                                                    ),
-                                                    color: Color(0xFFD4B91F),
+                                                    color: kJkTitleMustard,
                                                     letterSpacing: 0.0,
                                                     fontWeight: FontWeight.w600,
                                                     fontStyle:
@@ -774,21 +830,20 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                       ],
                                     ),
                                     Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 10.0, 10.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(0.0, 12.0, 0.0, 0.0),
                                       child: Container(
                                         width: double.infinity,
                                         decoration: BoxDecoration(
-                                          color: Color(0xFFF0F0F0),
+                                          color: FlutterFlowTheme.of(context).secondaryBackground,
                                           borderRadius:
                                               BorderRadius.circular(12.0),
                                           border: Border.all(
-                                            color: Color(0xFFE0E0E0),
+                                            color: FlutterFlowTheme.of(context).alternate,
                                             width: 1.0,
                                           ),
                                         ),
                                         child: Padding(
-                                          padding: EdgeInsets.all(12.0),
+                                          padding: EdgeInsets.all(16.0),
                                           child: Column(
                                             mainAxisSize: MainAxisSize.max,
                                             crossAxisAlignment:
@@ -801,16 +856,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           context)
                                                       .titleMedium
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleMedium
-                                                                  .fontStyle,
-                                                        ),
+font: GoogleFonts.interTight(fontWeight: FontWeight.bold, fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -845,19 +891,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             context)
                                                         .bodySmall
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodySmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodySmall
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -900,18 +933,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodySmall
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryText,
@@ -954,18 +975,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodySmall
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryText,
@@ -1009,18 +1018,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodySmall
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryText,
@@ -1052,18 +1049,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodySmall
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryText,
@@ -1095,16 +1080,15 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                       autovalidateMode:
                                           AutovalidateMode.disabled,
                                       child: Padding(
-                                        padding: EdgeInsetsDirectional.fromSTEB(
-                                            10.0, 10.0, 10.0, 0.0),
+                                        padding: EdgeInsetsDirectional.fromSTEB(0.0, 12.0, 0.0, 0.0),
                                         child: Container(
                                           width: double.infinity,
                                           decoration: BoxDecoration(
-                                            color: Color(0xFFF0F0F0),
+                                            color: FlutterFlowTheme.of(context).secondaryBackground,
                                             borderRadius:
                                                 BorderRadius.circular(12.0),
                                             border: Border.all(
-                                              color: Color(0xFFE0E0E0),
+                                              color: FlutterFlowTheme.of(context).alternate,
                                               width: 1.0,
                                             ),
                                           ),
@@ -1140,16 +1124,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .titleMedium
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .interTight(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w600,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .primaryText,
@@ -1190,19 +1164,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .titleMedium
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .bold,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                                color: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .tertiary,
+font: GoogleFonts.interTight(fontWeight: FontWeight.bold, fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle),
+                                                                color: kJkTitleMustard,
                                                                 fontSize: 16.0,
                                                                 letterSpacing:
                                                                     0.0,
@@ -1245,11 +1208,11 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                       child: CheckboxListTile(
                                                         value: _model
                                                                 .rookiecheckboxValue ??=
-                                                            jKRegistrationEventRegistrationsRow!
-                                                                .isRookie!,
-                                                        onChanged: (widget
-                                                                    .isReadOnly ==
-                                                                true)
+                                                            // Empty isRookie = not a rookie (C1).
+                                                            jKRegistrationEventRegistrationsRow
+                                                                    ?.isRookie ??
+                                                                false,
+                                                        onChanged: (locked)
                                                             ? null
                                                             : (newValue) async {
                                                                 safeSetState(() =>
@@ -1262,16 +1225,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .titleLarge
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w500,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleLarge
-                                                                      .fontStyle,
-                                                                ),
+font: GoogleFonts.interTight(fontWeight: FontWeight.w500, fontStyle: FlutterFlowTheme.of(context).titleLarge.fontStyle),
                                                                 fontSize: 16.0,
                                                                 letterSpacing:
                                                                     0.0,
@@ -1290,18 +1244,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .labelMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -1321,20 +1263,22 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             FlutterFlowTheme.of(
                                                                     context)
                                                                 .primary,
-                                                        checkColor: (widget
-                                                                    .isReadOnly ==
-                                                                true)
-                                                            ? colorFromCssString(
-                                                                widget
-                                                                    .eventpColour,
-                                                                defaultColor:
-                                                                    FlutterFlowTheme.of(
+                                                        // Locked: keep the editable look, not
+                                                        // Material's disabled grey (as IAME).
+                                                        fillColor: locked
+                                                            ? WidgetStateProperty
+                                                                .resolveWith(
+                                                                (states) => states.contains(
+                                                                        WidgetState
+                                                                            .selected)
+                                                                    ? FlutterFlowTheme.of(
                                                                             context)
-                                                                        .primary,
-                                                              )
-                                                            : FlutterFlowTheme
-                                                                    .of(context)
-                                                                .secondaryText,
+                                                                        .primary
+                                                                    : null)
+                                                            : null,
+                                                        checkColor: FlutterFlowTheme
+                                                                .of(context)
+                                                            .secondaryText,
                                                         dense: false,
                                                         controlAffinity:
                                                             ListTileControlAffinity
@@ -1389,16 +1333,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .of(context)
                                                                 .titleMedium
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .interTight(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w600,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .primaryText,
@@ -1456,9 +1390,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 textCapitalization:
                                                                     TextCapitalization
                                                                         .words,
-                                                                readOnly: widget
-                                                                        .isReadOnly ==
-                                                                    true,
+                                                                readOnly: locked,
                                                                 obscureText:
                                                                     false,
                                                                 decoration:
@@ -1470,15 +1402,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         letterSpacing:
                                                                             0.0,
                                                                         fontWeight: FlutterFlowTheme.of(context)
@@ -1494,15 +1417,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         letterSpacing:
                                                                             0.0,
                                                                         fontWeight: FlutterFlowTheme.of(context)
@@ -1572,8 +1486,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   fillColor: FlutterFlowTheme.of(
                                                                           context)
                                                                       .secondaryBackground,
-                                                                  suffixIcon: !(widget.isReadOnly ==
-                                                                              true) &&
+                                                                  suffixIcon: !(locked) &&
                                                                           _model
                                                                               .vehicleMakeTextController!
                                                                               .text
@@ -1587,6 +1500,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           child:
                                                                               Icon(
                                                                             Icons.clear,
+                                                                            semanticLabel: 'Clear',
                                                                             size:
                                                                                 22,
                                                                           ),
@@ -1597,15 +1511,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .bodyMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -1651,16 +1556,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .of(context)
                                                                 .titleMedium
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .interTight(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w600,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .primaryText,
@@ -1696,29 +1591,11 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                               safeSetState(() =>
                                                                   _model.tyresizeDropDownValue =
                                                                       val);
-                                                              await showDialog(
-                                                                context:
-                                                                    context,
-                                                                builder:
-                                                                    (alertDialogContext) {
-                                                                  return WebViewAware(
-                                                                    child:
-                                                                        AlertDialog(
-                                                                      title: Text(
-                                                                          'Tyre Size'),
-                                                                      content: Text(
-                                                                          '${_model.tyresizeDropDownValue} is selected.'),
-                                                                      actions: [
-                                                                        TextButton(
-                                                                          onPressed: () =>
-                                                                              Navigator.pop(alertDialogContext),
-                                                                          child:
-                                                                              Text('OK'),
-                                                                        ),
-                                                                      ],
-                                                                    ),
-                                                                  );
-                                                                },
+                                                              showAppMessage(
+                                                                context,
+                                                                '${_model.tyresizeDropDownValue} selected.',
+                                                                type: AppMessageType
+                                                                    .info,
                                                               );
                                                             },
                                                             width: MediaQuery
@@ -1732,15 +1609,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .bodyMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -1766,9 +1634,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .of(context)
                                                                 .secondaryBackground,
                                                             elevation: 2.0,
-                                                            borderColor: Colors
-                                                                .transparent,
-                                                            borderWidth: 0.0,
+                                                            borderColor: FlutterFlowTheme.of(context).alternate,
+borderWidth: 1.0,
                                                             borderRadius: 8.0,
                                                             margin:
                                                                 EdgeInsetsDirectional
@@ -1777,6 +1644,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         0.0,
                                                                         12.0,
                                                                         0.0),
+                                                            disabled: locked,
                                                             hidesUnderline:
                                                                 true,
                                                             isOverButton: false,
@@ -1810,16 +1678,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           context)
                                                       .titleMedium
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -1882,18 +1740,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           .of(context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -1920,17 +1766,15 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                               context)
                                                           .secondaryBackground,
                                                   elevation: 2.0,
-                                                  borderColor:
-                                                      Colors.transparent,
-                                                  borderWidth: 0.0,
+                                                  borderColor: FlutterFlowTheme.of(context).alternate,
+borderWidth: 1.0,
                                                   borderRadius: 8.0,
                                                   margin: EdgeInsetsDirectional
                                                       .fromSTEB(
                                                           12.0, 0.0, 12.0, 0.0),
                                                   hidesUnderline: true,
                                                   disabled:
-                                                      widget.isReadOnly ==
-                                                          true,
+                                                      locked,
                                                   isOverButton: false,
                                                   isSearchable: false,
                                                   isMultiSelect: false,
@@ -1975,9 +1819,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         textCapitalization:
                                                             TextCapitalization
                                                                 .characters,
-                                                        readOnly: widget
-                                                                .isReadOnly ==
-                                                            true,
+                                                        readOnly: locked,
                                                         obscureText: false,
                                                         decoration:
                                                             InputDecoration(
@@ -1989,17 +1831,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       context)
                                                                   .labelMedium
                                                                   .override(
-                                                                    font: GoogleFonts
-                                                                        .inter(
-                                                                      fontWeight: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .labelMedium
-                                                                          .fontWeight,
-                                                                      fontStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .labelMedium
-                                                                          .fontStyle,
-                                                                    ),
                                                                     letterSpacing:
                                                                         0.0,
                                                                     fontWeight: FlutterFlowTheme.of(
@@ -2018,17 +1849,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       context)
                                                                   .labelMedium
                                                                   .override(
-                                                                    font: GoogleFonts
-                                                                        .inter(
-                                                                      fontWeight: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .labelMedium
-                                                                          .fontWeight,
-                                                                      fontStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .labelMedium
-                                                                          .fontStyle,
-                                                                    ),
                                                                     letterSpacing:
                                                                         0.0,
                                                                     fontWeight: FlutterFlowTheme.of(
@@ -2100,9 +1920,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           fillColor: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryBackground,
-                                                          suffixIcon: !(widget
-                                                                          .isReadOnly ==
-                                                                      true) &&
+                                                          suffixIcon: !(locked) &&
                                                                   _model
                                                                       .issuingAsnTextController!
                                                                       .text
@@ -2118,6 +1936,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   },
                                                                   child: Icon(
                                                                     Icons.clear,
+                                                                    semanticLabel: 'Clear',
                                                                     size: 22,
                                                                   ),
                                                                 )
@@ -2128,18 +1947,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -2201,16 +2008,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           context)
                                                       .titleMedium
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -2254,15 +2051,12 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             safeSetState(() {}),
                                                       ),
                                                       autofocus: false,
-                                                      enabled:
-                                                          widget.isReadOnly ==
-                                                              false,
+                                                      enabled: true,
                                                       textCapitalization:
                                                           TextCapitalization
                                                               .characters,
                                                       readOnly:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -2274,18 +2068,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -2303,18 +2085,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -2386,9 +2156,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         fillColor: FlutterFlowTheme
                                                                 .of(context)
                                                             .secondaryBackground,
-                                                        suffixIcon: !(widget
-                                                                        .isReadOnly ==
-                                                                    true) &&
+                                                        suffixIcon: !(locked) &&
                                                                 _model
                                                                     .fmsciLicenseTextController!
                                                                     .text
@@ -2404,6 +2172,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 },
                                                                 child: Icon(
                                                                   Icons.clear,
+                                                                  semanticLabel: 'Clear',
                                                                   size: 22,
                                                                 ),
                                                               )
@@ -2414,18 +2183,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -2489,7 +2246,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                             },
                                             text: 'Cancel',
                                             options: FFButtonOptions(
-                                              height: 40.0,
+                                              height: 48.0,
                                               padding: EdgeInsetsDirectional
                                                   .fromSTEB(
                                                       16.0, 0.0, 16.0, 0.0),
@@ -2505,24 +2262,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                       context)
                                                   .titleSmall
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleSmall
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleSmall
-                                                              .fontStyle,
-                                                    ),
-                                                    color: colorFromCssString(
-                                                      widget.eventpText!,
-                                                      defaultColor:
-                                                          Colors.black,
-                                                    ),
+                                                    color: onAccent(eventAccent(context, widget.eventpColour)),
                                                     letterSpacing: 0.0,
                                                     fontWeight:
                                                         FlutterFlowTheme.of(
@@ -2549,7 +2289,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                 false,
                                               )) {
                                                 return FFButtonWidget(
-                                                  onPressed: () async {
+                                                  onPressed: () => _runBusy(() async {
                                                     _model.psPdfUrl =
                                                         valueOrDefault<String>(
                                                       jKRegistrationEventRegistrationsRow
@@ -2557,8 +2297,9 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                       'NA',
                                                     );
                                                     _model.psCategoryTeamid =
-                                                        jKRegistrationEventRegistrationsRow
-                                                            ?.teamName;
+                                                        jkChosenTeamName(
+                                                            jKRegistrationEventRegistrationsRow
+                                                                ?.teamName);
                                                     safeSetState(() {});
                                                     await _model
                                                         .pageViewController
@@ -2567,14 +2308,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           milliseconds: 300),
                                                       curve: Curves.ease,
                                                     );
-                                                  },
+                                                  }),
                                                   text: 'Next',
                                                   icon: Icon(
                                                     Icons.arrow_forward_sharp,
                                                     size: 15.0,
                                                   ),
                                                   options: FFButtonOptions(
-                                                    height: 40.0,
+                                                    height: 48.0,
                                                     padding:
                                                         EdgeInsetsDirectional
                                                             .fromSTEB(16.0, 0.0,
@@ -2596,25 +2337,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             .of(context)
                                                         .titleSmall
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                          ),
                                                           color:
-                                                              colorFromCssString(
-                                                            widget.eventpText!,
-                                                            defaultColor:
-                                                                Colors.black,
-                                                          ),
+                                                              onAccent(eventAccent(context, widget.eventpColour)),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -2635,7 +2359,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                 );
                                               } else {
                                                 return FFButtonWidget(
-                                                  onPressed: () async {
+                                                  onPressed: () => _runBusy(() async {
+                                                    _model.normalizeTextCase();
                                                     if (_model.formKey4
                                                                 .currentState ==
                                                             null ||
@@ -2669,27 +2394,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   'NA',
                                                               false,
                                                             ))) {
-                                                      ScaffoldMessenger.of(
-                                                              context)
-                                                          .showSnackBar(
-                                                        SnackBar(
-                                                          content: Text(
-                                                            ' Vehicle Make / Tyre Size Missing !!',
-                                                            style: TextStyle(
-                                                              color: FlutterFlowTheme
-                                                                      .of(context)
-                                                                  .primaryBackground,
-                                                            ),
-                                                          ),
-                                                          duration: Duration(
-                                                              milliseconds:
-                                                                  4000),
-                                                          backgroundColor:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .error,
-                                                        ),
-                                                      );
+                                                      showAppMessage(context,
+                                                          'Please enter the vehicle make/model and choose the tyre size.');
                                                     } else {
                                                       if (valueOrDefault<bool>(
                                                         (_model
@@ -2702,28 +2408,13 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     ''),
                                                         false,
                                                       )) {
-                                                        ScaffoldMessenger.of(
-                                                                context)
-                                                            .showSnackBar(
-                                                          SnackBar(
-                                                            content: Text(
-                                                              'FMSCI License Number is Missing!!',
-                                                              style: TextStyle(
-                                                                color: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .primaryBackground,
-                                                              ),
-                                                            ),
-                                                            duration: Duration(
-                                                                milliseconds:
-                                                                    4000),
-                                                            backgroundColor:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .error,
-                                                          ),
-                                                        );
+                                                        showAppMessage(context,
+                                                            'Please enter your FMSCI licence number.');
                                                       } else {
+                                                        if (!_canWrite(
+                                                            jKRegistrationEventRegistrationsRow?.id)) {
+                                                          return;
+                                                        }
                                                         await EventRegistrationsTable()
                                                             .update(
                                                           data: {
@@ -2766,21 +2457,12 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                               ?.attachmentLink,
                                                           'NA',
                                                         );
+                                                        // Never carry the old 'Team Name' placeholder (C3).
                                                         _model.psCategoryTeamid =
-                                                            jKRegistrationEventRegistrationsRow
-                                                                ?.teamName;
-                                                        safeSetState(() {});
-                                                        if (valueOrDefault<
-                                                                    String>(
-                                                                  jKRegistrationEventRegistrationsRow
-                                                                      ?.teamName,
-                                                                  'Team Name',
-                                                                ) ==
-                                                                '') {
-                                                          _model.psCategoryTeamid =
-                                                              'Team Name';
-                                                          safeSetState(() {});
-                                                        }
+                                                            jkChosenTeamName(
+                                                                jKRegistrationEventRegistrationsRow
+                                                                    ?.teamName);
+                                                        _refreshRegistrationRow();
                                                         await _model
                                                             .pageViewController
                                                             ?.nextPage(
@@ -2791,14 +2473,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         );
                                                       }
                                                     }
-                                                  },
+                                                  }),
                                                   text: 'Save & Next',
                                                   icon: Icon(
                                                     Icons.arrow_forward_sharp,
                                                     size: 15.0,
                                                   ),
                                                   options: FFButtonOptions(
-                                                    height: 40.0,
+                                                    height: 48.0,
                                                     padding:
                                                         EdgeInsetsDirectional
                                                             .fromSTEB(16.0, 0.0,
@@ -2810,11 +2492,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             .fromSTEB(0.0, 0.0,
                                                                 0.0, 0.0),
                                                     iconColor:
-                                                        colorFromCssString(
-                                                      widget.eventpText!,
-                                                      defaultColor:
-                                                          Colors.black,
-                                                    ),
+                                                        onAccent(eventAccent(context, widget.eventpColour)),
                                                     color: colorFromCssString(
                                                       widget.eventpColour,
                                                       defaultColor:
@@ -2826,25 +2504,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             .of(context)
                                                         .titleSmall
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                          ),
                                                           color:
-                                                              colorFromCssString(
-                                                            widget.eventpText!,
-                                                            defaultColor:
-                                                                Colors.black,
-                                                          ),
+                                                              onAccent(eventAccent(context, widget.eventpColour)),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -2879,7 +2540,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                               ),
                             ),
                             FutureBuilder<List<EventCategoriesRow>>(
-                              future: EventCategoriesTable().querySingleRow(
+                              future: _model.categoryFuture ??= EventCategoriesTable().querySingleRow(
                                 queryFn: (q) => q
                                     .eqOrNull(
                                       'event_id',
@@ -2923,22 +2584,13 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                             AlignmentDirectional(-1.0, 0.0),
                                         child: Padding(
                                           padding:
-                                              EdgeInsetsDirectional.fromSTEB(
-                                                  10.0, 15.0, 0.0, 0.0),
+                                              EdgeInsetsDirectional.fromSTEB(16.0, 15.0, 0.0, 0.0),
                                           child: Text(
                                             'Choose Competition Number',
                                             style: FlutterFlowTheme.of(context)
                                                 .titleMedium
                                                 .override(
-                                                  font: GoogleFonts.interTight(
-                                                    fontWeight: FontWeight.w600,
-                                                    fontStyle:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleMedium
-                                                            .fontStyle,
-                                                  ),
-                                                  color: Color(0xFFD4B91F),
+                                                  color: kJkTitleMustard,
                                                   fontSize: 16.0,
                                                   letterSpacing: 0.0,
                                                   fontWeight: FontWeight.w600,
@@ -2952,16 +2604,15 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                         ),
                                       ),
                                       Padding(
-                                        padding: EdgeInsetsDirectional.fromSTEB(
-                                            10.0, 10.0, 10.0, 0.0),
+                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                         child: Container(
                                           width: double.infinity,
                                           decoration: BoxDecoration(
-                                            color: Color(0xFFF0F0F0),
+                                            color: FlutterFlowTheme.of(context).secondaryBackground,
                                             borderRadius:
                                                 BorderRadius.circular(12.0),
                                             border: Border.all(
-                                              color: Color(0xFFE0E0E0),
+                                              color: FlutterFlowTheme.of(context).alternate,
                                               width: 1.0,
                                             ),
                                           ),
@@ -2979,16 +2630,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           context)
                                                       .titleMedium
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleMedium
-                                                                  .fontStyle,
-                                                        ),
+font: GoogleFonts.interTight(fontWeight: FontWeight.bold, fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -3024,20 +2666,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .bold,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
-                                                                  color: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .accent1,
+font: GoogleFonts.inter(fontWeight: FontWeight.bold, fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle),
+                                                                  color: kJkTitleMustard,
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight:
@@ -3056,17 +2686,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .bold,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
+font: GoogleFonts.inter(fontWeight: FontWeight.bold, fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight:
@@ -3084,18 +2704,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -3126,18 +2734,16 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                             false,
                                           )) {
                                             return Padding(
-                                              padding: EdgeInsetsDirectional
-                                                  .fromSTEB(
-                                                      10.0, 10.0, 10.0, 0.0),
+                                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                               child: Container(
                                                 width: double.infinity,
                                                 decoration: BoxDecoration(
-                                                  color: Color(0xFFF0F0F0),
+                                                  color: FlutterFlowTheme.of(context).secondaryBackground,
                                                   borderRadius:
                                                       BorderRadius.circular(
                                                           12.0),
                                                   border: Border.all(
-                                                    color: Color(0xFFE0E0E0),
+                                                    color: FlutterFlowTheme.of(context).alternate,
                                                     width: 1.0,
                                                   ),
                                                 ),
@@ -3162,16 +2768,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .titleMedium
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w600,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .primaryText,
@@ -3219,11 +2815,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                               context)
                                                                           .bodyMedium
                                                                           .override(
-                                                                            font:
-                                                                                GoogleFonts.inter(
-                                                                              fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                              fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                            ),
                                                                             fontSize:
                                                                                 12.0,
                                                                             letterSpacing:
@@ -3244,9 +2835,12 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                             ?.entryNumber
                                                                             ?.toString(),
                                                                       ),
-                                                                      options:
-                                                                          _model
-                                                                              .psAvailableNumber,
+                                                                      // Locked: show the saved number even if
+                                                                      // the RPC doesn't offer it (as IAME).
+                                                                      options: locked
+                                                                          ? lockedNumberOptions(
+                                                                              _model.psAvailableNumber, _model.no1DropDownValue)
+                                                                          : _model.psAvailableNumber,
                                                                       onChanged:
                                                                           (val) =>
                                                                               safeSetState(() => _model.no1DropDownValue = val),
@@ -3258,11 +2852,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                               context)
                                                                           .bodyMedium
                                                                           .override(
-                                                                            font:
-                                                                                GoogleFonts.inter(
-                                                                              fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                              fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                            ),
                                                                             letterSpacing:
                                                                                 0.0,
                                                                             fontWeight:
@@ -3286,14 +2875,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                               .secondaryBackground,
                                                                       elevation:
                                                                           2.0,
-                                                                      borderColor:
-                                                                          Colors
-                                                                              .transparent,
-                                                                      focusBorderColor:
-                                                                          FlutterFlowTheme.of(context)
-                                                                              .secondaryText,
-                                                                      borderWidth:
-                                                                          0.0,
+                                                                      borderColor: FlutterFlowTheme.of(context).alternate,
+borderWidth: 1.0,
                                                                       borderRadius:
                                                                           8.0,
                                                                       margin: EdgeInsetsDirectional.fromSTEB(
@@ -3304,8 +2887,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       hidesUnderline:
                                                                           true,
                                                                       disabled:
-                                                                          widget.isReadOnly ==
-                                                                              true,
+                                                                          locked,
                                                                       isOverButton:
                                                                           false,
                                                                       isSearchable:
@@ -3337,11 +2919,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                               context)
                                                                           .bodyMedium
                                                                           .override(
-                                                                            font:
-                                                                                GoogleFonts.inter(
-                                                                              fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                              fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                            ),
                                                                             fontSize:
                                                                                 12.0,
                                                                             letterSpacing:
@@ -3365,9 +2942,10 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           '-',
                                                                         ),
                                                                       ),
-                                                                      options:
-                                                                          _model
-                                                                              .psallCategoryNumbers,
+                                                                      options: locked
+                                                                          ? lockedNumberOptions(
+                                                                              _model.psallCategoryNumbers, _model.no2DropDownValue)
+                                                                          : _model.psallCategoryNumbers,
                                                                       onChanged:
                                                                           (val) =>
                                                                               safeSetState(() => _model.no2DropDownValue = val),
@@ -3379,11 +2957,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                               context)
                                                                           .bodyMedium
                                                                           .override(
-                                                                            font:
-                                                                                GoogleFonts.inter(
-                                                                              fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                              fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                            ),
                                                                             letterSpacing:
                                                                                 0.0,
                                                                             fontWeight:
@@ -3407,11 +2980,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                               .secondaryBackground,
                                                                       elevation:
                                                                           2.0,
-                                                                      borderColor:
-                                                                          Colors
-                                                                              .transparent,
-                                                                      borderWidth:
-                                                                          0.0,
+                                                                      borderColor: FlutterFlowTheme.of(context).alternate,
+borderWidth: 1.0,
                                                                       borderRadius:
                                                                           8.0,
                                                                       margin: EdgeInsetsDirectional.fromSTEB(
@@ -3422,8 +2992,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       hidesUnderline:
                                                                           true,
                                                                       disabled:
-                                                                          widget.isReadOnly ==
-                                                                              true,
+                                                                          locked,
                                                                       isOverButton:
                                                                           false,
                                                                       isSearchable:
@@ -3447,13 +3016,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                             context)
                                                                         .bodyMedium
                                                                         .override(
-                                                                          font:
-                                                                              GoogleFonts.inter(
-                                                                            fontWeight:
-                                                                                FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                          ),
                                                                           fontSize:
                                                                               12.0,
                                                                           letterSpacing:
@@ -3480,8 +3042,10 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         '-',
                                                                       ),
                                                                     ),
-                                                                    options: _model
-                                                                        .psallCategoryNumbers,
+                                                                    options: locked
+                                                                        ? lockedNumberOptions(
+                                                                            _model.psallCategoryNumbers, _model.no3DropDownValue)
+                                                                        : _model.psallCategoryNumbers,
                                                                     onChanged: (val) =>
                                                                         safeSetState(() =>
                                                                             _model.no3DropDownValue =
@@ -3494,13 +3058,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                             context)
                                                                         .bodyMedium
                                                                         .override(
-                                                                          font:
-                                                                              GoogleFonts.inter(
-                                                                            fontWeight:
-                                                                                FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                          ),
                                                                           letterSpacing:
                                                                               0.0,
                                                                           fontWeight: FlutterFlowTheme.of(context)
@@ -3526,11 +3083,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         .secondaryBackground,
                                                                     elevation:
                                                                         2.0,
-                                                                    borderColor:
-                                                                        Colors
-                                                                            .transparent,
-                                                                    borderWidth:
-                                                                        0.0,
+                                                                    borderColor: FlutterFlowTheme.of(context).alternate,
+borderWidth: 1.0,
                                                                     borderRadius:
                                                                         8.0,
                                                                     margin: EdgeInsetsDirectional
@@ -3542,8 +3096,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     hidesUnderline:
                                                                         true,
                                                                     disabled:
-                                                                        widget.isReadOnly ==
-                                                                            true,
+                                                                        locked,
                                                                     isOverButton:
                                                                         false,
                                                                     isSearchable:
@@ -3567,18 +3120,16 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                             );
                                           } else {
                                             return Padding(
-                                              padding: EdgeInsetsDirectional
-                                                  .fromSTEB(
-                                                      10.0, 10.0, 10.0, 0.0),
+                                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                               child: Container(
                                                 width: double.infinity,
                                                 decoration: BoxDecoration(
-                                                  color: Color(0xFFF0F0F0),
+                                                  color: FlutterFlowTheme.of(context).secondaryBackground,
                                                   borderRadius:
                                                       BorderRadius.circular(
                                                           12.0),
                                                   border: Border.all(
-                                                    color: Color(0xFFE0E0E0),
+                                                    color: FlutterFlowTheme.of(context).alternate,
                                                     width: 1.0,
                                                   ),
                                                 ),
@@ -3599,16 +3150,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .titleMedium
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .interTight(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w600,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .primaryText,
@@ -3643,21 +3184,21 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                               MainAxisAlignment.center,
                                           children: [
                                             FFButtonWidget(
-                                              onPressed: () async {
+                                              onPressed: () => _runBusy(() async {
                                                 await _model.pageViewController
                                                     ?.previousPage(
                                                   duration: Duration(
                                                       milliseconds: 300),
                                                   curve: Curves.ease,
                                                 );
-                                              },
+                                              }),
                                               text: 'Back',
                                               icon: Icon(
                                                 Icons.arrow_back_sharp,
                                                 size: 15.0,
                                               ),
                                               options: FFButtonOptions(
-                                                height: 40.0,
+                                                height: 48.0,
                                                 padding: EdgeInsetsDirectional
                                                     .fromSTEB(
                                                         16.0, 0.0, 16.0, 0.0),
@@ -3676,25 +3217,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .titleSmall
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                          ),
                                                           color:
-                                                              colorFromCssString(
-                                                            widget.eventpText!,
-                                                            defaultColor:
-                                                                Colors.black,
-                                                          ),
+                                                              onAccent(eventAccent(context, widget.eventpColour)),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -3721,7 +3245,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                   false,
                                                 )) {
                                                   return FFButtonWidget(
-                                                    onPressed: () async {
+                                                    onPressed: () => _runBusy(() async {
                                                       await _model
                                                           .pageViewController
                                                           ?.nextPage(
@@ -3729,14 +3253,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             milliseconds: 300),
                                                         curve: Curves.ease,
                                                       );
-                                                    },
+                                                    }),
                                                     text: 'Next',
                                                     icon: Icon(
                                                       Icons.arrow_forward_sharp,
                                                       size: 15.0,
                                                     ),
                                                     options: FFButtonOptions(
-                                                      height: 40.0,
+                                                      height: 48.0,
                                                       padding:
                                                           EdgeInsetsDirectional
                                                               .fromSTEB(
@@ -3765,25 +3289,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .titleSmall
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleSmall
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleSmall
-                                                                      .fontStyle,
-                                                                ),
                                                                 color:
-                                                                    colorFromCssString(
-                                                                  widget
-                                                                      .eventpText!,
-                                                                  defaultColor:
-                                                                      Colors
-                                                                          .black,
-                                                                ),
+                                                                    onAccent(eventAccent(context, widget.eventpColour)),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -3803,10 +3310,21 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                   );
                                                 } else {
                                                   return FFButtonWidget(
-                                                    onPressed: () async {
+                                                    onPressed: () => _runBusy(() async {
+                                                      if (!_canWrite(
+                                                          jKRegistrationEventRegistrationsRow?.id)) {
+                                                        return;
+                                                      }
+                                                      if (columnEventCategoriesRow == null) {
+                                                        showAppMessage(context,
+                                                            "Numbers aren't set up for this category. Please contact the organiser.");
+                                                        return;
+                                                      }
+                                                      // Same rule as the page above: numbers are picked only when
+                                                      // lot_CompNumber is false; true or empty = allocated via lot (C5).
                                                       if (columnEventCategoriesRow
-                                                              ?.lotCompNumber ==
-                                                          true) {
+                                                              .lotCompNumber !=
+                                                          false) {
                                                         await EventRegistrationsTable()
                                                             .update(
                                                           data: {
@@ -3823,6 +3341,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 ?.id,
                                                           ),
                                                         );
+                                                        _refreshRegistrationRow();
                                                         await _model
                                                             .pageViewController
                                                             ?.nextPage(
@@ -3832,6 +3351,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           curve: Curves.ease,
                                                         );
                                                       } else {
+                                                        // No numbers to offer (no range set up): tell the
+                                                        // driver instead of a silent Next (C5).
+                                                        if (_model.psAvailableNumber.isEmpty &&
+                                                            _model.no1DropDownValue == null) {
+                                                          showAppMessage(context,
+                                                              "Numbers aren't set up for this category. Please contact the organiser.");
+                                                          return;
+                                                        }
                                                         if (_model.formKey2
                                                                     .currentState ==
                                                                 null ||
@@ -3843,8 +3370,13 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         if (_model
                                                                 .no1DropDownValue ==
                                                             null) {
+                                                          showAppMessage(context,
+                                                              'Please choose your racing number (option 1).');
                                                           return;
                                                         }
+                                                        // Unchosen options 2 and 3 are stored as '-' (user 2026-11-29).
+                                                        final option2 = jkNumberOptionValue(
+                                                            _model.no2DropDownValue);
                                                         await EventRegistrationsTable()
                                                             .update(
                                                           data: {
@@ -3852,13 +3384,12 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 int.tryParse((_model
                                                                         .no1DropDownValue!)) ??
                                                                     0,
-                                                            'entry_number_2':
-                                                                (int.tryParse((_model
-                                                                            .no2DropDownValue!)) ??
-                                                                        0)
+                                                            'entry_number_2': option2 == '-'
+                                                                ? '-'
+                                                                : (int.tryParse(option2) ?? 0)
                                                                     .toString(),
-                                                            'entry_number_3': _model
-                                                                .no3DropDownValue,
+                                                            'entry_number_3': jkNumberOptionValue(
+                                                                _model.no3DropDownValue),
                                                           },
                                                           matchingRows:
                                                               (rows) =>
@@ -3868,6 +3399,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 ?.id,
                                                           ),
                                                         );
+                                                        _refreshRegistrationRow();
 
                                                         await currentUserReference!
                                                             .update(
@@ -3885,14 +3417,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           curve: Curves.ease,
                                                         );
                                                       }
-                                                    },
-                                                    text: 'Next',
+                                                    }),
+                                                    text: 'Save & Next',
                                                     icon: Icon(
                                                       Icons.arrow_forward_sharp,
                                                       size: 15.0,
                                                     ),
                                                     options: FFButtonOptions(
-                                                      height: 40.0,
+                                                      height: 48.0,
                                                       padding:
                                                           EdgeInsetsDirectional
                                                               .fromSTEB(
@@ -3921,25 +3453,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .titleSmall
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleSmall
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleSmall
-                                                                      .fontStyle,
-                                                                ),
                                                                 color:
-                                                                    colorFromCssString(
-                                                                  widget
-                                                                      .eventpText!,
-                                                                  defaultColor:
-                                                                      Colors
-                                                                          .black,
-                                                                ),
+                                                                    onAccent(eventAccent(context, widget.eventpColour)),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -4007,18 +3522,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -4093,19 +3596,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .primaryText,
@@ -4143,18 +3633,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -4200,9 +3678,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .words,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -4214,15 +3690,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -4241,15 +3708,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -4321,9 +3779,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .addressLaneTextController!
                                                                         .text
@@ -4349,18 +3805,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -4437,9 +3881,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .words,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -4451,15 +3893,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -4478,15 +3911,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -4558,9 +3982,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .streetLaneTextController!
                                                                         .text
@@ -4586,18 +4008,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -4674,9 +4084,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .characters,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -4687,15 +4095,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -4714,15 +4113,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -4794,9 +4184,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .cityTextTextController!
                                                                         .text
@@ -4822,18 +4210,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -4910,9 +4286,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .characters,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -4924,15 +4298,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -4951,15 +4316,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -5031,9 +4387,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .stateTextTextController!
                                                                         .text
@@ -5059,18 +4413,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -5144,9 +4486,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -5158,15 +4498,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -5185,15 +4516,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -5267,9 +4589,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .zipcodeTextFieldTextController!
                                                                         .text
@@ -5295,18 +4615,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -5379,18 +4687,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -5416,9 +4712,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                               .of(context)
                                                           .secondaryBackground,
                                                       elevation: 2.0,
-                                                      borderColor:
-                                                          Colors.transparent,
-                                                      borderWidth: 0.0,
+                                                      borderColor: FlutterFlowTheme.of(context).alternate,
+borderWidth: 1.0,
                                                       borderRadius: 8.0,
                                                       margin:
                                                           EdgeInsetsDirectional
@@ -5429,8 +4724,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   0.0),
                                                       hidesUnderline: true,
                                                       disabled:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       isOverButton: false,
                                                       isSearchable: false,
                                                       isMultiSelect: false,
@@ -5464,9 +4758,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             textCapitalization:
                                                                 TextCapitalization
                                                                     .characters,
-                                                            readOnly: widget
-                                                                    .isReadOnly ==
-                                                                true,
+                                                            readOnly: locked,
                                                             obscureText: false,
                                                             decoration:
                                                                 InputDecoration(
@@ -5478,15 +4770,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         fontSize:
                                                                             12.0,
                                                                         letterSpacing:
@@ -5503,15 +4786,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         fontSize:
                                                                             10.0,
                                                                         letterSpacing:
@@ -5588,18 +4862,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -5680,19 +4942,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .primaryText,
@@ -5717,18 +4966,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         context)
                                                     .bodyMedium
                                                     .override(
-                                                      font: GoogleFonts.inter(
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .bodyMedium
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .bodyMedium
-                                                                .fontStyle,
-                                                      ),
                                                       color:
                                                           FlutterFlowTheme.of(
                                                                   context)
@@ -5763,11 +5000,10 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                     fit: BoxFit.contain,
                                                   ),
                                                 ),
-                                              if (jKRegistrationEventRegistrationsRow
-                                                      ?.status ==
-                                                  'pending_submission')
+                                              // Hidden while the form is locked (J6).
+                                              if (!locked)
                                                 FFButtonWidget(
-                                                  onPressed: () async {
+                                                  onPressed: () => _runBusy(() async {
                                                     final selectedMedia =
                                                         await selectMediaWithSourceBottomSheet(
                                                       context: context,
@@ -5831,7 +5067,11 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     u != null)
                                                                 .map((u) => u!)
                                                                 .toList();
+                                                      } catch (_) {
+                                                        // Reported as a failed upload below (J4).
+                                                        downloadUrls = <String>[];
                                                       } finally {
+                                                        // Hides the 'Uploading file...' progress message.
                                                         ScaffoldMessenger.of(
                                                                 context)
                                                             .hideCurrentSnackBar();
@@ -5845,6 +5085,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           downloadUrls.length ==
                                                               selectedMedia
                                                                   .length) {
+                                                        // Only a successful upload replaces the ID proof;
+                                                        // a cancelled picker keeps the previous one (J8).
                                                         safeSetState(() {
                                                           _model.uploadedLocalFile_idProofUpload =
                                                               selectedUploadedFiles
@@ -5852,23 +5094,20 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           _model.uploadedFileUrl_idProofUpload =
                                                               downloadUrls
                                                                   .first;
+                                                          _model.psIdProofUrl = _model
+                                                              .uploadedFileUrl_idProofUpload;
                                                         });
-                                                        showUploadMessage(
-                                                            context,
-                                                            'Success!');
+                                                        showAppMessage(
+                                                            context, 'ID proof uploaded.',
+                                                            type: AppMessageType.success);
                                                       } else {
                                                         safeSetState(() {});
-                                                        showUploadMessage(
-                                                            context,
-                                                            'Failed to upload data');
+                                                        showAppMessage(context,
+                                                            'Upload failed. Please try again.');
                                                         return;
                                                       }
                                                     }
-
-                                                    _model.psIdProofUrl = _model
-                                                        .uploadedFileUrl_idProofUpload;
-                                                    safeSetState(() {});
-                                                  },
+                                                  }),
                                                   text:
                                                       'Upload ID Proof (Only Image)',
                                                   icon: Icon(
@@ -5876,7 +5115,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                     size: 20.0,
                                                   ),
                                                   options: FFButtonOptions(
-                                                    height: 40.0,
+                                                    height: 48.0,
                                                     padding:
                                                         EdgeInsetsDirectional
                                                             .fromSTEB(0.0, 0.0,
@@ -5885,19 +5124,17 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         EdgeInsetsDirectional
                                                             .fromSTEB(0.0, 0.0,
                                                                 0.0, 0.0),
-                                                    iconColor:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .primaryText,
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .primary,
-                                                    textStyle: TextStyle(
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .secondaryText,
-                                                    ),
+                                                    iconColor: FlutterFlowTheme.of(context).primaryText,
+color: FlutterFlowTheme.of(context).secondaryBackground,
+textStyle: FlutterFlowTheme.of(context).titleSmall.override(
+color: FlutterFlowTheme.of(context).primaryText,
+letterSpacing: 0.0,
+),
+elevation: 0.0,
+borderSide: BorderSide(
+color: kJkTitleMustard,
+width: 1.5,
+),
                                                     borderRadius:
                                                         BorderRadius.circular(
                                                             8.0),
@@ -5935,19 +5172,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .primaryText,
@@ -6006,9 +5230,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .characters,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -6019,15 +5241,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -6046,15 +5259,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -6128,9 +5332,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .emergencyTextFieldTextController!
                                                                         .text
@@ -6156,18 +5358,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -6244,9 +5434,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .characters,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -6258,15 +5446,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -6285,15 +5464,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -6367,9 +5537,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .relationshipTextFieldTextController!
                                                                         .text
@@ -6395,18 +5563,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -6472,9 +5628,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .textFieldFocusNode1,
                                                               autofocus: false,
                                                               enabled: true,
-                                                              readOnly: widget
-                                                                      .isReadOnly ==
-                                                                  true,
+                                                              readOnly: locked,
                                                               obscureText:
                                                                   false,
                                                               decoration:
@@ -6486,15 +5640,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -6511,15 +5656,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -6598,17 +5734,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       .of(context)
                                                                   .bodyMedium
                                                                   .override(
-                                                                    font: GoogleFonts
-                                                                        .inter(
-                                                                      fontWeight: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontWeight,
-                                                                      fontStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontStyle,
-                                                                    ),
                                                                     letterSpacing:
                                                                         0.0,
                                                                     fontWeight: FlutterFlowTheme.of(
@@ -6676,9 +5801,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                               ),
                                                               autofocus: false,
                                                               enabled: true,
-                                                              readOnly: widget
-                                                                      .isReadOnly ==
-                                                                  true,
+                                                              readOnly: locked,
                                                               obscureText:
                                                                   false,
                                                               decoration:
@@ -6690,15 +5813,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -6716,15 +5830,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -6798,8 +5903,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 fillColor: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryBackground,
-                                                                suffixIcon: !(widget.isReadOnly ==
-                                                                            true) &&
+                                                                suffixIcon: !(locked) &&
                                                                         _model
                                                                             .emergencycontactTextFieldTextController1!
                                                                             .text
@@ -6827,17 +5931,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       .of(context)
                                                                   .bodyMedium
                                                                   .override(
-                                                                    font: GoogleFonts
-                                                                        .inter(
-                                                                      fontWeight: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontWeight,
-                                                                      fontStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontStyle,
-                                                                    ),
                                                                     letterSpacing:
                                                                         0.0,
                                                                     fontWeight: FlutterFlowTheme.of(
@@ -6898,9 +5991,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -6912,15 +6003,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -6939,15 +6021,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -7021,9 +6094,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .emergencycontactTextFieldTextController2!
                                                                         .text
@@ -7049,18 +6120,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -7101,18 +6160,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -7158,9 +6205,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .words,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -7172,15 +6217,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -7201,15 +6237,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -7281,9 +6308,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .emergencyAddressLaneTextController!
                                                                         .text
@@ -7309,18 +6334,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -7397,9 +6410,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .words,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -7411,15 +6422,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -7440,15 +6442,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -7520,9 +6513,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .emergencyStreetLaneTextController!
                                                                         .text
@@ -7548,18 +6539,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -7636,9 +6615,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .characters,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -7649,15 +6626,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -7677,15 +6645,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -7757,9 +6716,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .emergencyCityTextTextController!
                                                                         .text
@@ -7785,18 +6742,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -7873,9 +6818,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .characters,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -7887,15 +6830,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -7916,15 +6850,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -7996,9 +6921,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .emergencyStateTextTextController!
                                                                         .text
@@ -8024,18 +6947,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -8109,9 +7020,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
-                                                          readOnly: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -8123,15 +7032,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -8150,15 +7050,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -8232,9 +7123,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: !(widget
-                                                                            .isReadOnly ==
-                                                                        true) &&
+                                                            suffixIcon: !(locked) &&
                                                                     _model
                                                                         .emergencyZipcodeTextFieldTextController!
                                                                         .text
@@ -8260,18 +7149,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -8340,18 +7217,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -8377,9 +7242,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                               .of(context)
                                                           .secondaryBackground,
                                                       elevation: 2.0,
-                                                      borderColor:
-                                                          Colors.transparent,
-                                                      borderWidth: 0.0,
+                                                      borderColor: FlutterFlowTheme.of(context).alternate,
+borderWidth: 1.0,
                                                       borderRadius: 8.0,
                                                       margin:
                                                           EdgeInsetsDirectional
@@ -8390,8 +7254,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   0.0),
                                                       hidesUnderline: true,
                                                       disabled:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       isOverButton: false,
                                                       isSearchable: false,
                                                       isMultiSelect: false,
@@ -8425,9 +7288,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             textCapitalization:
                                                                 TextCapitalization
                                                                     .characters,
-                                                            readOnly: widget
-                                                                    .isReadOnly ==
-                                                                true,
+                                                            readOnly: locked,
                                                             obscureText: false,
                                                             decoration:
                                                                 InputDecoration(
@@ -8439,15 +7300,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         fontSize:
                                                                             12.0,
                                                                         letterSpacing:
@@ -8464,15 +7316,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         fontSize:
                                                                             10.0,
                                                                         letterSpacing:
@@ -8549,18 +7392,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -8641,19 +7472,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .primaryText,
@@ -8698,18 +7516,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -8743,17 +7549,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w600,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
+font: GoogleFonts.inter(fontWeight: FontWeight.w600, fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .success,
@@ -8777,45 +7573,35 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       Switch(
                                                                 value: _model
                                                                     .foodPreferenceToggleValue!,
-                                                                onChanged: (widget
-                                                                            .isReadOnly ==
-                                                                        true)
+                                                                onChanged: (locked)
                                                                     ? null
                                                                     : (newValue) async {
                                                                         safeSetState(() =>
                                                                             _model.foodPreferenceToggleValue =
                                                                                 newValue);
                                                                       },
-                                                                activeThumbColor: (widget
-                                                                            .isReadOnly ==
-                                                                        true)
+                                                                activeThumbColor: (locked)
                                                                     ? FlutterFlowTheme.of(
                                                                             context)
                                                                         .tertiary
                                                                     : FlutterFlowTheme.of(
                                                                             context)
                                                                         .error,
-                                                                activeTrackColor: (widget
-                                                                            .isReadOnly ==
-                                                                        true)
+                                                                activeTrackColor: (locked)
                                                                     ? FlutterFlowTheme.of(
                                                                             context)
                                                                         .alternate
                                                                     : FlutterFlowTheme.of(
                                                                             context)
                                                                         .primaryText,
-                                                                inactiveTrackColor: (widget
-                                                                            .isReadOnly ==
-                                                                        true)
+                                                                inactiveTrackColor: (locked)
                                                                     ? FlutterFlowTheme.of(
                                                                             context)
                                                                         .alternate
                                                                     : FlutterFlowTheme.of(
                                                                             context)
                                                                         .alternate,
-                                                                inactiveThumbColor: (widget
-                                                                            .isReadOnly ==
-                                                                        true)
+                                                                inactiveThumbColor: (locked)
                                                                     ? FlutterFlowTheme.of(
                                                                             context)
                                                                         .tertiary
@@ -8831,17 +7617,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w600,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
+font: GoogleFonts.inter(fontWeight: FontWeight.w600, fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .error,
@@ -8892,8 +7668,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           TextCapitalization
                                                               .characters,
                                                       readOnly:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -8905,18 +7680,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -8935,18 +7698,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       10.0,
                                                                   letterSpacing:
@@ -9020,9 +7771,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         fillColor: FlutterFlowTheme
                                                                 .of(context)
                                                             .secondaryBackground,
-                                                        suffixIcon: !(widget
-                                                                        .isReadOnly ==
-                                                                    true) &&
+                                                        suffixIcon: !(locked) &&
                                                                 _model
                                                                     .nationalityTextFieldTextController!
                                                                     .text
@@ -9038,6 +7787,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 },
                                                                 child: Icon(
                                                                   Icons.clear,
+                                                                  semanticLabel: 'Clear',
                                                                   size: 22,
                                                                 ),
                                                               )
@@ -9048,18 +7798,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -9131,8 +7869,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           TextCapitalization
                                                               .none,
                                                       readOnly:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -9144,18 +7881,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -9174,18 +7899,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       10.0,
                                                                   letterSpacing:
@@ -9259,9 +7972,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         fillColor: FlutterFlowTheme
                                                                 .of(context)
                                                             .secondaryBackground,
-                                                        suffixIcon: !(widget
-                                                                        .isReadOnly ==
-                                                                    true) &&
+                                                        suffixIcon: !(locked) &&
                                                                 _model
                                                                     .facebookhandleTextController!
                                                                     .text
@@ -9277,6 +7988,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 },
                                                                 child: Icon(
                                                                   Icons.clear,
+                                                                  semanticLabel: 'Clear',
                                                                   size: 22,
                                                                 ),
                                                               )
@@ -9287,18 +7999,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -9370,8 +8070,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           TextCapitalization
                                                               .none,
                                                       readOnly:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -9383,18 +8082,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -9413,18 +8100,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       10.0,
                                                                   letterSpacing:
@@ -9498,9 +8173,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         fillColor: FlutterFlowTheme
                                                                 .of(context)
                                                             .secondaryBackground,
-                                                        suffixIcon: !(widget
-                                                                        .isReadOnly ==
-                                                                    true) &&
+                                                        suffixIcon: !(locked) &&
                                                                 _model
                                                                     .instagramhandleTextController!
                                                                     .text
@@ -9516,6 +8189,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 },
                                                                 child: Icon(
                                                                   Icons.clear,
+                                                                  semanticLabel: 'Clear',
                                                                   size: 22,
                                                                 ),
                                                               )
@@ -9526,18 +8200,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -9606,8 +8268,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                       autofocus: false,
                                                       enabled: true,
                                                       readOnly:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -9619,18 +8280,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -9649,18 +8298,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       10.0,
                                                                   letterSpacing:
@@ -9734,9 +8371,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         fillColor: FlutterFlowTheme
                                                                 .of(context)
                                                             .secondaryBackground,
-                                                        suffixIcon: !(widget
-                                                                        .isReadOnly ==
-                                                                    true) &&
+                                                        suffixIcon: !(locked) &&
                                                                 _model
                                                                     .racingSinceTextFieldTextController!
                                                                     .text
@@ -9752,6 +8387,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 },
                                                                 child: Icon(
                                                                   Icons.clear,
+                                                                  semanticLabel: 'Clear',
                                                                   size: 22,
                                                                 ),
                                                               )
@@ -9762,18 +8398,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -9827,8 +8451,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                       autofocus: false,
                                                       enabled: true,
                                                       readOnly:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -9840,18 +8463,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -9870,18 +8481,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       10.0,
                                                                   letterSpacing:
@@ -9955,9 +8554,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         fillColor: FlutterFlowTheme
                                                                 .of(context)
                                                             .secondaryBackground,
-                                                        suffixIcon: !(widget
-                                                                        .isReadOnly ==
-                                                                    true) &&
+                                                        suffixIcon: !(locked) &&
                                                                 _model
                                                                     .racesParticipatedTextFieldTextController!
                                                                     .text
@@ -9973,6 +8570,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 },
                                                                 child: Icon(
                                                                   Icons.clear,
+                                                                  semanticLabel: 'Clear',
                                                                   size: 22,
                                                                 ),
                                                               )
@@ -9983,18 +8581,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -10049,8 +8635,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                       autofocus: false,
                                                       enabled: true,
                                                       readOnly:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -10062,18 +8647,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -10092,18 +8665,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       10.0,
                                                                   letterSpacing:
@@ -10177,9 +8738,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         fillColor: FlutterFlowTheme
                                                                 .of(context)
                                                             .secondaryBackground,
-                                                        suffixIcon: !(widget
-                                                                        .isReadOnly ==
-                                                                    true) &&
+                                                        suffixIcon: !(locked) &&
                                                                 _model
                                                                     .podiumsTextController!
                                                                     .text
@@ -10195,6 +8754,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 },
                                                                 child: Icon(
                                                                   Icons.clear,
+                                                                  semanticLabel: 'Clear',
                                                                   size: 22,
                                                                 ),
                                                               )
@@ -10205,18 +8765,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -10274,8 +8822,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           TextCapitalization
                                                               .words,
                                                       readOnly:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -10286,18 +8833,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -10316,18 +8851,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       10.0,
                                                                   letterSpacing:
@@ -10401,9 +8924,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         fillColor: FlutterFlowTheme
                                                                 .of(context)
                                                             .secondaryBackground,
-                                                        suffixIcon: !(widget
-                                                                        .isReadOnly ==
-                                                                    true) &&
+                                                        suffixIcon: !(locked) &&
                                                                 _model
                                                                     .hobbiesTextFieldTextController!
                                                                     .text
@@ -10419,6 +8940,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 },
                                                                 child: Icon(
                                                                   Icons.clear,
+                                                                  semanticLabel: 'Clear',
                                                                   size: 22,
                                                                 ),
                                                               )
@@ -10429,18 +8951,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -10515,8 +9025,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           TextCapitalization
                                                               .words,
                                                       readOnly:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -10528,18 +9037,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -10558,18 +9055,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       10.0,
                                                                   letterSpacing:
@@ -10643,9 +9128,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         fillColor: FlutterFlowTheme
                                                                 .of(context)
                                                             .secondaryBackground,
-                                                        suffixIcon: !(widget
-                                                                        .isReadOnly ==
-                                                                    true) &&
+                                                        suffixIcon: !(locked) &&
                                                                 _model
                                                                     .motorsportIdolTextFieldTextController!
                                                                     .text
@@ -10661,6 +9144,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 },
                                                                 child: Icon(
                                                                   Icons.clear,
+                                                                  semanticLabel: 'Clear',
                                                                   size: 22,
                                                                 ),
                                                               )
@@ -10671,18 +9155,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -10754,8 +9226,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                       autofocus: false,
                                                       enabled: true,
                                                       readOnly:
-                                                          widget.isReadOnly ==
-                                                              true,
+                                                          locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -10766,18 +9237,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -10796,18 +9255,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       10.0,
                                                                   letterSpacing:
@@ -10881,9 +9328,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         fillColor: FlutterFlowTheme
                                                                 .of(context)
                                                             .secondaryBackground,
-                                                        suffixIcon: !(widget
-                                                                        .isReadOnly ==
-                                                                    true) &&
+                                                        suffixIcon: !(locked) &&
                                                                 _model
                                                                     .aimTextFieldTextController!
                                                                     .text
@@ -10899,6 +9344,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 },
                                                                 child: Icon(
                                                                   Icons.clear,
+                                                                  semanticLabel: 'Clear',
                                                                   size: 22,
                                                                 ),
                                                               )
@@ -10909,18 +9355,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -10960,21 +9394,21 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       FFButtonWidget(
-                                        onPressed: () async {
+                                        onPressed: () => _runBusy(() async {
                                           await _model.pageViewController
                                               ?.previousPage(
                                             duration:
                                                 Duration(milliseconds: 300),
                                             curve: Curves.ease,
                                           );
-                                        },
+                                        }),
                                         text: 'Back',
                                         icon: Icon(
                                           Icons.arrow_back_sharp,
                                           size: 15.0,
                                         ),
                                         options: FFButtonOptions(
-                                          height: 40.0,
+                                          height: 48.0,
                                           padding:
                                               EdgeInsetsDirectional.fromSTEB(
                                                   16.0, 0.0, 16.0, 0.0),
@@ -10991,22 +9425,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                   context)
                                               .titleSmall
                                               .override(
-                                                font: GoogleFonts.interTight(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontStyle,
-                                                ),
-                                                color: colorFromCssString(
-                                                  widget.eventpText!,
-                                                  defaultColor: Colors.black,
-                                                ),
+                                                color: onAccent(eventAccent(context, widget.eventpColour)),
                                                 letterSpacing: 0.0,
                                                 fontWeight:
                                                     FlutterFlowTheme.of(context)
@@ -11031,20 +9450,10 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                             false,
                                           )) {
                                             return FFButtonWidget(
-                                              onPressed: () async {
-                                                if ((_model
-                                                            .queriedCategory
-                                                            ?.firstOrNull
-                                                            ?.categoryType ==
-                                                        'onemake_2w') ||
-                                                    valueOrDefault<bool>(
-                                                      _model
-                                                              .queriedCategory
-                                                              ?.firstOrNull
-                                                              ?.categoryType ==
-                                                          'onemake_4w',
-                                                      false,
-                                                    )) {
+                                              onPressed: () => _runBusy(() async {
+                                                if (jkSkipsTeamPage(_model
+                                                    .queriedCategory
+                                                    ?.firstOrNull)) {
                                                   await _model
                                                       .pageViewController
                                                       ?.animateToPage(
@@ -11062,14 +9471,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                     curve: Curves.ease,
                                                   );
                                                 }
-                                              },
+                                              }),
                                               text: 'Next',
                                               icon: Icon(
                                                 Icons.arrow_forward_sharp,
                                                 size: 15.0,
                                               ),
                                               options: FFButtonOptions(
-                                                height: 40.0,
+                                                height: 48.0,
                                                 padding: EdgeInsetsDirectional
                                                     .fromSTEB(
                                                         16.0, 0.0, 16.0, 0.0),
@@ -11090,25 +9499,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .titleSmall
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                          ),
                                                           color:
-                                                              colorFromCssString(
-                                                            widget.eventpText!,
-                                                            defaultColor:
-                                                                Colors.black,
-                                                          ),
+                                                              onAccent(eventAccent(context, widget.eventpColour)),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -11128,7 +9520,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                             );
                                           } else {
                                             return FFButtonWidget(
-                                              onPressed: () async {
+                                              onPressed: () => _runBusy(() async {
+                                                _model.normalizeTextCase();
                                                 if (_model.psIdProofUrl !=
                                                         null &&
                                                     _model.psIdProofUrl != '') {
@@ -11138,6 +9531,12 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                       !_model.formKey3
                                                           .currentState!
                                                           .validate()) {
+                                                    return;
+                                                  }
+                                                  // Both match ids are needed before any write (J1).
+                                                  if (!_canWrite(widget.driverID) ||
+                                                      !_canWrite(
+                                                          jKRegistrationEventRegistrationsRow?.id)) {
                                                     return;
                                                   }
                                                   _model.psUserProfileDetails =
@@ -11356,19 +9755,10 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           ?.id,
                                                     ),
                                                   );
-                                                  if ((_model
-                                                              .queriedCategory
-                                                              ?.firstOrNull
-                                                              ?.categoryType ==
-                                                          'onemake_2w') ||
-                                                      valueOrDefault<bool>(
-                                                        _model
-                                                                .queriedCategory
-                                                                ?.firstOrNull
-                                                                ?.categoryType ==
-                                                            'onemake_4w',
-                                                        false,
-                                                      )) {
+                                                  _refreshRegistrationRow();
+                                                  if (jkSkipsTeamPage(_model
+                                                      .queriedCategory
+                                                      ?.firstOrNull)) {
                                                     await _model
                                                         .pageViewController
                                                         ?.animateToPage(
@@ -11387,36 +9777,19 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                     );
                                                   }
                                                 } else {
-                                                  ScaffoldMessenger.of(context)
-                                                      .showSnackBar(
-                                                    SnackBar(
-                                                      content: Text(
-                                                        'Upload ID Proof',
-                                                        style: TextStyle(
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .primaryText,
-                                                        ),
-                                                      ),
-                                                      duration: Duration(
-                                                          milliseconds: 3449),
-                                                      backgroundColor:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primary,
-                                                    ),
-                                                  );
+                                                  showAppMessage(
+                                                      context, 'Please upload your ID proof.');
                                                 }
 
                                                 safeSetState(() {});
-                                              },
-                                              text: 'Next',
+                                              }),
+                                              text: 'Save & Next',
                                               icon: Icon(
                                                 Icons.arrow_forward_sharp,
                                                 size: 15.0,
                                               ),
                                               options: FFButtonOptions(
-                                                height: 40.0,
+                                                height: 48.0,
                                                 padding: EdgeInsetsDirectional
                                                     .fromSTEB(
                                                         16.0, 0.0, 16.0, 0.0),
@@ -11437,25 +9810,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .titleSmall
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                          ),
                                                           color:
-                                                              colorFromCssString(
-                                                            widget.eventpText!,
-                                                            defaultColor:
-                                                                Colors.black,
-                                                          ),
+                                                              onAccent(eventAccent(context, widget.eventpColour)),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -11487,18 +9843,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                               ),
                             ),
                             FutureBuilder<List<ChampionshipTeamsRow>>(
-                              future: ChampionshipTeamsTable().queryRows(
-                                queryFn: (q) => q
-                                    .eqOrNull(
-                                      'championship_category_id',
-                                      _model.queriedCategory?.firstOrNull
-                                          ?.championshipCategoryId,
-                                    )
-                                    .order('team_name', ascending: true),
-                              ),
+                              future: _teamsFuture(),
                               builder: (context, snapshot) {
                                 // Customize what your widget looks like when it's loading.
-                                if (!snapshot.hasData) {
+                                // Wait for the category and the real team list.
+                                if (!snapshot.hasData ||
+                                    snapshot.connectionState !=
+                                        ConnectionState.done ||
+                                    _model.queriedCategory == null) {
                                   return Center(
                                     child: SizedBox(
                                       width: 40.0,
@@ -11515,11 +9867,32 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                     containerChampionshipTeamsRowList =
                                     snapshot.data!;
 
+                                // Show the saved team on reopen: the row stores the team
+                                // NAME, the dropdown offers ids (C3).
+                                if (!_model.teamInitDone) {
+                                  _model.teamInitDone = true;
+                                  final savedTeamId = jkTeamIdForName(
+                                    {
+                                      for (final t
+                                          in containerChampionshipTeamsRowList)
+                                        if (t.id != null) t.id!: t.teamName,
+                                    },
+                                    jKRegistrationEventRegistrationsRow?.teamName,
+                                  );
+                                  _model.teamNameValue = savedTeamId;
+                                  _model.teamNameValueController =
+                                      FormFieldController<String>(savedTeamId);
+                                  if (jkChosenTeamName(_model.psCategoryTeamid) ==
+                                      null) {
+                                    _model.psCategoryTeamid = jkChosenTeamName(
+                                        jKRegistrationEventRegistrationsRow
+                                            ?.teamName);
+                                  }
+                                }
                                 return Container(
                                   decoration: BoxDecoration(),
                                   child: Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        20.0, 0.0, 20.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                     child: SingleChildScrollView(
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
@@ -11563,17 +9936,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .titleMedium
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .primaryText,
@@ -11599,16 +9961,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   context)
                                                               .titleMedium
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .normal,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleMedium
-                                                                      .fontStyle,
-                                                                ),
+font: GoogleFonts.interTight(fontWeight: FontWeight.normal, fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .primaryText,
@@ -11656,9 +10009,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .teamNameValueController ??=
                                                               FormFieldController<
                                                                   String>(
-                                                            _model.teamNameValue ??=
-                                                                jKRegistrationEventRegistrationsRow
-                                                                    ?.teamName,
+                                                            _model.teamNameValue,
                                                           ),
                                                           options: List<
                                                                   String>.from(
@@ -11690,21 +10041,32 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .firstOrNull
                                                                     ?.teamName;
                                                             safeSetState(() {});
-                                                            _model.queryTeamName =
-                                                                await ChampionshipTeamsTable()
-                                                                    .queryRows(
-                                                              queryFn: (q) =>
-                                                                  q.eqOrNull(
-                                                                'id',
-                                                                _model
-                                                                    .teamNameValue,
-                                                              ),
-                                                            );
-                                                            _model.psCategoryTeamid =
-                                                                _model
-                                                                    .queryTeamName
-                                                                    ?.firstOrNull
-                                                                    ?.teamName;
+                                                            // Never query with a null id (eqOrNull would drop the
+                                                            // filter and return every team) (QA follow-up).
+                                                            if (hasMatchId(_model.teamNameValue)) {
+                                                              try {
+                                                                _model.queryTeamName =
+                                                                    await ChampionshipTeamsTable()
+                                                                        .queryRows(
+                                                                  queryFn: (q) =>
+                                                                      q.eqOrNull(
+                                                                    'id',
+                                                                    _model
+                                                                        .teamNameValue,
+                                                                  ),
+                                                                );
+                                                                _model.psCategoryTeamid =
+                                                                    _model
+                                                                        .queryTeamName
+                                                                        ?.firstOrNull
+                                                                        ?.teamName;
+                                                              } catch (_) {
+                                                                if (context.mounted) {
+                                                                  showAppMessage(context,
+                                                                      'Could not load the team details. Please check your connection and try again.');
+                                                                }
+                                                              }
+                                                            }
                                                             safeSetState(() {
                                                               _model.entrantManagerTextController
                                                                       ?.text =
@@ -11717,8 +10079,9 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                             false,
                                                                           ))
                                                                       .toList()
-                                                                      .firstOrNull!
-                                                                      .teamManager!;
+                                                                      .firstOrNull
+                                                                      ?.teamManager ??
+                                                                  '';
                                                               _model
                                                                   .entrantManagerFocusNode
                                                                   ?.requestFocus();
@@ -11738,28 +10101,21 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                               });
                                                             });
                                                             safeSetState(() {
+                                                              // First '-' splits code and number (C4).
+                                                              final teamPhone = splitStoredPhone(
+                                                                  containerChampionshipTeamsRowList
+                                                                      .where((e) =>
+                                                                          e.id ==
+                                                                          _model.teamNameValue)
+                                                                      .firstOrNull
+                                                                      ?.teamManagerMobile);
                                                               _model.entrantMobileTextFieldTextController
                                                                       ?.text =
-                                                                  ((String
-                                                                      var1) {
-                                                                return var1
-                                                                    .split('-')
-                                                                    .last;
-                                                              }(valueOrDefault<
-                                                                      String>(
-                                                                containerChampionshipTeamsRowList
-                                                                    .where((e) =>
-                                                                        valueOrDefault<
-                                                                            bool>(
-                                                                          e.id ==
-                                                                              _model.teamNameValue,
-                                                                          false,
-                                                                        ))
-                                                                    .toList()
-                                                                    .firstOrNull
-                                                                    ?.teamManagerMobile,
-                                                                '-',
-                                                              )));
+                                                                  teamPhone.number;
+                                                              if (teamPhone.number.isNotEmpty) {
+                                                                _model.textController31?.text =
+                                                                    teamPhone.code;
+                                                              }
                                                               _model
                                                                   .entrantMobileTextFieldFocusNode
                                                                   ?.requestFocus();
@@ -11790,8 +10146,9 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                             false,
                                                                           ))
                                                                       .toList()
-                                                                      .firstOrNull!
-                                                                      .teamEmail!;
+                                                                      .firstOrNull
+                                                                      ?.teamEmail ??
+                                                                  '';
                                                               _model
                                                                   .entrantemailFocusNode
                                                                   ?.requestFocus();
@@ -11824,17 +10181,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       context)
                                                                   .bodyMedium
                                                                   .override(
-                                                                    font: GoogleFonts
-                                                                        .inter(
-                                                                      fontWeight: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontWeight,
-                                                                      fontStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontStyle,
-                                                                    ),
                                                                     letterSpacing:
                                                                         0.0,
                                                                     fontWeight: FlutterFlowTheme.of(
@@ -11865,9 +10211,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   .of(context)
                                                               .secondaryBackground,
                                                           elevation: 2.0,
-                                                          borderColor: Colors
-                                                              .transparent,
-                                                          borderWidth: 0.0,
+                                                          borderColor: FlutterFlowTheme.of(context).alternate,
+borderWidth: 1.0,
                                                           borderRadius: 8.0,
                                                           margin:
                                                               EdgeInsetsDirectional
@@ -11877,9 +10222,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       12.0,
                                                                       0.0),
                                                           hidesUnderline: true,
-                                                          disabled: widget
-                                                                  .isReadOnly ==
-                                                              true,
+                                                          disabled: locked,
                                                           isOverButton: false,
                                                           isSearchable: false,
                                                           isMultiSelect: false,
@@ -11920,9 +10263,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             textCapitalization:
                                                                 TextCapitalization
                                                                     .words,
-                                                            readOnly: widget
-                                                                    .isReadOnly ==
-                                                                true,
+                                                            readOnly: locked,
                                                             obscureText: false,
                                                             decoration:
                                                                 InputDecoration(
@@ -11934,15 +10275,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         fontSize:
                                                                             12.0,
                                                                         letterSpacing:
@@ -11959,15 +10291,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         letterSpacing:
                                                                             0.0,
                                                                         fontWeight: FlutterFlowTheme.of(context)
@@ -12040,9 +10363,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                               prefixIcon: Icon(
                                                                 Icons.person,
                                                               ),
-                                                              suffixIcon: !(widget
-                                                                              .isReadOnly ==
-                                                                          true) &&
+                                                              suffixIcon: !(locked) &&
                                                                       _model
                                                                           .entrantManagerTextController!
                                                                           .text
@@ -12070,18 +10391,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -12139,31 +10448,18 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 controller: _model
                                                                         .textController31 ??=
                                                                     TextEditingController(
-                                                                  text: valueOrDefault<
-                                                                      String>(
-                                                                    (String
-                                                                        var1) {
-                                                                      return var1
-                                                                          .split(
-                                                                              '-')
-                                                                          .first;
-                                                                    }(valueOrDefault<
-                                                                        String>(
-                                                                      jKRegistrationEventRegistrationsRow
-                                                                          ?.teamMangerPhone,
-                                                                      '+91',
-                                                                    )),
-                                                                    '+91',
-                                                                  ),
+                                                                  // First '-' splits code and number (C4).
+                                                                  text: splitStoredPhone(
+                                                                          jKRegistrationEventRegistrationsRow
+                                                                              ?.teamMangerPhone)
+                                                                      .code,
                                                                 ),
                                                                 focusNode: _model
                                                                     .textFieldFocusNode2,
                                                                 autofocus:
                                                                     false,
                                                                 enabled: true,
-                                                                readOnly: widget
-                                                                        .isReadOnly ==
-                                                                    true,
+                                                                readOnly: locked,
                                                                 obscureText:
                                                                     false,
                                                                 decoration:
@@ -12175,15 +10471,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         letterSpacing:
                                                                             0.0,
                                                                         fontWeight: FlutterFlowTheme.of(context)
@@ -12199,15 +10486,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         fontSize:
                                                                             10.0,
                                                                         letterSpacing:
@@ -12284,15 +10562,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .bodyMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -12342,18 +10611,10 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 controller: _model
                                                                         .entrantMobileTextFieldTextController ??=
                                                                     TextEditingController(
-                                                                  text: (String
-                                                                      var1) {
-                                                                    return var1
-                                                                        .split(
-                                                                            '-')
-                                                                        .last;
-                                                                  }(valueOrDefault<
-                                                                      String>(
-                                                                    jKRegistrationEventRegistrationsRow
-                                                                        ?.teamMangerPhone,
-                                                                    '-',
-                                                                  )),
+                                                                  text: splitStoredPhone(
+                                                                          jKRegistrationEventRegistrationsRow
+                                                                              ?.teamMangerPhone)
+                                                                      .number,
                                                                 ),
                                                                 focusNode: _model
                                                                     .entrantMobileTextFieldFocusNode,
@@ -12371,9 +10632,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 autofocus:
                                                                     false,
                                                                 enabled: true,
-                                                                readOnly: widget
-                                                                        .isReadOnly ==
-                                                                    true,
+                                                                readOnly: locked,
                                                                 obscureText:
                                                                     false,
                                                                 decoration:
@@ -12385,15 +10644,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         fontSize:
                                                                             12.0,
                                                                         letterSpacing:
@@ -12411,15 +10661,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         fontSize:
                                                                             10.0,
                                                                         letterSpacing:
@@ -12496,8 +10737,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     Icons
                                                                         .phone_in_talk,
                                                                   ),
-                                                                  suffixIcon: !(widget.isReadOnly ==
-                                                                              true) &&
+                                                                  suffixIcon: !(locked) &&
                                                                           _model
                                                                               .entrantMobileTextFieldTextController!
                                                                               .text
@@ -12511,6 +10751,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           child:
                                                                               Icon(
                                                                             Icons.clear,
+                                                                            semanticLabel: 'Clear',
                                                                             size:
                                                                                 22,
                                                                           ),
@@ -12521,15 +10762,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                         context)
                                                                     .bodyMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -12593,9 +10825,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             ),
                                                             autofocus: false,
                                                             enabled: true,
-                                                            readOnly: widget
-                                                                    .isReadOnly ==
-                                                                true,
+                                                            readOnly: locked,
                                                             obscureText: false,
                                                             decoration:
                                                                 InputDecoration(
@@ -12607,15 +10837,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         fontSize:
                                                                             12.0,
                                                                         letterSpacing:
@@ -12632,15 +10853,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         letterSpacing:
                                                                             0.0,
                                                                         fontWeight: FlutterFlowTheme.of(context)
@@ -12714,9 +10926,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 Icons
                                                                     .alternate_email_outlined,
                                                               ),
-                                                              suffixIcon: !(widget
-                                                                              .isReadOnly ==
-                                                                          true) &&
+                                                              suffixIcon: !(locked) &&
                                                                       _model
                                                                           .entrantemailTextController!
                                                                           .text
@@ -12744,18 +10954,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -12795,7 +10993,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                       MainAxisAlignment.center,
                                                   children: [
                                                     FFButtonWidget(
-                                                      onPressed: () async {
+                                                      onPressed: () => _runBusy(() async {
                                                         await _model
                                                             .pageViewController
                                                             ?.previousPage(
@@ -12804,14 +11002,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   300),
                                                           curve: Curves.ease,
                                                         );
-                                                      },
+                                                      }),
                                                       text: 'Back',
                                                       icon: Icon(
                                                         Icons.arrow_back_sharp,
                                                         size: 15.0,
                                                       ),
                                                       options: FFButtonOptions(
-                                                        height: 40.0,
+                                                        height: 48.0,
                                                         padding:
                                                             EdgeInsetsDirectional
                                                                 .fromSTEB(
@@ -12839,25 +11037,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                     context)
                                                                 .titleSmall
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .interTight(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color:
-                                                                      colorFromCssString(
-                                                                    widget
-                                                                        .eventpText!,
-                                                                    defaultColor:
-                                                                        Colors
-                                                                            .black,
-                                                                  ),
+                                                                      onAccent(eventAccent(context, widget.eventpColour)),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -12886,7 +11067,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         )) {
                                                           return FFButtonWidget(
                                                             onPressed:
-                                                                () async {
+                                                                () => _runBusy(() async {
                                                               await _model
                                                                   .pageViewController
                                                                   ?.nextPage(
@@ -12896,7 +11077,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 curve:
                                                                     Curves.ease,
                                                               );
-                                                            },
+                                                            }),
                                                             text: 'Next',
                                                             icon: Icon(
                                                               Icons
@@ -12905,7 +11086,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             ),
                                                             options:
                                                                 FFButtonOptions(
-                                                              height: 40.0,
+                                                              height: 48.0,
                                                               padding:
                                                                   EdgeInsetsDirectional
                                                                       .fromSTEB(
@@ -12937,22 +11118,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .titleSmall
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .interTight(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
                                                                         color:
-                                                                            colorFromCssString(
-                                                                          widget
-                                                                              .eventpText!,
-                                                                          defaultColor:
-                                                                              Colors.black,
-                                                                        ),
+                                                                            onAccent(eventAccent(context, widget.eventpColour)),
                                                                         letterSpacing:
                                                                             0.0,
                                                                         fontWeight: FlutterFlowTheme.of(context)
@@ -12973,6 +11140,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           return FFButtonWidget(
                                                             onPressed:
                                                                 () async {
+                                                              await _runBusy(() async {
+                                                              _model.normalizeTextCase();
                                                               if (_model.formKey1
                                                                           .currentState ==
                                                                       null ||
@@ -12982,33 +11151,22 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       .validate()) {
                                                                 return;
                                                               }
-                                                              if (_model
-                                                                      .teamNameValue ==
-                                                                  null) {
-                                                                await showDialog(
-                                                                  context:
-                                                                      context,
-                                                                  builder:
-                                                                      (alertDialogContext) {
-                                                                    return WebViewAware(
-                                                                      child:
-                                                                          AlertDialog(
-                                                                        title: Text(
-                                                                            'Team Name not chosen !!'),
-                                                                        content:
-                                                                            Text('Please choose your Team'),
-                                                                        actions: [
-                                                                          TextButton(
-                                                                            onPressed: () =>
-                                                                                Navigator.pop(alertDialogContext),
-                                                                            child:
-                                                                                Text('Ok'),
-                                                                          ),
-                                                                        ],
-                                                                      ),
-                                                                    );
-                                                                  },
-                                                                );
+                                                              // Every category that shows the team page needs a
+                                                              // team; the 'Team Name' placeholder is never saved (C3).
+                                                              final chosenTeam = jkChosenTeamName(
+                                                                  _model.psCategoryTeamid);
+                                                              if (!jkSkipsTeamPage(_model
+                                                                      .queriedCategory
+                                                                      ?.firstOrNull) &&
+                                                                  chosenTeam == null) {
+                                                                showAppMessage(
+                                                                    context,
+                                                                    'Please choose your team.');
+                                                                return;
+                                                              }
+                                                              if (!_canWrite(
+                                                                  jKRegistrationEventRegistrationsRow
+                                                                      ?.id)) {
                                                                 return;
                                                               }
                                                               await EventRegistrationsTable()
@@ -13024,8 +11182,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           .text,
                                                                   'teamMangerPhone':
                                                                       '${_model.textController31.text}-${_model.entrantMobileTextFieldTextController.text}',
-                                                                  'teamName': _model
-                                                                      .psCategoryTeamid,
+                                                                  'teamName':
+                                                                      chosenTeam,
                                                                 },
                                                                 matchingRows:
                                                                     (rows) => rows
@@ -13035,6 +11193,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                       ?.id,
                                                                 ),
                                                               );
+                                                              _refreshRegistrationRow();
                                                               await _model
                                                                   .pageViewController
                                                                   ?.nextPage(
@@ -13044,8 +11203,9 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                 curve:
                                                                     Curves.ease,
                                                               );
+                                                              });
                                                             },
-                                                            text: 'Next',
+                                                            text: 'Save & Next',
                                                             icon: Icon(
                                                               Icons
                                                                   .arrow_forward_sharp,
@@ -13053,7 +11213,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             ),
                                                             options:
                                                                 FFButtonOptions(
-                                                              height: 40.0,
+                                                              height: 48.0,
                                                               padding:
                                                                   EdgeInsetsDirectional
                                                                       .fromSTEB(
@@ -13085,22 +11245,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                           context)
                                                                       .titleSmall
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .interTight(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .fontStyle,
-                                                                        ),
                                                                         color:
-                                                                            colorFromCssString(
-                                                                          widget
-                                                                              .eventpText!,
-                                                                          defaultColor:
-                                                                              Colors.black,
-                                                                        ),
+                                                                            onAccent(eventAccent(context, widget.eventpColour)),
                                                                         letterSpacing:
                                                                             0.0,
                                                                         fontWeight: FlutterFlowTheme.of(context)
@@ -13143,8 +11289,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 0.0, 10.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       mainAxisAlignment:
@@ -13175,19 +11320,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                       context)
                                                   .titleMedium
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontStyle,
-                                                    ),
                                                     color: FlutterFlowTheme.of(
                                                             context)
                                                         .primaryText,
@@ -13211,18 +11343,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                           style: FlutterFlowTheme.of(context)
                                               .bodyMedium
                                               .override(
-                                                font: GoogleFonts.inter(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodyMedium
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodyMedium
-                                                          .fontStyle,
-                                                ),
                                                 color:
                                                     FlutterFlowTheme.of(context)
                                                         .secondaryText,
@@ -13237,11 +11357,10 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         .fontStyle,
                                               ),
                                         ),
-                                        if (jKRegistrationEventRegistrationsRow
-                                                ?.status ==
-                                            'pending_submission')
+                                        // Hidden while the form is locked (J6).
+                                        if (!locked)
                                           FFButtonWidget(
-                                            onPressed: () async {
+                                            onPressed: () => _runBusy(() async {
                                               final selectedFiles =
                                                   await selectFiles(
                                                 storageFolderPath:
@@ -13283,7 +11402,11 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                     selectedFiles:
                                                         selectedFiles,
                                                   );
+                                                } catch (_) {
+                                                  // Reported as a failed upload below (J4).
+                                                  downloadUrls = <String>[];
                                                 } finally {
+                                                  // Hides the 'Uploading file...' progress message.
                                                   ScaffoldMessenger.of(context)
                                                       .hideCurrentSnackBar();
                                                   _model.isDataUploading_pdfUpload =
@@ -13294,58 +11417,60 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         selectedFiles.length &&
                                                     downloadUrls.length ==
                                                         selectedFiles.length) {
+                                                  // Only a successful upload replaces the PDF; a
+                                                  // cancelled picker keeps the previous one (J8).
                                                   safeSetState(() {
                                                     _model.uploadedLocalFile_pdfUpload =
                                                         selectedUploadedFiles
                                                             .first;
                                                     _model.uploadedFileUrl_pdfUpload =
                                                         downloadUrls.first;
+                                                    _model.psPdfUrl = _model
+                                                        .uploadedFileUrl_pdfUpload;
                                                   });
-                                                  showUploadMessage(
+                                                  showAppMessage(
                                                     context,
-                                                    'Success!',
+                                                    'Insurance PDF uploaded.',
+                                                    type: AppMessageType.success,
                                                   );
                                                 } else {
                                                   safeSetState(() {});
-                                                  showUploadMessage(
+                                                  showAppMessage(
                                                     context,
-                                                    'Failed to upload file',
+                                                    'Upload failed. Please try again.',
                                                   );
                                                   return;
                                                 }
                                               }
-
-                                              _model.psPdfUrl = _model
-                                                  .uploadedFileUrl_pdfUpload;
-                                              safeSetState(() {});
-                                            },
+                                            }),
                                             text: 'Choose PDF',
                                             icon: Icon(
                                               Icons.upload_file,
                                               size: 20.0,
                                             ),
                                             options: FFButtonOptions(
-                                              height: 40.0,
+                                              height: 48.0,
                                               padding: EdgeInsetsDirectional
                                                   .fromSTEB(0.0, 0.0, 0.0, 0.0),
                                               iconPadding: EdgeInsetsDirectional
                                                   .fromSTEB(0.0, 0.0, 0.0, 0.0),
-                                              iconColor:
-                                                  FlutterFlowTheme.of(context)
-                                                      .secondaryText,
-                                              color:
-                                                  FlutterFlowTheme.of(context)
-                                                      .primary,
-                                              textStyle: TextStyle(
-                                                color:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryText,
-                                              ),
+                                              iconColor: FlutterFlowTheme.of(context).primaryText,
+color: FlutterFlowTheme.of(context).secondaryBackground,
+textStyle: FlutterFlowTheme.of(context).titleSmall.override(
+color: FlutterFlowTheme.of(context).primaryText,
+letterSpacing: 0.0,
+),
+elevation: 0.0,
+borderSide: BorderSide(
+color: kJkTitleMustard,
+width: 1.5,
+),
                                               borderRadius:
                                                   BorderRadius.circular(8.0),
                                             ),
                                           ),
-                                        if (_model.psPdfUrl != 'NA')
+                                        // '' (removed / never set) and 'NA' both mean no PDF (C6).
+                                        if (_hasPdf)
                                           FlutterFlowPdfViewer(
                                             networkPath: _model.psPdfUrl!,
                                             width: MediaQuery.sizeOf(context)
@@ -13354,13 +11479,11 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                             height: 320.0,
                                             horizontalScroll: false,
                                           ),
-                                        if (jKRegistrationEventRegistrationsRow
-                                                ?.status ==
-                                            'pending_submission')
+                                        if (!locked)
                                           Container(
                                             decoration: BoxDecoration(),
                                             child: Visibility(
-                                              visible: _model.psPdfUrl != 'NA',
+                                              visible: _hasPdf,
                                               child: FFButtonWidget(
                                                 onPressed: () async {
                                                   _model.psPdfUrl = '';
@@ -13372,7 +11495,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                   size: 20.0,
                                                 ),
                                                 options: FFButtonOptions(
-                                                  height: 36.0,
+                                                  height: 48.0,
                                                   padding: EdgeInsetsDirectional
                                                       .fromSTEB(
                                                           0.0, 0.0, 0.0, 0.0),
@@ -13380,18 +11503,17 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                       EdgeInsetsDirectional
                                                           .fromSTEB(0.0, 0.0,
                                                               0.0, 0.0),
-                                                  iconColor:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .secondaryText,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primary,
-                                                  textStyle: TextStyle(
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .secondaryText,
-                                                  ),
+                                                  iconColor: FlutterFlowTheme.of(context).primaryText,
+color: FlutterFlowTheme.of(context).secondaryBackground,
+textStyle: FlutterFlowTheme.of(context).titleSmall.override(
+color: FlutterFlowTheme.of(context).primaryText,
+letterSpacing: 0.0,
+),
+elevation: 0.0,
+borderSide: BorderSide(
+color: kJkTitleMustard,
+width: 1.5,
+),
                                                   borderRadius:
                                                       BorderRadius.circular(
                                                           8.0),
@@ -13419,13 +11541,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                         style: FlutterFlowTheme.of(context)
                                             .bodyMedium
                                             .override(
-                                              font: GoogleFonts.inter(
-                                                fontWeight: FontWeight.w600,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .bodyMedium
-                                                        .fontStyle,
-                                              ),
+font: GoogleFonts.inter(fontWeight: FontWeight.w600, fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle),
                                               color:
                                                   FlutterFlowTheme.of(context)
                                                       .tertiary,
@@ -13448,20 +11564,10 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                           MainAxisAlignment.center,
                                       children: [
                                         FFButtonWidget(
-                                          onPressed: () async {
-                                            if ((_model
-                                                        .queriedCategory
-                                                        ?.firstOrNull
-                                                        ?.categoryType ==
-                                                    'onemake_2w') ||
-                                                valueOrDefault<bool>(
-                                                  _model
-                                                          .queriedCategory
-                                                          ?.firstOrNull
-                                                          ?.categoryType ==
-                                                      'onemake_4w',
-                                                  false,
-                                                )) {
+                                          onPressed: () => _runBusy(() async {
+                                            if (jkSkipsTeamPage(_model
+                                                .queriedCategory
+                                                ?.firstOrNull)) {
                                               await _model.pageViewController
                                                   ?.animateToPage(
                                                 2,
@@ -13477,24 +11583,21 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                 curve: Curves.ease,
                                               );
                                             }
-                                          },
+                                          }),
                                           text: 'Back',
                                           icon: Icon(
                                             Icons.arrow_back_sharp,
                                             size: 15.0,
                                           ),
                                           options: FFButtonOptions(
-                                            height: 40.0,
+                                            height: 48.0,
                                             padding:
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     16.0, 0.0, 16.0, 0.0),
                                             iconPadding:
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     0.0, 0.0, 0.0, 0.0),
-                                            iconColor: colorFromCssString(
-                                              widget.eventpText!,
-                                              defaultColor: Colors.black,
-                                            ),
+                                            iconColor: onAccent(eventAccent(context, widget.eventpColour)),
                                             color: colorFromCssString(
                                               widget.eventpColour,
                                               defaultColor:
@@ -13505,22 +11608,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                     context)
                                                 .titleSmall
                                                 .override(
-                                                  font: GoogleFonts.interTight(
-                                                    fontWeight:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleSmall
-                                                            .fontWeight,
-                                                    fontStyle:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleSmall
-                                                            .fontStyle,
-                                                  ),
-                                                  color: colorFromCssString(
-                                                    widget.eventpText!,
-                                                    defaultColor: Colors.black,
-                                                  ),
+                                                  color: onAccent(eventAccent(context, widget.eventpColour)),
                                                   letterSpacing: 0.0,
                                                   fontWeight:
                                                       FlutterFlowTheme.of(
@@ -13548,39 +11636,19 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                           },
                                           text: 'Preview',
                                           options: FFButtonOptions(
-                                            height: 40.0,
+                                            height: 48.0,
                                             padding:
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     16.0, 0.0, 16.0, 0.0),
                                             iconPadding:
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     0.0, 0.0, 0.0, 0.0),
-                                            color: colorFromCssString(
-                                              widget.eventpColour,
-                                              defaultColor:
-                                                  FlutterFlowTheme.of(context)
-                                                      .secondaryBackground,
-                                            ),
+                                            color: FlutterFlowTheme.of(context).secondaryBackground,
                                             textStyle: FlutterFlowTheme.of(
                                                     context)
                                                 .titleSmall
                                                 .override(
-                                                  font: GoogleFonts.interTight(
-                                                    fontWeight:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleSmall
-                                                            .fontWeight,
-                                                    fontStyle:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleSmall
-                                                            .fontStyle,
-                                                  ),
-                                                  color: colorFromCssString(
-                                                    widget.eventpText!,
-                                                    defaultColor: Colors.black,
-                                                  ),
+                                                  color: FlutterFlowTheme.of(context).primaryText,
                                                   letterSpacing: 0.0,
                                                   fontWeight:
                                                       FlutterFlowTheme.of(
@@ -13594,6 +11662,10 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           .fontStyle,
                                                 ),
                                             elevation: 0.0,
+borderSide: BorderSide(
+color: kJkTitleMustard,
+width: 1.5,
+),
                                             borderRadius:
                                                 BorderRadius.circular(8.0),
                                           ),
@@ -13605,9 +11677,13 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                           false,
                                         ))
                                           FFButtonWidget(
-                                            onPressed: () async {
+                                            onPressed: () => _runBusy(() async {
                                               if (_model.psPdfUrl != null &&
                                                   _model.psPdfUrl != '') {
+                                                if (!_canWrite(
+                                                    jKRegistrationEventRegistrationsRow?.id)) {
+                                                  return;
+                                                }
                                                 await EventRegistrationsTable()
                                                     .update(
                                                   data: {
@@ -13621,72 +11697,31 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                         ?.id,
                                                   ),
                                                 );
-                                                ScaffoldMessenger.of(context)
-                                                    .showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      'Saved !!',
-                                                      style: TextStyle(
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .primaryText,
-                                                      ),
-                                                    ),
-                                                    duration: Duration(
-                                                        milliseconds: 1050),
-                                                    backgroundColor:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .primary,
-                                                  ),
-                                                );
+                                                _refreshRegistrationRow();
+                                                // Only after the write succeeded (J4).
+                                                showAppMessage(context, 'Saved.',
+                                                    type: AppMessageType.success);
                                               }
-                                            },
+                                            }),
                                             text: 'Save',
                                             icon: Icon(
                                               Icons.save,
                                               size: 15.0,
                                             ),
                                             options: FFButtonOptions(
-                                              height: 40.0,
+                                              height: 48.0,
                                               padding: EdgeInsetsDirectional
                                                   .fromSTEB(
                                                       16.0, 0.0, 16.0, 0.0),
                                               iconPadding: EdgeInsetsDirectional
                                                   .fromSTEB(0.0, 0.0, 0.0, 0.0),
-                                              iconColor: colorFromCssString(
-                                                widget.eventpText!,
-                                                defaultColor: Colors.black,
-                                              ),
-                                              color: colorFromCssString(
-                                                widget.eventpColour,
-                                                defaultColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryBackground,
-                                              ),
+                                              iconColor: FlutterFlowTheme.of(context).primaryText,
+                                              color: FlutterFlowTheme.of(context).secondaryBackground,
                                               textStyle: FlutterFlowTheme.of(
                                                       context)
                                                   .titleSmall
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleSmall
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleSmall
-                                                              .fontStyle,
-                                                    ),
-                                                    color: colorFromCssString(
-                                                      widget.eventpText!,
-                                                      defaultColor:
-                                                          Colors.black,
-                                                    ),
+                                                    color: FlutterFlowTheme.of(context).primaryText,
                                                     letterSpacing: 0.0,
                                                     fontWeight:
                                                         FlutterFlowTheme.of(
@@ -13700,6 +11735,10 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             .fontStyle,
                                                   ),
                                               elevation: 0.0,
+borderSide: BorderSide(
+color: kJkTitleMustard,
+width: 1.5,
+),
                                               borderRadius:
                                                   BorderRadius.circular(8.0),
                                             ),
@@ -13732,7 +11771,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                   size: 15.0,
                                                 ),
                                                 options: FFButtonOptions(
-                                                  height: 40.0,
+                                                  height: 48.0,
                                                   padding: EdgeInsetsDirectional
                                                       .fromSTEB(
                                                           16.0, 0.0, 16.0, 0.0),
@@ -13747,19 +11786,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           .of(context)
                                                       .titleSmall
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -13790,13 +11816,13 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                   print('approved pressed ...');
                                                 },
                                                 text:
-                                                    'Registration Approved !!',
+                                                    'Registration approved',
                                                 icon: Icon(
                                                   Icons.check,
                                                   size: 15.0,
                                                 ),
                                                 options: FFButtonOptions(
-                                                  height: 40.0,
+                                                  height: 48.0,
                                                   padding: EdgeInsetsDirectional
                                                       .fromSTEB(
                                                           16.0, 0.0, 16.0, 0.0),
@@ -13811,19 +11837,6 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           .of(context)
                                                       .titleSmall
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -13846,15 +11859,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           8.0),
                                                 ),
                                               );
-                                            } else {
+                                            } else if (jKRegistrationEventRegistrationsRow
+                                                    ?.status ==
+                                                'pending_submission') {
+                                              // Submit only for an entry still being filled in; no row,
+                                              // rejected etc. get no Submit (J7).
                                               return FFButtonWidget(
-                                                onPressed: () async {
-                                                  if ((_model.psPdfUrl !=
-                                                              null &&
-                                                          _model.psPdfUrl !=
-                                                              '') &&
-                                                      (_model.psPdfUrl !=
-                                                          'NA')) {
+                                                onPressed: () => _runBusy(() async {
+                                                  if (_hasPdf) {
                                                     var confirmDialogResponse =
                                                         await showDialog<bool>(
                                                               context: context,
@@ -13864,9 +11876,9 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                                   child:
                                                                       AlertDialog(
                                                                     title: Text(
-                                                                        'Event Registration  !'),
+                                                                        'Submit your entry?'),
                                                                     content: Text(
-                                                                        'Submit the form for Event Entry ? No Further Modification Allowed !'),
+                                                                        'After submitting, the form can no longer be changed.'),
                                                                     actions: [
                                                                       TextButton(
                                                                         onPressed: () => Navigator.pop(
@@ -13889,14 +11901,19 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                             ) ??
                                                             false;
                                                     if (confirmDialogResponse) {
+                                                      if (!_canWrite(
+                                                          jKRegistrationEventRegistrationsRow?.id)) {
+                                                        return;
+                                                      }
                                                       await EventRegistrationsTable()
                                                           .update(
                                                         data: {
                                                           'status': 'submitted',
+                                                          // Stored as UTC, like IAME (B3).
                                                           'registered_at':
                                                               supaSerialize<
                                                                       DateTime>(
-                                                                  getCurrentTimestamp),
+                                                                  getCurrentTimestamp.toUtc()),
                                                           'attachmentLink':
                                                               _model.psPdfUrl,
                                                         },
@@ -13907,28 +11924,13 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                               ?.id,
                                                         ),
                                                       );
-                                                      await showDialog(
-                                                        context: context,
-                                                        builder:
-                                                            (alertDialogContext) {
-                                                          return WebViewAware(
-                                                            child: AlertDialog(
-                                                              title: Text(
-                                                                  'Successful !'),
-                                                              content: Text(
-                                                                  'Entry has been Registered !'),
-                                                              actions: [
-                                                                TextButton(
-                                                                  onPressed: () =>
-                                                                      Navigator.pop(
-                                                                          alertDialogContext),
-                                                                  child: Text(
-                                                                      'OK'),
-                                                                ),
-                                                              ],
-                                                            ),
-                                                          );
-                                                        },
+                                                      if (!context.mounted) {
+                                                        return;
+                                                      }
+                                                      showAppMessage(
+                                                        context,
+                                                        'Entry submitted.',
+                                                        type: AppMessageType.success,
                                                       );
 
                                                       context.goNamed(
@@ -13936,66 +11938,32 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                               .routeName);
                                                     }
                                                   } else {
-                                                    ScaffoldMessenger.of(
-                                                            context)
-                                                        .showSnackBar(
-                                                      SnackBar(
-                                                        content: Text(
-                                                          'Insurance PDF is yet to be uploaded !!',
-                                                          style: TextStyle(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .primaryBackground,
-                                                          ),
-                                                        ),
-                                                        duration: Duration(
-                                                            milliseconds: 1800),
-                                                        backgroundColor:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .error,
-                                                      ),
-                                                    );
+                                                    showAppMessage(context,
+                                                        'Please upload the insurance PDF before submitting.');
                                                   }
-                                                },
+                                                }),
                                                 text: 'Submit',
                                                 icon: Icon(
                                                   Icons.subject,
                                                   size: 15.0,
                                                 ),
                                                 options: FFButtonOptions(
-                                                  height: 40.0,
+                                                  height: 48.0,
                                                   padding: EdgeInsetsDirectional
                                                       .fromSTEB(
                                                           16.0, 0.0, 16.0, 0.0),
-                                                  iconPadding:
+                                                  iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+iconPadding:
                                                       EdgeInsetsDirectional
                                                           .fromSTEB(0.0, 0.0,
                                                               0.0, 0.0),
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .success,
+                                                  color: eventAccent(context, widget.eventpColour),
                                                   textStyle: FlutterFlowTheme
                                                           .of(context)
                                                       .titleSmall
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .secondaryText,
+                                                            onAccent(eventAccent(context, widget.eventpColour)),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -14014,6 +11982,8 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                                                           8.0),
                                                 ),
                                               );
+                                            } else {
+                                              return const SizedBox.shrink();
                                             }
                                           },
                                         ),
@@ -14029,12 +11999,14 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                               ),
                             ),
                           ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
             ),
           ),
         );

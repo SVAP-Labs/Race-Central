@@ -8,10 +8,14 @@ class StepProgressHeader extends StatelessWidget {
     super.key,
     required this.step,
     required this.titles,
+    this.accentColor,
   });
 
   final int step;
   final List<String> titles;
+
+  /// Bar colour; null = theme `primary`. Entry forms pass the event colour.
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +58,7 @@ class StepProgressHeader extends StatelessWidget {
               builder: (context, value, _) => LinearProgressIndicator(
                 value: value,
                 minHeight: 6.0,
-                color: theme.primary,
+                color: accentColor ?? theme.primary,
                 backgroundColor: theme.alternate,
               ),
             ),

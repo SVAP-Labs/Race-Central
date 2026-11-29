@@ -39,6 +39,10 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 ## IA1 view-only brief facts (2026-11-29, uncommitted code)
 - `iame_registration_widget.dart` (~10.1k lines) gets the row from a FutureBuilder at build top (`iameRegistrationEventRegistrationsRow`, re-queried every build). Pages 1-5 already render plain "Next" (no write) when status != pending_submission, "Save & Next" otherwise; all DB writes are only in Save/Submit buttons (no onChanged/blur writes). Declaration checkbox lock at ~9497. FlutterFlowDropDown has `disabled`; FlutterFlowRadioButton disabled via onChanged null. Page-6 upload button is hidden only when status == 'submitted' (~9290).
 
+## Verified 2026-11-29 (uncommitted): refuse approved/rejected, page-3 guard, shared helpers, C7
+- Form page refuses approved+rejected (widget ~261, `_refuseEntry`); page-3 save guarded (~5347, try/catch ~5470); helpers forward to `registration_form_helpers.dart`. No other IAME diff.
+- C7: scrutiny/home choice reads `event_categories.category_type`. Winter Cup cats (Mini U10/Mini/Junior/Senior) = 'karting'. Series India "IAME X30 *" event cats have type NULL (was also unmatched before: no championship_categories rows). `previewButton` is only called from the JK form.
+
 ## Open
 - Field matrix (S0): `field-matrix.md` built 2026-11-27 (draft, 43 rows) — awaiting user sign-off and answers to
   its §9 open questions.

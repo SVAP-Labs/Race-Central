@@ -1,3 +1,5 @@
+import '/components/app_message.dart';
+import '/components/status_chip.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
@@ -6,9 +8,10 @@ import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/index.dart';
+import '/pages/user_pages/registration_form_helpers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:webviewx_plus/webviewx_plus.dart';
 import 'j_k_registration_component_model.dart';
 export 'j_k_registration_component_model.dart';
@@ -72,7 +75,7 @@ class _JKRegistrationComponentWidgetState
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<EventCategoriesRow>>(
-      future: EventCategoriesTable().queryRows(
+      future: _model.categoriesFuture ??= EventCategoriesTable().queryRows(
         queryFn: (q) => q
             .eqOrNull(
               'event_id',
@@ -107,15 +110,17 @@ class _JKRegistrationComponentWidgetState
               boxShadow: [
                 BoxShadow(
                   blurRadius: 8.0,
-                  color: Color(0x33000000),
+                  color: FlutterFlowTheme.of(context)
+                      .tertiary
+                      .withValues(alpha: 0.14),
                   offset: Offset(
                     0.0,
-                    2.0,
+                    -2.0,
                   ),
                   spreadRadius: 0.0,
                 )
               ],
-              borderRadius: BorderRadius.circular(16.0),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20.0)),
             ),
             child: Form(
               key: _model.formKey,
@@ -125,18 +130,21 @@ class _JKRegistrationComponentWidgetState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Semantics(
+                      excludeSemantics: true,
+                      child: Container(
+                        width: 40.0,
+                        height: 4.0,
+                        decoration: BoxDecoration(
+                          color: FlutterFlowTheme.of(context).alternate,
+                          borderRadius: BorderRadius.circular(2.0),
+                        ),
+                      ),
+                    ),
                     Text(
                       'Event Registration',
                       style:
                           FlutterFlowTheme.of(context).headlineSmall.override(
-                                font: GoogleFonts.interTight(
-                                  fontWeight: FlutterFlowTheme.of(context)
-                                      .headlineSmall
-                                      .fontWeight,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .headlineSmall
-                                      .fontStyle,
-                                ),
                                 letterSpacing: 0.0,
                                 fontWeight: FlutterFlowTheme.of(context)
                                     .headlineSmall
@@ -149,14 +157,6 @@ class _JKRegistrationComponentWidgetState
                     Text(
                       'Please fill in the details below to  Register for the event.',
                       style: FlutterFlowTheme.of(context).labelMedium.override(
-                            font: GoogleFonts.inter(
-                              fontWeight: FlutterFlowTheme.of(context)
-                                  .labelMedium
-                                  .fontWeight,
-                              fontStyle: FlutterFlowTheme.of(context)
-                                  .labelMedium
-                                  .fontStyle,
-                            ),
                             fontSize: 12.0,
                             letterSpacing: 0.0,
                             fontWeight: FlutterFlowTheme.of(context)
@@ -175,12 +175,7 @@ class _JKRegistrationComponentWidgetState
                           'Entry Category',
                           style:
                               FlutterFlowTheme.of(context).bodyMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FontWeight.w500,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
+font: GoogleFonts.inter(fontWeight: FontWeight.w500, fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle),
                                     letterSpacing: 0.0,
                                     fontWeight: FontWeight.w500,
                                     fontStyle: FlutterFlowTheme.of(context)
@@ -206,21 +201,15 @@ class _JKRegistrationComponentWidgetState
                             options: containerEventCategoriesRowList
                                 .map((e) => e.categoryName)
                                 .toList(),
-                            onChanged: (val) =>
-                                safeSetState(() => _model.categoryValue = val),
+                            onChanged: (val) => safeSetState(() {
+                              _model.categoryValue = val;
+                              _model.formError = null;
+                            }),
                             width: 200.0,
                             height: 40.0,
                             textStyle: FlutterFlowTheme.of(context)
                                 .bodyMedium
                                 .override(
-                                  font: GoogleFonts.inter(
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
                                   letterSpacing: 0.0,
                                   fontWeight: FlutterFlowTheme.of(context)
                                       .bodyMedium
@@ -251,18 +240,28 @@ class _JKRegistrationComponentWidgetState
                         ),
                       ].divide(SizedBox(height: 8.0)),
                     ),
+                    if (_model.formError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8.0),
+                        child: StatusChip(
+                          type: AppMessageType.error,
+                          icon: Icons.error_outline_rounded,
+                          label: _model.formError!,
+                        ),
+                      ),
                     Row(
                       mainAxisSize: MainAxisSize.max,
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        FFButtonWidget(
+                        Expanded(
+                          flex: 2,
+                          child: FFButtonWidget(
                           onPressed: () async {
                             Navigator.pop(context);
                           },
                           text: 'Cancel',
                           options: FFButtonOptions(
-                            width: 150.0,
-                            height: 32.0,
+                            height: 48.0,
                             padding: EdgeInsets.all(8.0),
                             iconPadding: EdgeInsetsDirectional.fromSTEB(
                                 0.0, 0.0, 0.0, 0.0),
@@ -271,14 +270,6 @@ class _JKRegistrationComponentWidgetState
                             textStyle: FlutterFlowTheme.of(context)
                                 .titleSmall
                                 .override(
-                                  font: GoogleFonts.interTight(
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontStyle,
-                                  ),
                                   color: FlutterFlowTheme.of(context)
                                       .secondaryText,
                                   letterSpacing: 0.0,
@@ -298,8 +289,27 @@ class _JKRegistrationComponentWidgetState
                             hoverColor: FlutterFlowTheme.of(context).error,
                           ),
                         ),
-                        FFButtonWidget(
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: FFButtonWidget(
                           onPressed: () async {
+                            // A double tap must not insert two rows.
+                            if (_model.isBusy) {
+                              return;
+                            }
+                            // `category` is NOT NULL in the DB: without a
+                            // category the insert would fail (user 2026-11-29).
+                            if ((_model.categoryValue ?? '').isEmpty) {
+                              safeSetState(() => _model.formError =
+                                  'Please choose a category.');
+                              return;
+                            }
+                            safeSetState(() {
+                              _model.formError = null;
+                              _model.isBusy = true;
+                            });
+                            try {
                             _model.queryExistingApplication =
                                 await EventRegistrationsTable().queryRows(
                               queryFn: (q) => q
@@ -319,26 +329,8 @@ class _JKRegistrationComponentWidgetState
                             );
                             if (_model.queryExistingApplication?.firstOrNull !=
                                 null) {
-                              await showDialog(
-                                context: context,
-                                builder: (alertDialogContext) {
-                                  return WebViewAware(
-                                    child: AlertDialog(
-                                      title:
-                                          Text('Check Registered Events Tab !'),
-                                      content: Text(
-                                          'You have already registered for this category in the selected event.'),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(alertDialogContext),
-                                          child: Text('OK'),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              );
+                              safeSetState(() => _model.formError =
+                                  'You have already registered for this category in this event. Check the Registered Events tab.');
                             } else {
                               var confirmDialogResponse = await showDialog<
                                       bool>(
@@ -346,9 +338,9 @@ class _JKRegistrationComponentWidgetState
                                     builder: (alertDialogContext) {
                                       return WebViewAware(
                                         child: AlertDialog(
-                                          title: Text('Event Registration.'),
+                                          title: Text('Register for this event?'),
                                           content: Text(
-                                              'Proceed to Register for the Event !'),
+                                              'This creates your entry form. You can complete it now or later from Registered Events.'),
                                           actions: [
                                             TextButton(
                                               onPressed: () => Navigator.pop(
@@ -373,30 +365,19 @@ class _JKRegistrationComponentWidgetState
                                       currentUserDocument?.supaBaseUID, ''),
                                   'event_id': widget.pEventUD,
                                   'category': _model.categoryValue,
+                                  // Stored as UTC, like IAME (B3).
                                   'registered_at': supaSerialize<DateTime>(
-                                      getCurrentTimestamp),
+                                      getCurrentTimestamp.toUtc()),
                                   'status': 'pending_submission',
                                   'championship_id': widget.pChmpshipID,
                                 });
-                                await showDialog(
-                                  context: context,
-                                  builder: (alertDialogContext) {
-                                    return WebViewAware(
-                                      child: AlertDialog(
-                                        title:
-                                            Text('Registration form created !'),
-                                        content: Text(
-                                            'Please complete the registration. Check in Registered Events tab.'),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () => Navigator.pop(
-                                                alertDialogContext),
-                                            child: Text('OK'),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
+                                if (!context.mounted) {
+                                  return;
+                                }
+                                showAppMessage(
+                                  context,
+                                  'Entry form created. Please complete all pages and submit it.',
+                                  type: AppMessageType.success,
                                 );
 
                                 context.goNamed(
@@ -440,47 +421,35 @@ class _JKRegistrationComponentWidgetState
                                 Navigator.pop(context);
                               }
                             }
+                            } catch (_) {
+                              if (context.mounted) {
+                                safeSetState(() => _model.formError =
+                                    'Could not create the entry form. Please check your connection and try again.');
+                              }
+                            } finally {
+                              _model.isBusy = false;
+                            }
 
                             safeSetState(() {});
                           },
                           text: 'Register',
                           options: FFButtonOptions(
-                            width: 180.0,
-                            height: 32.0,
+                            height: 48.0,
                             padding: EdgeInsets.all(8.0),
                             iconPadding: EdgeInsetsDirectional.fromSTEB(
                                 0.0, 0.0, 0.0, 0.0),
-                            color:
-                                FlutterFlowTheme.of(context).primaryBackground,
+                            color: eventAccent(context, widget.eventpColour),
                             textStyle: FlutterFlowTheme.of(context)
                                 .titleSmall
                                 .override(
-                                  font: GoogleFonts.interTight(
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontStyle,
-                                  ),
-                                  color: FlutterFlowTheme.of(context)
-                                      .secondaryText,
+                                  color: onAccent(eventAccent(
+                                      context, widget.eventpColour)),
                                   letterSpacing: 0.0,
-                                  fontWeight: FlutterFlowTheme.of(context)
-                                      .titleSmall
-                                      .fontWeight,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .titleSmall
-                                      .fontStyle,
                                 ),
-                            elevation: 10.0,
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).alternate,
-                              width: 1.0,
-                            ),
+                            elevation: 2.0,
                             borderRadius: BorderRadius.circular(25.0),
-                            hoverColor: FlutterFlowTheme.of(context).success,
                           ),
+                        ),
                         ),
                       ].divide(SizedBox(width: 12.0)),
                     ),

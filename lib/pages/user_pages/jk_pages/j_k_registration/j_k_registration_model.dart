@@ -5,10 +5,54 @@ import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/index.dart';
+import '/pages/user_pages/registration_form_helpers.dart';
 import 'j_k_registration_widget.dart' show JKRegistrationWidget;
 import 'package:flutter/material.dart';
 
 class JKRegistrationModel extends FlutterFlowModel<JKRegistrationWidget> {
+  /// Queries made once (not on every rebuild); the registration row is
+  /// re-queried after each save so status-dependent parts stay current.
+  Future<List<EventRegistrationsRow>>? registrationRowFuture;
+  Future<List<EventsRow>>? eventFuture;
+  Future<List<EventCategoriesRow>>? categoryFuture;
+  Future<List<ChampionshipTeamsRow>>? teamsFuture;
+
+  /// True while a Save / Next / Submit / upload is running (double-tap guard).
+  bool isBusy = false;
+
+  /// Set once the page has refused an approved/rejected entry.
+  bool refusedEntryHandled = false;
+
+  /// Team dropdown value already mapped from the saved team name.
+  bool teamInitDone = false;
+
+  /// Upper/Title-case the typed text the same way on every platform before a
+  /// page is saved (the as-you-type formatter only runs on web/desktop).
+  /// Same modes as each field's keyboard hint (= IAME's choices).
+  void normalizeTextCase() {
+    const caps = TextCapitalization.characters;
+    const words = TextCapitalization.words;
+    normalizeControllerCase(vehicleMakeTextController, words);
+    normalizeControllerCase(issuingAsnTextController, caps);
+    normalizeControllerCase(fmsciLicenseTextController, caps);
+    normalizeControllerCase(addressLaneTextController, words);
+    normalizeControllerCase(streetLaneTextController, words);
+    normalizeControllerCase(cityTextTextController, caps);
+    normalizeControllerCase(stateTextTextController, caps);
+    normalizeControllerCase(countryTextFieldTextController1, caps);
+    normalizeControllerCase(emergencyTextFieldTextController, caps);
+    normalizeControllerCase(relationshipTextFieldTextController, caps);
+    normalizeControllerCase(emergencyAddressLaneTextController, words);
+    normalizeControllerCase(emergencyStreetLaneTextController, words);
+    normalizeControllerCase(emergencyCityTextTextController, caps);
+    normalizeControllerCase(emergencyStateTextTextController, caps);
+    normalizeControllerCase(countryTextFieldTextController2, caps);
+    normalizeControllerCase(nationalityTextFieldTextController, caps);
+    normalizeControllerCase(hobbiesTextFieldTextController, words);
+    normalizeControllerCase(motorsportIdolTextFieldTextController, words);
+    normalizeControllerCase(entrantManagerTextController, words);
+  }
+
   ///  Local state fields for this page.
 
   String? psCategory;
@@ -76,6 +120,10 @@ class JKRegistrationModel extends FlutterFlowModel<JKRegistrationWidget> {
   ApiCallResponse? apiResultallNumbers;
   // State field(s) for PageView widget.
   PageController? pageViewController;
+
+  /// PageView page shown now (0–4), kept by `onPageChanged` for the step
+  /// header (JK step header, 2026-11-29).
+  int currentPage = 0;
 
   int get pageViewCurrentIndex => pageViewController != null &&
           pageViewController!.hasClients &&
@@ -259,7 +307,7 @@ class JKRegistrationModel extends FlutterFlowModel<JKRegistrationWidget> {
     }
 
     if (!RegExp(kTextValidatorEmailRegex).hasMatch(val)) {
-      return 'Enter vaild e-mail Address';
+      return 'Enter a valid email address';
     }
     return null;
   }
@@ -286,7 +334,7 @@ class JKRegistrationModel extends FlutterFlowModel<JKRegistrationWidget> {
   String? _emergencyStreetLaneTextControllerValidator(
       BuildContext context, String? val) {
     if (val == null || val.isEmpty) {
-      return 'Streert Name  is required';
+      return 'Street name is required';
     }
 
     return null;
@@ -314,7 +362,7 @@ class JKRegistrationModel extends FlutterFlowModel<JKRegistrationWidget> {
   String? _emergencyStateTextTextControllerValidator(
       BuildContext context, String? val) {
     if (val == null || val.isEmpty) {
-      return 'Satte/Region is required';
+      return 'State/Region is required';
     }
 
     return null;
@@ -328,7 +376,7 @@ class JKRegistrationModel extends FlutterFlowModel<JKRegistrationWidget> {
   String? _emergencyZipcodeTextFieldTextControllerValidator(
       BuildContext context, String? val) {
     if (val == null || val.isEmpty) {
-      return 'PinCode  is required';
+      return 'PIN code is required';
     }
 
     return null;

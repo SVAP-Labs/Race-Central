@@ -17,9 +17,9 @@ class UserHomePageModel extends FlutterFlowModel<UserHomePageWidget> {
   final entries = DriverEntriesLoader(approvedOnly: true);
 
   // Stores action output result for [Backend Call - Query Rows] action in driverscruitny widget.
-  List<ChampionshipCategoriesRow>? queriedChampionshipCategory;
+  List<EventCategoriesRow>? queriedChampionshipCategory;
   // Stores action output result for [Backend Call - Query Rows] action in kartscrutiny widget.
-  List<ChampionshipCategoriesRow>? fetchingEventCategortype;
+  List<EventCategoriesRow>? fetchingEventCategortype;
   // Model for driverNavBar component.
   late DriverNavBarModel driverNavBarModel;
 

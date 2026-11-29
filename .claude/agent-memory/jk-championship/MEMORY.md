@@ -45,6 +45,38 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 - Ignore "F4 & RE GT Cup Round 1" (not run on platform). JK Tyre Racing Festival is race-control-only
   (onboarding), so missing number ranges/scrutiny config there is expected.
 
+## PG review step 1 (2026-11-29, code unchanged since 0b4ee9a)
+- JK form has NO fee/late-fee/payment step (no `payment_amount` write); `pLateFeeDate` unused. DB has
+  `events.evenLateFeeDate`, `event_categories.entry_fee/late_entry_fee` (text) if ever needed.
+- Rejected entry: P4 Builder falls to `else` → Submit button shows for `rejected` (W:13849-13909) → B6 applies.
+- Field lock follows route param `isReadOnly`, not DB status (only buttons follow status).
+- `registered_at` = `getCurrentTimestamp` local (C:376, W:13896); IAME uses `.toUtc()` (iame_registration_widget:10053).
+- Text "CAPS" = keyboard `TextCapitalization` hint only; nothing normalised on save.
+
+## User answers (2026-11-29, PG-JK review)
+- **Team rule: every category that is NOT one-make (`onemake_4w`/`onemake_2w`) must choose a team**
+  (today = `f4`, `touring`, and null type which behaves like F4). Teams come from Supabase
+  `championship_teams` for the category's championship; store the team name (as today).
+- Rejected AND approved entries never open the JK form (same for IAME) — the page must refuse them,
+  not just hide the button in the events list.
+- Unchosen number options 2 and 3 are both stored as `'-'` (option 2 currently writes `'0'` — fix).
+- JK has no fee/payment step in the app, and won't get one (payment handled outside the app).
+- No Royal Enfield (`onemake_2w`) rounds left this year — RE-only questions (number page, licence) parked.
+- JK form accents = the event's `event_pColour` (user 2026-11-29): JK events `#ffed00` yellow or `#D50000` red today. Not a theme token.
+- `event_registrations.category` is NOT NULL (checked 2026-11-29, 0 null rows of 849): the Register
+  sheet can't create a NULL-category row; it fails (silently today).
+
 ## Open
 - Field matrix (S0): `field-matrix.md` drafted 2026-11-27 from 0b4ee9a (58 rows) — awaiting user sign-off;
   9 open questions in its §9 (category_type source, team enforcement, 2W licence/number, ID proof storage, …).
+
+## Category flags (user, 2026-11-29) — `event_categories` (copies in `championship_categories`)
+- `lot_CompNumber` (true) = driver does NOT pick a number; "Choice of Number will be allocated via Lot",
+  entry_number saved as 0. Used by Royal Enfield today; kept as a flag (not category_type) because
+  future categories may also use it. Racing-number page is still shown (message only).
+- `noTeamName` (true) = no team option for this category. Today = exactly the one-make 2W/4W rows. The
+  form's team-page skip still checks `category_type` (onemake_2w/4w); `noTeamName` is the intended rule.
+- `isTurboAllowed` (touring: ISTC, Super Stock), `hasRookieCategory` (Levitas Rookie, F4 Rookie) —
+  per-category flags; prefer them over category names/types.
+- DB 2026-11-29 (Racing events): flags consistent with types; 9 legacy rows have NULL category_type and
+  all flags false (incl. old RE rows) — they get the team page today.

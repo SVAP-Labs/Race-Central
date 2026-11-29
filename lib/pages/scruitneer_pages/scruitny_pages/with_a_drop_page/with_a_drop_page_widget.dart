@@ -1064,15 +1064,17 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                       onPressed:
                                                                           () async {
                                                                         _model.queriedEventCategory =
-                                                                            await ChampionshipCategoriesTable().queryRows(
+                                                                            // Type of THIS event's category (event_categories),
+                                                                            // same source as the entry form (C7).
+                                                                            await EventCategoriesTable().queryRows(
                                                                           queryFn: (q) => q
+                                                                              .eqOrNull(
+                                                                                'event_id',
+                                                                                driverListItem.eventId,
+                                                                              )
                                                                               .eqOrNull(
                                                                                 'category_name',
                                                                                 driverListItem.category,
-                                                                              )
-                                                                              .eqOrNull(
-                                                                                'chship_id',
-                                                                                widget.champshipID,
                                                                               ),
                                                                         );
                                                                         if (_model.queriedEventCategory?.firstOrNull?.categoryType ==
@@ -1245,15 +1247,17 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                       onPressed:
                                                                           () async {
                                                                         _model.queriedEventCategoryVheicle =
-                                                                            await ChampionshipCategoriesTable().queryRows(
+                                                                            // Type of THIS event's category (event_categories),
+                                                                            // same source as the entry form (C7).
+                                                                            await EventCategoriesTable().queryRows(
                                                                           queryFn: (q) => q
+                                                                              .eqOrNull(
+                                                                                'event_id',
+                                                                                driverListItem.eventId,
+                                                                              )
                                                                               .eqOrNull(
                                                                                 'category_name',
                                                                                 driverListItem.category,
-                                                                              )
-                                                                              .eqOrNull(
-                                                                                'chship_id',
-                                                                                widget.champshipID,
                                                                               ),
                                                                         );
                                                                         if (_model.queriedEventCategoryVheicle?.firstOrNull?.categoryType ==

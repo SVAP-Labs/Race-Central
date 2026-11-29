@@ -755,12 +755,18 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
                                                                       onPressed:
                                                                           () async {
                                                                         _model.queriedChampionshipCategory =
-                                                                            await ChampionshipCategoriesTable().queryRows(
-                                                                          queryFn: (q) =>
-                                                                              q.eqOrNull(
-                                                                            'category_name',
-                                                                            listViewEventRegistrationsRow.category,
-                                                                          ),
+                                                                            // Type of THIS event's category (event_categories),
+                                                                            // same source as the entry form (C7).
+                                                                            await EventCategoriesTable().queryRows(
+                                                                          queryFn: (q) => q
+                                                                              .eqOrNull(
+                                                                                'event_id',
+                                                                                listViewEventRegistrationsRow.eventId,
+                                                                              )
+                                                                              .eqOrNull(
+                                                                                'category_name',
+                                                                                listViewEventRegistrationsRow.category,
+                                                                              ),
                                                                         );
                                                                         if (_model.queriedChampionshipCategory?.firstOrNull?.categoryType ==
                                                                             'karting') {
@@ -1392,12 +1398,18 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
                                                                       onPressed:
                                                                           () async {
                                                                         _model.fetchingEventCategortype =
-                                                                            await ChampionshipCategoriesTable().queryRows(
-                                                                          queryFn: (q) =>
-                                                                              q.eqOrNull(
-                                                                            'category_name',
-                                                                            listViewEventRegistrationsRow.category,
-                                                                          ),
+                                                                            // Type of THIS event's category (event_categories),
+                                                                            // same source as the entry form (C7).
+                                                                            await EventCategoriesTable().queryRows(
+                                                                          queryFn: (q) => q
+                                                                              .eqOrNull(
+                                                                                'event_id',
+                                                                                listViewEventRegistrationsRow.eventId,
+                                                                              )
+                                                                              .eqOrNull(
+                                                                                'category_name',
+                                                                                listViewEventRegistrationsRow.category,
+                                                                              ),
                                                                         );
                                                                         if (_model.fetchingEventCategortype?.firstOrNull?.categoryType ==
                                                                             'touring') {

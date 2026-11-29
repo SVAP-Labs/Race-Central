@@ -49,33 +49,25 @@ Future previewButton(
   final au = userRows.isNotEmpty ? userRows.first : null;
 
   // ---------- category type ----------
-  // 1) event_categories -> championship_category_id
+  // event_categories.category_type of this event + category: the same source
+  // the entry form uses (an event may run only some championship categories;
+  // C7, user 2026-11-29).
   final eventCatRows = await EventCategoriesTable().querySingleRow(
     queryFn: (q) =>
         q.eqOrNull('event_id', eventId).eqOrNull('category_name', category),
   );
-  final championshipCategoryId = eventCatRows.isNotEmpty
-      ? eventCatRows.first.championshipCategoryId
-      : null;
-
-  // 2) championship_categories -> category_type
-  String? categoryType;
-  if (championshipCategoryId != null) {
-    final champRows = await ChampionshipCategoriesTable().querySingleRow(
-      queryFn: (q) => q.eqOrNull('id', championshipCategoryId),
-    );
-    categoryType = champRows.isNotEmpty ? champRows.first.categoryType : null;
-  }
+  final eventCategory = eventCatRows.isNotEmpty ? eventCatRows.first : null;
+  final categoryType = eventCategory?.categoryType;
 
   final type = (categoryType ?? '').trim().toLowerCase();
   final is2W = type == 'onemake_2w';
   final is4W = type == 'onemake_4w';
   final isOneMake = is2W || is4W;
-  final isTouring = type == 'touring';
   final isF4 = type.contains('f4');
 
   // What to show
-  final showRookie = !isTouring && !isOneMake; // F4 shows rookie
+  // Rookie follows the form: shown when the category has a rookie class.
+  final showRookie = eventCategory?.hasRookieCategory == true;
   final showVehicleTyre = !isF4 && !isOneMake; // touring shows vehicle & tyre
   final showCompNumber = !is2W; // hidden only for onemake_2w
   final showTeam = !isOneMake;

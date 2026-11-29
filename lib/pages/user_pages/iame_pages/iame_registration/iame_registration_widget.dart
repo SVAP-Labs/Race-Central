@@ -2,6 +2,7 @@ import '/components/step_progress_header.dart';
 import '/components/app_message.dart';
 import '/components/status_chip.dart';
 import '/pages/user_pages/iame_pages/iame_form_helpers.dart';
+import '/pages/user_pages/registration_form_helpers.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
@@ -190,6 +191,33 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
     super.dispose();
   }
 
+  /// Set once the page has refused an approved/rejected entry.
+  bool _refusedEntryHandled = false;
+
+  /// Approved and rejected entries never open the form (J7, user
+  /// 2026-11-29): a short message, then back (pop, else the events list).
+  void _refuseEntry() {
+    if (_refusedEntryHandled) {
+      return;
+    }
+    _refusedEntryHandled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      showAppMessage(
+        context,
+        kRegistrationRefusedMessage,
+        type: AppMessageType.info,
+      );
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.goNamed(UserEventsListPageWidget.routeName);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<EventRegistrationsRow>>(
@@ -232,6 +260,15 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
             iameRegistrationEventRegistrationsRowList.isNotEmpty
                 ? iameRegistrationEventRegistrationsRowList.first
                 : null;
+
+        // Approved and rejected entries never open the form (J7).
+        if (registrationFormRefused(
+            iameRegistrationEventRegistrationsRow?.status)) {
+          _refuseEntry();
+          return Scaffold(
+            backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+          );
+        }
 
         // A submitted entry (status other than pending_submission, or no
         // row) is view-only on every page (user 2026-11-29).
@@ -376,6 +413,8 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                 StepProgressHeader(
                                   step: _model.currentStep,
                                   titles: kIameFormSteps,
+                                  accentColor:
+                                      eventAccent(context, widget.eventpColour),
                                 ),
                                 Expanded(
                                   child: PageView(
@@ -5307,6 +5346,17 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                             return;
                                                           }
 
+                                                          // app_users is matched by the driver id and the entry
+                                                          // by its row id: never write without them (eqOrNull
+                                                          // drops a null filter = every row) (J1).
+                                                          if (!hasMatchId(widget.driverID) ||
+                                                              !hasMatchId(
+                                                                  iameRegistrationEventRegistrationsRow?.id)) {
+                                                            showAppMessage(context,
+                                                                kRegistrationMissingIdMessage);
+                                                            return;
+                                                          }
+                                                          try {
                                                           await currentUserReference!
                                                               .update(
                                                                   createUsersRecordData(
@@ -5419,6 +5469,13 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   ?.id,
                                                             ),
                                                           );
+                                                          } catch (_) {
+                                                            if (context.mounted) {
+                                                              showAppMessage(context,
+                                                                  kRegistrationSaveFailedMessage);
+                                                            }
+                                                            return;
+                                                          }
                                                           await _model
                                                               .pageViewController
                                                               ?.nextPage(

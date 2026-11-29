@@ -12,8 +12,12 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   project-log), visual items I + J done on trial (PG2, user reviewing); (3) driver events list + Race Day +
   nav bars — step 1 (behaviour) done 2026-11-28, step 2 (visual: empty states, status labels, nav bar look)
   done (QA PASS); (4) IAME form — steps 1+2, bottom cut-off fix, payment-proof + locked declaration done 2026-11-28/29
-  (QA PASS); IA1 view-only form done 2026-11-29 (QA PASS, user to check in app). **Next: user decides**
-  (MECO or JK form); then
+  (QA PASS); IA1 view-only form done 2026-11-29 (QA PASS, user to check in app). (5) **JK form (PG-JK,
+  started 2026-11-29; MECO postponed by user)**: step 1 review done (jk-championship, flutter-dev,
+  ui-designer) — problem list J1–J24 + questions given to user. User approved A+B+C (see decisions.md
+  2026-11-29); A+B+C DONE (uncommitted; QA PASS, jk/iame/scrutineer OK) — user checks in app; D (visual,
+  JK yellow not blue) DONE 2026-11-29 (QA PASS; open: D10 pages 3–4, D12 later). Step header (IAME component) + team skip by `noTeamName` DONE 2026-11-29
+  (QA PASS, jk OK; user checks in app). Then
   IAME, MECO, JK forms, scrutiny forms, event info pages, profile, scrutineer pages.
 - **Uncommitted work in the tree** (user reviews + commits): T1, T1c, R1, R2, R6, R7, W1 (2026-11-27)
   + splash fixes, OA1, pull-to-refresh, E6 launch configs, new agents/memory (2026-11-27/28) — see

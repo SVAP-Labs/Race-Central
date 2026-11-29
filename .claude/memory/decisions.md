@@ -7,6 +7,7 @@ Only things the user has confirmed. Newest first. Format: date — decision — 
   Create Profile: title (salutation, saved to Firestore `title`) starts from the saved value like Edit
   Profile; the form waits for the user doc to load like Edit Profile (standard). DOB stays editable;
   when not re-picked the stored DOB is kept and shown.
+  No "Log out" button on the Create Profile "Profile not loaded" card — "Try again" only (user).
 
 - 2026-11-29 — PG (6)/(7) picks. **Sealing pages (sealing_search, karting_sealing + components,
   engine_seal_page, seal_summary) are parked — no work on them now**; their review items stay saved

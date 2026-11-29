@@ -7,8 +7,8 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
 ## ▶ Resume here (state at end of 2026-11-29)
 - **2026-11-29 (end): SH2 (scrutiny hub + weighment) and PR1 (profile + Create Profile follow-up)
   DONE, QA PASS (430 tests, analyze 0/69/6). User checks in the app — check-lists in project-log
-  2026-11-29 "SH2 + PR1 implemented". Open question to user: "Log out" button on the Create Profile
-  "Profile not loaded" card (only "Try again" today)? Next per user: vehicle + kart scrutiny forms
+  2026-11-29 "SH2 + PR1 implemented". User: no "Log out" button on the Create Profile error card (Try again
+  only). Next per user: vehicle + kart scrutiny forms
   (scrutineer side), then MECO form; sealing pages parked (SL1).
 - **Current work: page-by-page review (task PG).** For each page: list problems (bugs, UX, consistency)
   → user picks → fix → `qa-reviewer` → user checks via hot reload (VS Code "Race Central — Chrome",

@@ -16,6 +16,9 @@ class WeighmentPrintSheetModel
   void updateSelectedRaceIdsAtIndex(int index, Function(String) updateFn) =>
       selectedRaceIds[index] = updateFn(selectedRaceIds[index]);
 
+  // True while the weighment sheet is being made (Print double-tap guard).
+  bool printing = false;
+
   @override
   void initState(BuildContext context) {}
 

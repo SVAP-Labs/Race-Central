@@ -1,9 +1,11 @@
 import '/auth/firebase_auth/auth_util.dart';
+import '/authentication/profile_form_helpers.dart';
 import '/backend/backend.dart';
 import '/backend/firebase_storage/storage.dart';
 import '/backend/schema/enums/enums.dart';
 import '/backend/supabase/supabase.dart';
 import '/backend/user_setup.dart';
+import '/components/app_empty_state.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -11,6 +13,8 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/flutter_flow/form_field_controller.dart';
+import '/flutter_flow/nav/role_guard.dart'
+    show UserRoleSource, waitForUserLoaded;
 import '/flutter_flow/upload_data.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/permissions_util.dart';
@@ -53,6 +57,58 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
     super.initState();
     _model = createModel(context, () => EditProfileAuth2Model());
 
+    // The form is filled once from the Firestore user document. After a web
+    // refresh / direct URL it may not be loaded yet: wait for it (same wait
+    // as RoleGate and Edit Profile) instead of starting with empty fields and
+    // the default title.
+    _loadProfile();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
+  }
+
+  /// True once the form has been filled from the loaded user document; the
+  /// form (and its Save button) is only built after that.
+  bool _profileLoaded = false;
+
+  /// The user document did not load in time (e.g. no Firestore user doc).
+  bool _profileLoadFailed = false;
+
+  /// Fills the form at once when the user document is loaded, else waits for
+  /// it (spinner); a timeout shows the "Profile not loaded" card with a
+  /// "Try again" button that calls this again (the Create Profile page has
+  /// no back button).
+  void _loadProfile() {
+    final userSource = UserRoleSource.firestore();
+    if (userSource.isLoaded()) {
+      _fillFromUserDocument();
+      return;
+    }
+    waitForUserLoaded(userSource).then((loaded) {
+      if (!mounted) {
+        return;
+      }
+      safeSetState(() {
+        if (loaded) {
+          _fillFromUserDocument();
+        } else {
+          _profileLoadFailed = true;
+        }
+      });
+    });
+  }
+
+  /// Fills the controllers and title once from [currentUserDocument] (the
+  /// blood group / gender dropdowns and the DOB label read it when the form
+  /// builds).
+  void _fillFromUserDocument() {
+    if (_profileLoaded) {
+      return;
+    }
+    _profileLoaded = true;
+    _profileLoadFailed = false;
+    // Start from the saved title so saving keeps a stored 'Ms.'.
+    _model.dropDownValue ??= profileTitleInitial(currentUserDocument?.title);
+
     _model.firstNameTextController ??= TextEditingController(
         text: valueOrDefault(currentUserDocument?.firstName, ''));
     _model.firstNameFocusNode ??= FocusNode();
@@ -83,8 +139,6 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
     _model.parentemailTextController ??= TextEditingController(
         text: valueOrDefault(currentUserDocument?.alternateEmail, ''));
     _model.parentemailFocusNode ??= FocusNode();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
 
   @override
@@ -94,8 +148,75 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
     super.dispose();
   }
 
+  /// Shown instead of the form until the user document is loaded (spinner),
+  /// or a styled message with "Try again" when it could not be loaded.
+  Widget _buildProfileLoading(BuildContext context) {
+    if (_profileLoadFailed) {
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: 20.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppEmptyState(
+              icon: Icons.person_off_outlined,
+              title: 'Profile not loaded',
+              message:
+                  'We could not load your profile. Please check your connection and try again.',
+            ),
+            FFButtonWidget(
+              onPressed: () async {
+                safeSetState(() => _profileLoadFailed = false);
+                _loadProfile();
+              },
+              text: 'Try again',
+              options: FFButtonOptions(
+                height: 44.0,
+                padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                iconPadding:
+                    EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
+                color: FlutterFlowTheme.of(context).primary,
+                textStyle: FlutterFlowTheme.of(context).titleSmall.override(
+                      font: GoogleFonts.interTight(
+                        fontWeight:
+                            FlutterFlowTheme.of(context).titleSmall.fontWeight,
+                        fontStyle:
+                            FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                      ),
+                      letterSpacing: 0.0,
+                      fontWeight:
+                          FlutterFlowTheme.of(context).titleSmall.fontWeight,
+                      fontStyle:
+                          FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                    ),
+                elevation: 0.0,
+                borderRadius: BorderRadius.circular(12.0),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 48.0),
+      child: Center(
+        child: SizedBox(
+          width: 40.0,
+          height: 40.0,
+          child: CircularProgressIndicator(
+            valueColor: AlwaysStoppedAnimation<Color>(
+              FlutterFlowTheme.of(context).primary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!_profileLoaded) {
+      return _buildProfileLoading(context);
+    }
     return Form(
       key: _model.formKey,
       autovalidateMode: AutovalidateMode.disabled,
@@ -296,7 +417,9 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
                 FlutterFlowDropDown<String>(
                   controller: _model.dropDownValueController ??=
                       FormFieldController<String>(
-                    _model.dropDownValue ??= 'Mr.',
+                    // Set from the saved title in _fillFromUserDocument.
+                    _model.dropDownValue ??=
+                        profileTitleInitial(currentUserDocument?.title),
                   ),
                   options: ['Mr.', 'Ms.'],
                   onChanged: (val) =>
@@ -640,8 +763,13 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
                           padding: EdgeInsetsDirectional.fromSTEB(
                               10.0, 0.0, 0.0, 0.0),
                           child: Text(
-                            _model.csDOBDate != null
-                                ? dateTimeFormat("yMMMd", _model.csDOBDate)
+                            (_model.csDOBDate ??
+                                        currentUserDocument?.dateOfBirth) !=
+                                    null
+                                ? dateTimeFormat(
+                                    "yMMMd",
+                                    _model.csDOBDate ??
+                                        currentUserDocument?.dateOfBirth)
                                 : 'Date Of Birth',
                             style: FlutterFlowTheme.of(context)
                                 .bodyMedium
@@ -675,11 +803,20 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
                         size: 24.0,
                       ),
                       onPressed: () async {
+                        final _dobFirstDate = DateTime(1900);
+                        final _dobLastDate = getCurrentTimestamp;
                         final _datePickedDate = await showDatePicker(
                           context: context,
-                          initialDate: getCurrentTimestamp,
-                          firstDate: DateTime(1900),
-                          lastDate: getCurrentTimestamp,
+                          // Opens at the selected / already saved DOB.
+                          initialDate: dobPickerInitialDate(
+                            current: _model.datePicked ??
+                                currentUserDocument?.dateOfBirth,
+                            today: _dobLastDate,
+                            firstDate: _dobFirstDate,
+                            lastDate: _dobLastDate,
+                          ),
+                          firstDate: _dobFirstDate,
+                          lastDate: _dobLastDate,
                           builder: (context, child) {
                             return wrapInMaterialDatePickerTheme(
                               context,
@@ -720,19 +857,11 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
                           },
                         );
 
-                        if (_datePickedDate != null) {
-                          safeSetState(() {
-                            _model.datePicked = DateTime(
-                              _datePickedDate.year,
-                              _datePickedDate.month,
-                              _datePickedDate.day,
-                            );
-                          });
-                        } else if (_model.datePicked != null) {
-                          safeSetState(() {
-                            _model.datePicked = getCurrentTimestamp;
-                          });
-                        }
+                        // Cancel keeps the current DOB (PR1 C1).
+                        _model.datePicked = dobAfterPicker(
+                          picked: _datePickedDate,
+                          current: _model.datePicked,
+                        );
                         _model.csDOBDate = _model.datePicked;
                         safeSetState(() {});
                       },
@@ -1448,10 +1577,15 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
                         email: currentUserEmail,
                         role: roleToSave,
                       );
+                      // New pick, else the DOB already stored (PR1 C1).
+                      final dobValue = dobToSave(
+                        picked: _model.datePicked,
+                        stored: currentUserDocument?.dateOfBirth,
+                      );
                       await AppUsersTable().update(
                         data: {
-                          'dob': supaSerialize<DateTime>(_model.datePicked),
-                          'age': functions.calculateAge(_model.datePicked),
+                          'dob': supaSerialize<DateTime>(dobValue),
+                          'age': functions.calculateAge(dobValue),
                           'bloodGroup': _model.bloodDropDownValue,
                           'name':
                               '${_model.firstNameTextController.text} ${_model.lastNameTextController.text}',
@@ -1488,8 +1622,8 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
                         lastActiveTime: getCurrentTimestamp,
                         title: _model.dropDownValue,
                         role: roleToSave,
-                        dateOfBirth: _model.datePicked,
-                        cuurentAge: functions.calculateAge(_model.datePicked),
+                        dateOfBirth: dobValue,
+                        cuurentAge: functions.calculateAge(dobValue),
                         bloodGroup: _model.bloodDropDownValue,
                         parentName: _model.parentNameTextController.text,
                         emergencyContact:

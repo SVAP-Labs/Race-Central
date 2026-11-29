@@ -2,6 +2,29 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-11-29 (handover answers) — Past events with NULL `event_categories.category_type` are ignored:
+  focus is current/future events only; the hub's "Category type not set" message there is accepted.
+  Create Profile: title (salutation, saved to Firestore `title`) starts from the saved value like Edit
+  Profile; the form waits for the user doc to load like Edit Profile (standard). DOB stays editable;
+  when not re-picked the stored DOB is kept and shown.
+
+- 2026-11-29 — PG (6)/(7) picks. **Sealing pages (sealing_search, karting_sealing + components,
+  engine_seal_page, seal_summary) are parked — no work on them now**; their review items stay saved
+  (task SL1). Scrutineer focus = scrutiny hub (`with_a_drop_page`, "Scrutiny Check"), then the vehicle
+  and kart scrutiny forms. Hub lists entries by `status = 'approved'` (not `somOK`); unknown
+  category_type shows a message and opens no form. Hub speed/refresh improvements only if behaviour
+  stays the same. Sheet buttons get double-tap guards; weighment Cancel closes the sheet. No MultiPage
+  for weighment: a race grid has at most 40 entries. Hub + weighment messages → `showAppMessage`.
+  Profile: fix E1 (title), E2 (DOB picker cancel), E3 (fields empty before profile loads), C1 (Create
+  Profile DOB). Support address = admin@ranbolt.com. P1: Delete Account shows "Account deleted" and
+  logs out only after Firebase confirms the delete; on failure it shows an error and stays logged in.
+- 2026-11-29 — **Account delete = delete the Firebase login only.** Nothing in Supabase is deleted and
+  the Firestore `users` document is kept too (the empty `onUserDeleted` cloud function is fine — don't
+  add a delete). Supersedes the "(and Firestore user doc)" wording of 2026-11-11.
+- 2026-11-29 — Profile version text (`v 1.0.3_B7.25` on `user_profile_page`) is updated by hand by the
+  user before each web deploy, as an indicator that the latest build is live. Intentional — don't
+  replace it with pubspec/package_info.
+
 - 2026-11-29 — JK form (PG-JK): rejected and approved entries never open the registration form, for JK
   **and IAME** (page refuses them, not only the events-list button). Team required for every non-one-make
   JK category. Unchosen JK number options 2 and 3 both stored as `'-'`. JK gets no fee/payment step. JK

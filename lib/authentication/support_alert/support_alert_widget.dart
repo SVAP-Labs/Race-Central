@@ -88,7 +88,7 @@ class _SupportAlertWidgetState extends State<SupportAlertWidget> {
                       ),
                 ),
                 Text(
-                  'Please Contact Race Organiser or Write to admin@Ranbolt',
+                  'Please Contact Race Organiser or Write to admin@ranbolt.com',
                   textAlign: TextAlign.center,
                   style: FlutterFlowTheme.of(context).bodyMedium.override(
                         font: GoogleFonts.inter(

@@ -1,4 +1,7 @@
 import '/backend/supabase/supabase.dart';
+import '/components/app_empty_state.dart';
+import '/components/app_message.dart';
+import '/components/pull_to_refresh.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_styled_border.dart';
@@ -10,11 +13,15 @@ import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/index.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:simple_gradient_text/simple_gradient_text.dart';
-import 'package:webviewx_plus/webviewx_plus.dart';
+import 'hub_form_launcher.dart';
+import 'scrutiny_hub_data.dart';
+import 'scrutiny_hub_helpers.dart';
 import 'with_a_drop_page_model.dart';
 export 'with_a_drop_page_model.dart';
 
@@ -54,46 +61,306 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
   }
 
   @override
+  void didUpdateWidget(covariant WithADropPageWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Called by the router when navigation changes the stack, incl. web
+    // browser BACK from a form, which never completes the push future (B2).
+    // Allow opening a form again and reload so cards show the new status.
+    _formLauncher.end();
+    unawaited(_reloadAfterForm(quiet: true));
+  }
+
+  @override
   void dispose() {
     _model.dispose();
 
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<EventRegistrationsRow>>(
-      future: EventRegistrationsTable().queryRows(
+  /// Opens scrutiny forms without awaiting the push (B2).
+  final _formLauncher = HubFormLauncher();
+
+  /// Reload in progress (back-arrow return + didUpdateWidget share one).
+  Future<void>? _reloadInFlight;
+
+  /// Current filters of the list (null = ALL).
+  ScrutinyHubFilter get _filter => ScrutinyHubFilter(
+        eventId: widget.eventID,
+        team: _model.psSelectedTeam,
+        scrutineerOK: _model.psSelectedStatus,
+        category: _model.psCategory,
+      );
+
+  /// Pull-to-refresh: reload the entries and the dropdown options; keep the
+  /// current list if it fails.
+  Future<void> _refreshPage() async {
+    try {
+      await _model.hub.refresh();
+      if (mounted) {
+        safeSetState(() {
+          _model.teamsFuture = null;
+          _model.categoriesFuture = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        showAppMessage(context, "Couldn't refresh. Check your connection.");
+      }
+    }
+  }
+
+  /// Back from a scrutiny form: reload so the cards show the new status.
+  /// Keeps the current list if it fails ([quiet]: without a message, used by
+  /// the didUpdateWidget hook). Concurrent calls share one reload.
+  Future<void> _reloadAfterForm({bool quiet = false}) =>
+      _reloadInFlight ??= _reload(quiet).whenComplete(() {
+        _reloadInFlight = null;
+      });
+
+  Future<void> _reload(bool quiet) async {
+    try {
+      await _model.hub.refresh();
+    } catch (_) {
+      if (mounted && !quiet) {
+        showAppMessage(
+          context,
+          "Couldn't update the list. Pull down to try again.",
+        );
+      }
+    }
+    if (mounted) {
+      safeSetState(() {});
+    }
+  }
+
+  /// Opens the form chosen by [resolveTarget] (route name + query params, or
+  /// null = open nothing). One form at a time; the push is NOT awaited here,
+  /// so the button never stays on its spinner (B2). Reloads on return.
+  Future<void> _openForm(
+    Future<(String, Map<String, String>)?> Function() resolveTarget,
+  ) async {
+    if (!_formLauncher.tryBegin()) {
+      return;
+    }
+    (String, Map<String, String>)? target;
+    try {
+      target = await resolveTarget();
+    } catch (_) {
+      target = null;
+    }
+    if (target == null || !mounted) {
+      _formLauncher.end();
+      return;
+    }
+    final (routeName, params) = target;
+    _formLauncher.pushThen(
+      () => context.pushNamed(routeName, queryParameters: params),
+      () {
+        if (mounted) {
+          unawaited(_reloadAfterForm());
+        }
+      },
+    );
+  }
+
+  /// Type of THIS event's category (event_categories), same source as the
+  /// entry form (C7). Null when it could not be loaded (message shown).
+  Future<List<EventCategoriesRow>?> _queryEventCategory(
+      EventRegistrationsRow entry) async {
+    try {
+      return await EventCategoriesTable().queryRows(
         queryFn: (q) => q
             .eqOrNull(
               'event_id',
-              widget.eventID,
+              entry.eventId,
             )
             .eqOrNull(
-              'somOK',
-              true,
-            )
-            .eqOrNull(
-              'teamName',
-              _model.psSelectedTeam,
-            )
-            .inFilterOrNull(
-              'isScrutineerOK',
-              [false, true],
-            )
-            .eqOrNull(
-              'isScrutineerOK',
-              _model.psSelectedStatus,
-            )
-            .eqOrNull(
-              'category',
-              _model.psCategory,
-            )
-            .order('entry_number', ascending: true),
-      ),
+              'category_name',
+              entry.category,
+            ),
+      );
+    } catch (_) {
+      if (mounted) {
+        showAppMessage(context, kCategoryLoadFailedMessage);
+      }
+      return null;
+    }
+  }
+
+  /// Driver Scrutiny button: opens the form for the category type; unknown
+  /// or empty type → message, no form (H2). Reloads the list on return (H3).
+  Future<void> _openDriverScrutiny(EventRegistrationsRow entry) =>
+      _openForm(() => _driverScrutinyTarget(entry));
+
+  Future<(String, Map<String, String>)?> _driverScrutinyTarget(
+      EventRegistrationsRow entry) async {
+    final rows = await _queryEventCategory(entry);
+    if (rows == null || !mounted) {
+      return null;
+    }
+    _model.queriedEventCategory = rows;
+    final form = driverScrutinyFormFor(rows.firstOrNull?.categoryType);
+    if (form == null) {
+      showAppMessage(context, kCategoryTypeMissingMessage);
+      return null;
+    }
+    final routeName = switch (form) {
+      DriverScrutinyForm.kart => KartDriverScrutinycheckWidget.routeName,
+      DriverScrutinyForm.adult => AdultDriverScrutinycheckWidget.routeName,
+      DriverScrutinyForm.twoWheel =>
+        TwoWheelDriverScrutinycheckWidget.routeName,
+    };
+    return (
+      routeName,
+      {
+        'driverScrutinyID': serializeParam(
+          entry.driverScrutinyId,
+          ParamType.String,
+        ),
+        'eventRegID': serializeParam(
+          entry.id,
+          ParamType.String,
+        ),
+        'pCategory': serializeParam(
+          entry.category,
+          ParamType.String,
+        ),
+      }.withoutNulls,
+    );
+  }
+
+  /// Vehicle Scrutiny button: opens the form for the category type with the
+  /// same parameters as before; unknown or empty type → message, no form
+  /// (H2, it used to fall back to the kart form). Reloads on return (H3).
+  Future<void> _openVehicleScrutiny(EventRegistrationsRow entry) =>
+      _openForm(() => _vehicleScrutinyTarget(entry));
+
+  Future<(String, Map<String, String>)?> _vehicleScrutinyTarget(
+      EventRegistrationsRow entry) async {
+    final rows = await _queryEventCategory(entry);
+    if (rows == null || !mounted) {
+      return null;
+    }
+    _model.queriedEventCategoryVheicle = rows;
+    final category = rows.firstOrNull;
+    final form = vehicleScrutinyFormFor(category?.categoryType);
+    if (form == null) {
+      showAppMessage(context, kCategoryTypeMissingMessage);
+      return null;
+    }
+    final kartScrutinyID = serializeParam(
+      entry.kartScrutinyId,
+      ParamType.String,
+    );
+    final eventRegistrationID = serializeParam(
+      entry.id,
+      ParamType.String,
+    );
+    final categoryParam = serializeParam(
+      entry.category,
+      ParamType.String,
+    );
+    final driverScrutinyID = serializeParam(
+      entry.driverScrutinyId,
+      ParamType.String,
+    );
+    final isTurboAllowed = serializeParam(
+      category?.isTurboAllowed,
+      ParamType.bool,
+    );
+    final (String routeName, Map<String, String?> params) = switch (form) {
+      VehicleScrutinyForm.touring => (
+          TouringVehicleScrutinyWidget.routeName,
+          {
+            'kartScrutinyID': kartScrutinyID,
+            'eventRegistrationID': eventRegistrationID,
+            'category': categoryParam,
+            'driverScrutinyID': driverScrutinyID,
+            'isTurboAllowed': isTurboAllowed,
+          },
+        ),
+      VehicleScrutinyForm.kart => (
+          KartScrutinycheckWidget.routeName,
+          {
+            'kartScrutinyID': kartScrutinyID,
+            'eventRegistrationID': eventRegistrationID,
+            'driverScrutinyID': driverScrutinyID,
+            'category': categoryParam,
+          },
+        ),
+      VehicleScrutinyForm.openWheel => (
+          OpenWheelVehicleScrutinyWidget.routeName,
+          {
+            'kartScrutinyID': kartScrutinyID,
+            'eventRegistrationID': eventRegistrationID,
+            'category': categoryParam,
+            'driverScrutinyID': driverScrutinyID,
+          },
+        ),
+      VehicleScrutinyForm.twoWheeler => (
+          TwoWheelerScrutinyWidget.routeName,
+          {
+            'kartScrutinyID': kartScrutinyID,
+            'eventRegistrationID': eventRegistrationID,
+            'category': categoryParam,
+            'driverScrutinyID': driverScrutinyID,
+          },
+        ),
+      // No driverScrutinyID for the one-make 4W form (as before).
+      VehicleScrutinyForm.onemake4w => (
+          Onemake4WScrutinyFormWidget.routeName,
+          {
+            'kartScrutinyID': kartScrutinyID,
+            'eventRegistrationID': eventRegistrationID,
+            'category': categoryParam,
+            'isTurboAllowed': isTurboAllowed,
+          },
+        ),
+    };
+    return (routeName, params.withoutNulls);
+  }
+
+  /// Download PDF / Xls: one sheet at a time (double-tap guard; the button
+  /// also shows its spinner), message when the sheet could not be made.
+  Future<void> _runSheet(
+    Future<FFUploadedFile?> Function() makeSheet,
+    void Function(FFUploadedFile? file) store,
+    String failedMessage,
+  ) async {
+    if (_model.sheetBusy) {
+      return;
+    }
+    _model.sheetBusy = true;
+    try {
+      final file = await makeSheet();
+      store(file);
+      if (file == null && mounted) {
+        showAppMessage(context, failedMessage);
+      }
+    } catch (_) {
+      if (mounted) {
+        showAppMessage(context, failedMessage);
+      }
+    } finally {
+      _model.sheetBusy = false;
+      safeSetState(() {});
+    }
+  }
+
+  /// Shown instead of the list when it could not be loaded (H4).
+  Widget _listLoadError() => AppEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: "Couldn't load the entries",
+        message: 'Check your connection, then pull down to try again.',
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<ScrutinyHubData>(
+      future: _model.hub.forFilter(_filter),
       builder: (context, snapshot) {
         // Customize what your widget looks like when it's loading.
-        if (!snapshot.hasData) {
+        if (!snapshot.hasData && !snapshot.hasError) {
           return Scaffold(
             backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
             body: Center(
@@ -108,8 +375,11 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
             ),
           );
         }
+        // Null when the list could not be loaded (H4): the page still shows
+        // its filters and an error card that can be pulled to retry.
+        final hubData = snapshot.data;
         List<EventRegistrationsRow> withADropPageEventRegistrationsRowList =
-            snapshot.data!;
+            hubData?.entries ?? [];
 
         return GestureDetector(
           onTap: () {
@@ -162,7 +432,11 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
               centerTitle: true,
               elevation: 0.0,
             ),
-            body: SingleChildScrollView(
+            // Pull down to reload (also with a mouse on web), H3.
+            body: PullToRefresh(
+              onRefresh: _refreshPage,
+              child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -201,7 +475,8 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                         children: [
                                           FutureBuilder<
                                               List<ChampionshipTeamsRow>>(
-                                            future: ChampionshipTeamsTable()
+                                            future: _model.teamsFuture ??=
+                                                ChampionshipTeamsTable()
                                                 .queryRows(
                                               queryFn: (q) => q.eqOrNull(
                                                 'chship_id',
@@ -327,7 +602,9 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                         children: [
                                           FutureBuilder<
                                               List<EventCategoriesRow>>(
-                                            future: EventCategoriesTable()
+                                            future: _model
+                                                    .categoriesFuture ??=
+                                                EventCategoriesTable()
                                                 .queryRows(
                                               queryFn: (q) => q
                                                   .eqOrNull(
@@ -626,9 +903,11 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                       ),
                                                 ),
                                                 Text(
-                                                  withADropPageEventRegistrationsRowList
-                                                      .length
-                                                      .toString(),
+                                                  hubData == null
+                                                      ? '-'
+                                                      : withADropPageEventRegistrationsRowList
+                                                          .length
+                                                          .toString(),
                                                   style: FlutterFlowTheme.of(
                                                           context)
                                                       .bodyMedium
@@ -663,6 +942,9 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                           ),
                                           Builder(
                                             builder: (context) {
+                                              if (hubData == null) {
+                                                return _listLoadError();
+                                              }
                                               final driverList =
                                                   withADropPageEventRegistrationsRowList
                                                       .toList();
@@ -678,6 +960,9 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                   final driverListItem =
                                                       driverList[
                                                           driverListIndex];
+                                                  // Name + remarks, loaded with the list (H8).
+                                                  final cardDetails = hubData
+                                                      .detailsFor(driverListItem);
                                                   return Padding(
                                                     padding:
                                                         EdgeInsetsDirectional
@@ -774,7 +1059,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                                   height: 44.0,
                                                                                   decoration: BoxDecoration(
                                                                                     color: valueOrDefault<Color>(
-                                                                                      driverListItem.driverOK! && driverListItem.kartOK! ? FlutterFlowTheme.of(context).success : Color(0xFF34495E),
+                                                                                      (driverListItem.driverOK ?? false) && (driverListItem.kartOK ?? false) ? FlutterFlowTheme.of(context).success : Color(0xFF34495E),
                                                                                       Color(0xFF34495E),
                                                                                     ),
                                                                                     borderRadius: BorderRadius.circular(10.0),
@@ -815,36 +1100,8 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                                   Container(
                                                                                     width: MediaQuery.sizeOf(context).width * 0.4,
                                                                                     decoration: BoxDecoration(),
-                                                                                    child: FutureBuilder<List<AppUsersRow>>(
-                                                                                      future: AppUsersTable().querySingleRow(
-                                                                                        queryFn: (q) => q.eqOrNull(
-                                                                                          'id',
-                                                                                          driverListItem.driverId,
-                                                                                        ),
-                                                                                      ),
-                                                                                      builder: (context, snapshot) {
-                                                                                        // Customize what your widget looks like when it's loading.
-                                                                                        if (!snapshot.hasData) {
-                                                                                          return Center(
-                                                                                            child: SizedBox(
-                                                                                              width: 40.0,
-                                                                                              height: 40.0,
-                                                                                              child: SpinKitWave(
-                                                                                                color: FlutterFlowTheme.of(context).primary,
-                                                                                                size: 40.0,
-                                                                                              ),
-                                                                                            ),
-                                                                                          );
-                                                                                        }
-                                                                                        List<AppUsersRow> textAppUsersRowList = snapshot.data!;
-
-                                                                                        final textAppUsersRow = textAppUsersRowList.isNotEmpty ? textAppUsersRowList.first : null;
-
-                                                                                        return Text(
-                                                                                          valueOrDefault<String>(
-                                                                                            textAppUsersRow?.name,
-                                                                                            '-',
-                                                                                          ),
+                                                                                    child: Text(
+                                                                                      cardDetails.driverName,
                                                                                           style: FlutterFlowTheme.of(context).titleMedium.override(
                                                                                                 font: GoogleFonts.interTight(
                                                                                                   fontWeight: FontWeight.w500,
@@ -857,8 +1114,6 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                                                 fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle,
                                                                                               ),
                                                                                           overflow: TextOverflow.ellipsis,
-                                                                                        );
-                                                                                      },
                                                                                     ),
                                                                                   ),
                                                                                   Text(
@@ -884,7 +1139,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                           Builder(
                                                                             builder:
                                                                                 (context) {
-                                                                              if (driverListItem.driverOK! && driverListItem.kartOK!) {
+                                                                              if ((driverListItem.driverOK ?? false) && (driverListItem.kartOK ?? false)) {
                                                                                 return Padding(
                                                                                   padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0),
                                                                                   child: Container(
@@ -1063,130 +1318,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                         FFButtonWidget(
                                                                       onPressed:
                                                                           () async {
-                                                                        _model.queriedEventCategory =
-                                                                            // Type of THIS event's category (event_categories),
-                                                                            // same source as the entry form (C7).
-                                                                            await EventCategoriesTable().queryRows(
-                                                                          queryFn: (q) => q
-                                                                              .eqOrNull(
-                                                                                'event_id',
-                                                                                driverListItem.eventId,
-                                                                              )
-                                                                              .eqOrNull(
-                                                                                'category_name',
-                                                                                driverListItem.category,
-                                                                              ),
-                                                                        );
-                                                                        if (_model.queriedEventCategory?.firstOrNull?.categoryType ==
-                                                                            'karting') {
-                                                                          context
-                                                                              .pushNamed(
-                                                                            KartDriverScrutinycheckWidget.routeName,
-                                                                            queryParameters:
-                                                                                {
-                                                                              'driverScrutinyID': serializeParam(
-                                                                                driverListItem.driverScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'eventRegID': serializeParam(
-                                                                                driverListItem.id,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'pCategory': serializeParam(
-                                                                                driverListItem.category,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                            }.withoutNulls,
-                                                                          );
-                                                                        } else if ((_model.queriedEventCategory?.firstOrNull?.categoryType == 'touring') ||
-                                                                            (_model.queriedEventCategory?.firstOrNull?.categoryType ==
-                                                                                'f4') ||
-                                                                            (_model.queriedEventCategory?.firstOrNull?.categoryType ==
-                                                                                'onemake_4w')) {
-                                                                          context
-                                                                              .pushNamed(
-                                                                            AdultDriverScrutinycheckWidget.routeName,
-                                                                            queryParameters:
-                                                                                {
-                                                                              'driverScrutinyID': serializeParam(
-                                                                                driverListItem.driverScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'eventRegID': serializeParam(
-                                                                                driverListItem.id,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'pCategory': serializeParam(
-                                                                                driverListItem.category,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                            }.withoutNulls,
-                                                                          );
-                                                                        } else if (_model.queriedEventCategory?.firstOrNull?.categoryType ==
-                                                                            'onemake_2w') {
-                                                                          context
-                                                                              .pushNamed(
-                                                                            TwoWheelDriverScrutinycheckWidget.routeName,
-                                                                            queryParameters:
-                                                                                {
-                                                                              'driverScrutinyID': serializeParam(
-                                                                                driverListItem.driverScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'eventRegID': serializeParam(
-                                                                                driverListItem.id,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'pCategory': serializeParam(
-                                                                                driverListItem.category,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                            }.withoutNulls,
-                                                                          );
-                                                                        } else {
-                                                                          await showDialog(
-                                                                            context:
-                                                                                context,
-                                                                            builder:
-                                                                                (alertDialogContext) {
-                                                                              return WebViewAware(
-                                                                                child: AlertDialog(
-                                                                                  title: Text('Error'),
-                                                                                  content: Text('Error in Fetching category '),
-                                                                                  actions: [
-                                                                                    TextButton(
-                                                                                      onPressed: () => Navigator.pop(alertDialogContext),
-                                                                                      child: Text('Ok'),
-                                                                                    ),
-                                                                                  ],
-                                                                                ),
-                                                                              );
-                                                                            },
-                                                                          );
-
-                                                                          context
-                                                                              .pushNamed(
-                                                                            KartDriverScrutinycheckWidget.routeName,
-                                                                            queryParameters:
-                                                                                {
-                                                                              'driverScrutinyID': serializeParam(
-                                                                                driverListItem.driverScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'eventRegID': serializeParam(
-                                                                                driverListItem.id,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'pCategory': serializeParam(
-                                                                                driverListItem.category,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                            }.withoutNulls,
-                                                                          );
-                                                                        }
-
-                                                                        safeSetState(
-                                                                            () {});
+                                                                        await _openDriverScrutiny(driverListItem);
                                                                       },
                                                                       text:
                                                                           'Driver Scrutiny',
@@ -1246,177 +1378,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                         FFButtonWidget(
                                                                       onPressed:
                                                                           () async {
-                                                                        _model.queriedEventCategoryVheicle =
-                                                                            // Type of THIS event's category (event_categories),
-                                                                            // same source as the entry form (C7).
-                                                                            await EventCategoriesTable().queryRows(
-                                                                          queryFn: (q) => q
-                                                                              .eqOrNull(
-                                                                                'event_id',
-                                                                                driverListItem.eventId,
-                                                                              )
-                                                                              .eqOrNull(
-                                                                                'category_name',
-                                                                                driverListItem.category,
-                                                                              ),
-                                                                        );
-                                                                        if (_model.queriedEventCategoryVheicle?.firstOrNull?.categoryType ==
-                                                                            'touring') {
-                                                                          context
-                                                                              .pushNamed(
-                                                                            TouringVehicleScrutinyWidget.routeName,
-                                                                            queryParameters:
-                                                                                {
-                                                                              'kartScrutinyID': serializeParam(
-                                                                                driverListItem.kartScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'eventRegistrationID': serializeParam(
-                                                                                driverListItem.id,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'category': serializeParam(
-                                                                                driverListItem.category,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'driverScrutinyID': serializeParam(
-                                                                                driverListItem.driverScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'isTurboAllowed': serializeParam(
-                                                                                _model.queriedEventCategoryVheicle?.firstOrNull?.isTurboAllowed,
-                                                                                ParamType.bool,
-                                                                              ),
-                                                                            }.withoutNulls,
-                                                                          );
-                                                                        } else if (_model.queriedEventCategoryVheicle?.firstOrNull?.categoryType ==
-                                                                            'karting') {
-                                                                          context
-                                                                              .pushNamed(
-                                                                            KartScrutinycheckWidget.routeName,
-                                                                            queryParameters:
-                                                                                {
-                                                                              'kartScrutinyID': serializeParam(
-                                                                                driverListItem.kartScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'eventRegistrationID': serializeParam(
-                                                                                driverListItem.id,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'driverScrutinyID': serializeParam(
-                                                                                driverListItem.driverScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'category': serializeParam(
-                                                                                driverListItem.category,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                            }.withoutNulls,
-                                                                          );
-                                                                        } else if (_model.queriedEventCategoryVheicle?.firstOrNull?.categoryType ==
-                                                                            'f4') {
-                                                                          context
-                                                                              .pushNamed(
-                                                                            OpenWheelVehicleScrutinyWidget.routeName,
-                                                                            queryParameters:
-                                                                                {
-                                                                              'kartScrutinyID': serializeParam(
-                                                                                driverListItem.kartScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'eventRegistrationID': serializeParam(
-                                                                                driverListItem.id,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'category': serializeParam(
-                                                                                driverListItem.category,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'driverScrutinyID': serializeParam(
-                                                                                driverListItem.driverScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                            }.withoutNulls,
-                                                                          );
-                                                                        } else if (_model.queriedEventCategoryVheicle?.firstOrNull?.categoryType ==
-                                                                            'onemake_2w') {
-                                                                          context
-                                                                              .pushNamed(
-                                                                            TwoWheelerScrutinyWidget.routeName,
-                                                                            queryParameters:
-                                                                                {
-                                                                              'kartScrutinyID': serializeParam(
-                                                                                driverListItem.kartScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'eventRegistrationID': serializeParam(
-                                                                                driverListItem.id,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'category': serializeParam(
-                                                                                driverListItem.category,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'driverScrutinyID': serializeParam(
-                                                                                driverListItem.driverScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                            }.withoutNulls,
-                                                                          );
-                                                                        } else if (_model.queriedEventCategoryVheicle?.firstOrNull?.categoryType ==
-                                                                            'onemake_4w') {
-                                                                          context
-                                                                              .pushNamed(
-                                                                            Onemake4WScrutinyFormWidget.routeName,
-                                                                            queryParameters:
-                                                                                {
-                                                                              'kartScrutinyID': serializeParam(
-                                                                                driverListItem.kartScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'eventRegistrationID': serializeParam(
-                                                                                driverListItem.id,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'category': serializeParam(
-                                                                                driverListItem.category,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'isTurboAllowed': serializeParam(
-                                                                                _model.queriedEventCategoryVheicle?.firstOrNull?.isTurboAllowed,
-                                                                                ParamType.bool,
-                                                                              ),
-                                                                            }.withoutNulls,
-                                                                          );
-                                                                        } else {
-                                                                          context
-                                                                              .pushNamed(
-                                                                            KartScrutinycheckWidget.routeName,
-                                                                            queryParameters:
-                                                                                {
-                                                                              'kartScrutinyID': serializeParam(
-                                                                                driverListItem.kartScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'eventRegistrationID': serializeParam(
-                                                                                driverListItem.id,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'driverScrutinyID': serializeParam(
-                                                                                driverListItem.driverScrutinyId,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                              'category': serializeParam(
-                                                                                driverListItem.category,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                            }.withoutNulls,
-                                                                          );
-                                                                        }
-
-                                                                        safeSetState(
-                                                                            () {});
+                                                                        await _openVehicleScrutiny(driverListItem);
                                                                       },
                                                                       text:
                                                                           'Vehicle Scrutiny',
@@ -1519,47 +1481,8 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                           0.7,
                                                                       decoration:
                                                                           BoxDecoration(),
-                                                                      child: FutureBuilder<
-                                                                          List<
-                                                                              DriverScrutinyRow>>(
-                                                                        future:
-                                                                            DriverScrutinyTable().querySingleRow(
-                                                                          queryFn: (q) =>
-                                                                              q.eqOrNull(
-                                                                            'registration_id',
-                                                                            driverListItem.id,
-                                                                          ),
-                                                                        ),
-                                                                        builder:
-                                                                            (context,
-                                                                                snapshot) {
-                                                                          // Customize what your widget looks like when it's loading.
-                                                                          if (!snapshot
-                                                                              .hasData) {
-                                                                            return Center(
-                                                                              child: SizedBox(
-                                                                                width: 40.0,
-                                                                                height: 40.0,
-                                                                                child: SpinKitWave(
-                                                                                  color: FlutterFlowTheme.of(context).primary,
-                                                                                  size: 40.0,
-                                                                                ),
-                                                                              ),
-                                                                            );
-                                                                          }
-                                                                          List<DriverScrutinyRow>
-                                                                              textDriverScrutinyRowList =
-                                                                              snapshot.data!;
-
-                                                                          final textDriverScrutinyRow = textDriverScrutinyRowList.isNotEmpty
-                                                                              ? textDriverScrutinyRowList.first
-                                                                              : null;
-
-                                                                          return Text(
-                                                                            valueOrDefault<String>(
-                                                                              textDriverScrutinyRow?.remarks,
-                                                                              '-',
-                                                                            ),
+                                                                      child: Text(
+                                                                        cardDetails.driverRemarks,
                                                                             style: FlutterFlowTheme.of(context).bodyMedium.override(
                                                                                   font: GoogleFonts.inter(
                                                                                     fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
@@ -1570,8 +1493,6 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                                   fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                   fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                 ),
-                                                                          );
-                                                                        },
                                                                       ),
                                                                     ),
                                                                   ),
@@ -1627,47 +1548,8 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                           0.7,
                                                                       decoration:
                                                                           BoxDecoration(),
-                                                                      child: FutureBuilder<
-                                                                          List<
-                                                                              KartScrutinyCheckRow>>(
-                                                                        future:
-                                                                            KartScrutinyCheckTable().querySingleRow(
-                                                                          queryFn: (q) =>
-                                                                              q.eqOrNull(
-                                                                            'registration_id',
-                                                                            driverListItem.id,
-                                                                          ),
-                                                                        ),
-                                                                        builder:
-                                                                            (context,
-                                                                                snapshot) {
-                                                                          // Customize what your widget looks like when it's loading.
-                                                                          if (!snapshot
-                                                                              .hasData) {
-                                                                            return Center(
-                                                                              child: SizedBox(
-                                                                                width: 40.0,
-                                                                                height: 40.0,
-                                                                                child: SpinKitWave(
-                                                                                  color: FlutterFlowTheme.of(context).primary,
-                                                                                  size: 40.0,
-                                                                                ),
-                                                                              ),
-                                                                            );
-                                                                          }
-                                                                          List<KartScrutinyCheckRow>
-                                                                              textKartScrutinyCheckRowList =
-                                                                              snapshot.data!;
-
-                                                                          final textKartScrutinyCheckRow = textKartScrutinyCheckRowList.isNotEmpty
-                                                                              ? textKartScrutinyCheckRowList.first
-                                                                              : null;
-
-                                                                          return Text(
-                                                                            valueOrDefault<String>(
-                                                                              textKartScrutinyCheckRow?.remarks,
-                                                                              '-',
-                                                                            ),
+                                                                      child: Text(
+                                                                        cardDetails.vehicleRemarks,
                                                                             style: FlutterFlowTheme.of(context).bodyMedium.override(
                                                                                   font: GoogleFonts.inter(
                                                                                     fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
@@ -1678,8 +1560,6 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                                   fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                   fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                 ),
-                                                                          );
-                                                                        },
                                                                       ),
                                                                     ),
                                                                   ),
@@ -1713,15 +1593,11 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                   FFButtonWidget(
                                                                     onPressed:
                                                                         () async {
-                                                                      _model.scruitnyexcel =
-                                                                          await actions
-                                                                              .generateScrutinySheetExcel(
-                                                                        driverListItem
-                                                                            .id!,
+                                                                      await _runSheet(
+                                                                        () => actions.generateScrutinySheetExcel(driverListItem.id!),
+                                                                        (file) => _model.scruitnyexcel = file,
+                                                                        "Couldn't create the Excel sheet. Please try again.",
                                                                       );
-
-                                                                      safeSetState(
-                                                                          () {});
                                                                     },
                                                                     text:
                                                                         'Download Xls ',
@@ -1770,15 +1646,11 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                   FFButtonWidget(
                                                                     onPressed:
                                                                         () async {
-                                                                      _model.scrutinyPDF =
-                                                                          await actions
-                                                                              .generateScrutinySheetPdf(
-                                                                        driverListItem
-                                                                            .id!,
+                                                                      await _runSheet(
+                                                                        () => actions.generateScrutinySheetPdf(driverListItem.id!),
+                                                                        (file) => _model.scrutinyPDF = file,
+                                                                        "Couldn't create the PDF sheet. Please try again.",
                                                                       );
-
-                                                                      safeSetState(
-                                                                          () {});
                                                                     },
                                                                     text:
                                                                         'Download PDF ',
@@ -1869,6 +1741,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                   ),
                 ],
               ),
+            ),
             ),
           ),
         );

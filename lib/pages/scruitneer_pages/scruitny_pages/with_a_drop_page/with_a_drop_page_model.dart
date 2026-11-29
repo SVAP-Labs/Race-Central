@@ -2,6 +2,7 @@ import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/index.dart';
+import 'scrutiny_hub_data.dart';
 import 'with_a_drop_page_widget.dart' show WithADropPageWidget;
 import 'package:flutter/material.dart';
 
@@ -17,6 +18,17 @@ class WithADropPageModel extends FlutterFlowModel<WithADropPageWidget> {
   bool? psSelectedStatus;
 
   String? psCategory;
+
+  ///  Cached loads (SH2/H8): fetched once, not on every rebuild.
+
+  // Entry list + card texts, per filter; reloaded on return from a form and
+  // on pull-to-refresh.
+  final hub = ScrutinyHubLoader();
+  // Team / category dropdown options.
+  Future<List<ChampionshipTeamsRow>>? teamsFuture;
+  Future<List<EventCategoriesRow>>? categoriesFuture;
+  // True while a scrutiny sheet (PDF / Xls) is being made (double-tap guard).
+  bool sheetBusy = false;
 
   ///  State fields for stateful widgets in this page.
 

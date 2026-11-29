@@ -5,12 +5,20 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
 `DONE (date)` · `DEFERRED`. Owner = agent that does the work; `qa-reviewer` reviews every code task.
 
 ## ▶ Resume here (state at end of 2026-11-29)
+- **2026-11-29 (end): SH2 (scrutiny hub + weighment) and PR1 (profile + Create Profile follow-up)
+  DONE, QA PASS (430 tests, analyze 0/69/6). User checks in the app — check-lists in project-log
+  2026-11-29 "SH2 + PR1 implemented". Open question to user: "Log out" button on the Create Profile
+  "Profile not loaded" card (only "Try again" today)? Next per user: vehicle + kart scrutiny forms
+  (scrutineer side), then MECO form; sealing pages parked (SL1).
 - **Current work: page-by-page review (task PG).** For each page: list problems (bugs, UX, consistency)
   → user picks → fix → `qa-reviewer` → user checks via hot reload (VS Code "Race Central — Chrome",
   `.vscode/launch.json`). Done so far: (1) Landing splash + scrutineer home; (2) Login / Create account /
   Forgot password; (3) driver events list + Race Day + nav bars; (4) IAME form (steps 1+2, layout, payment
   proof, IA1 view-only); (5) JK form (A+B+C fixes, step header + team skip by `noTeamName`, visual pass D
   with event-colour accents) — all QA PASS 2026-11-29, user checks in the app (see project-log).
+- **2026-11-29 (later): review lists for (6) scrutineer pages and (7) profile delivered; user picked
+  (decisions.md 2026-11-29): task SH2 (hub + weighment) and PR1 (profile) — DONE. Sealing pages
+  parked (SL1).**
 - **NEXT (user, 2026-11-29): (6) Scrutineer pages, then (7) Profile page (`auth_2_edit_profile` +
   first-time Create Profile). MECO form postponed by the user — do it later**, then scrutiny forms and
   event info pages. Start each with the review list (use `scrutineer` agent for scrutineer pages).
@@ -96,6 +104,9 @@ Testing writes to production: use only the E5 test accounts/event, never real dr
 | B3 | **Submit time stored 5h30 late.** Insert is stamped by trigger `event_registrations_stamp_times` (`now()`, correct), but Submit then writes `registered_at` from the app via `supaSerialize<DateTime>` (`lib/backend/supabase/database/row.dart:48`), which sends local time with no offset; Postgres (UTC session) reads 14:30 IST as 14:30 UTC (= 20:00 IST). Same pattern for every DateTime the app writes. Don't change `supaSerialize` globally without an audit: date-only columns (DOB, payment date) could shift a day if sent as UTC. Plan: audit DateTime columns → fix per column type → test. **Existing rows are never corrected** (user 2026-11-27: past data stays as is; Winter Cup is managed manually) | flutter-dev + supabase-data → qa-reviewer | TODO (code fix only, when the user schedules it) |
 | PG | Page-by-page review + fix (user 2026-11-27): for each page list problems (bugs, UX, consistency) → user picks → fix → user checks via hot reload. Order and status tracked in project-log | orchestrator | DOING |
 | OA1 | Scrutineer home shows only public events of organisers the user is linked to in `organiser_users` with role `scrutiny` (`lib/backend/supabase/scrutineer_access.dart`). Final design 2026-11-27 — Firebase role alone decides who is a scrutineer; no temporary scrutineers, no date window. **Before deploying:** organisers must link the 6 of 7 current scrutineers (+ test Scrutineer login) as `scrutiny`, and their `app_users.firebase_uid` must be set | flutter-dev → qa-reviewer | DONE (2026-11-27, QA PASS); awaiting user check + data links |
+| SH2 | Scrutiny hub + weighment (user picks 2026-11-29): H1 list by `status='approved'`; H2 unknown category_type → message, no form; H3 refresh after returning from a form; H8 fewer per-card queries (same output); H6 PDF/Xls double-tap guard + message on failure; WS1 Cancel closes; WS2 Print guard + messages; hub/weighment messages → showAppMessage | flutter-dev → scrutineer verifies → qa-reviewer | DONE (2026-11-29; scrutineer OK, QA PASS) — user checks in app |
+| PR1 | Profile (user picks 2026-11-29): E1 title loads saved value; E2 DOB picker cancel keeps DOB, opens at saved DOB; E3 form waits for the Firestore profile before filling; C1 Create Profile keeps saved DOB; support address admin@ranbolt.com; P1 delete: "Account deleted" + logout only after Firebase confirms, else error message and stay logged in | flutter-dev → qa-reviewer | DONE (2026-11-29, QA PASS; + Create Profile title/wait-for-doc) — user checks in app |
+| SL1 | Sealing pages review items (parked by user 2026-11-29): SS1–SS11, KS1–KS14, ES1–ES9, SM1–SM6 — see project-log 2026-11-29 + scrutineer MEMORY.md | — | DEFERRED |
 | SH1 | Scrutineer home: middle nav tab becomes the history page; its current content moves to another icon | ui-designer + flutter-dev | TODO (later, user) |
 | B4 | IAME `payment_amount` hard-coded `'29200'`: must be entry fee (or late entry fee after `evenLateFeeDate`) + tyre fee + fuel fee, per category. Organiser web app reads it | flutter-dev → iame-championship verifies → qa-reviewer | TODO |
 | B5 | Picker cancel wipes an already-uploaded file (JK ID proof + insurance PDF; check IAME payment proof). Approved 2026-11-27: cancelling keeps the previous file. Build it into UP1 | flutter-dev → qa-reviewer | TODO (with UP1) |

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../account_delete.dart';
 import '../auth_manager.dart';
 
 import '/backend/backend.dart';
@@ -61,23 +62,24 @@ class FirebaseAuthManager extends AuthManager
     return FirebaseAuth.instance.signOut();
   }
 
+  /// Deletes the Firebase login of the signed-in user (nothing else) and
+  /// reports whether Firebase confirmed it. Shows no message itself: the
+  /// caller shows success/error and signs out only on
+  /// [AccountDeleteResult.deleted] (P1, 2026-11-29).
   @override
-  Future deleteUser(BuildContext context) async {
+  Future<AccountDeleteResult> deleteUser(BuildContext context) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (!loggedIn || user == null) {
+      print('Error: delete user attempted with no logged in user!');
+      return AccountDeleteResult.failed;
+    }
     try {
-      if (!loggedIn) {
-        print('Error: delete user attempted with no logged in user!');
-        return;
-      }
-      await currentUser?.delete();
+      await user.delete();
+      return AccountDeleteResult.deleted;
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'requires-recent-login') {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(
-                  'Too long since most recent sign in. Sign in again before deleting your account.')),
-        );
-      }
+      return accountDeleteFailureFromCode(e.code);
+    } catch (_) {
+      return AccountDeleteResult.failed;
     }
   }
 

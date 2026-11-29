@@ -2,6 +2,53 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-29 — SH2 + PR1 implemented (uncommitted)
+- SH2 (flutter-dev; scrutineer OK; QA not received): hub list `status='approved'` (only Meritus R2
+  changes: +41 visible); `scrutiny_hub_helpers.dart` type→form (unknown/NULL → message, no form);
+  `scrutiny_hub_data.dart` batched card lookups (inFilter, chunks of 100, '-' fallback), cached loader;
+  await form push + reload, PullToRefresh; error card; `?? false` flags; `_runSheet` single-flight
+  PDF/Xls + message; weighment Cancel pops, Print busy + "Select at least one race." + error messages,
+  sheet wrapped in own ScaffoldMessenger; `generateWeighmentSheet` returns bool (content unchanged).
+  21 tests. `category_type` is enum (karting, onemake_2w, onemake_4w, f4, touring, rally, drag), nullable.
+  User check: approved-only list; each type opens right form; NULL type → message; status refresh on
+  return + pull; card names/remarks unchanged; double-tap PDF/Xls/Print → one sheet; Cancel closes.
+- PR1 (flutter-dev; QA PASS with notes): `lib/authentication/profile_form_helpers.dart` (title initial,
+  DOB picker helpers), `lib/auth/account_delete.dart` (result enum + messages). Edit Profile waits for
+  the Firestore doc (`waitForUserLoaded`, spinner, timeout card), title from doc, DOB cancel keeps
+  value / opens at saved DOB; Create Profile DOB = picked ?? stored; support text admin@ranbolt.com;
+  `deleteUser` returns AccountDeleteResult; profile pages: busy guard, "Account deleted" + logout only
+  on success, error message + stay logged in on failure; auth2_profile stray pop removed + now goes to
+  Login. Orchestrator then fixed the delete→auto-redirect race (see tasks Resume here). 20 tests.
+  User check: 'Ms.' kept; picker cancel; F5 on edit profile; first-time create profile keeps DOB/role;
+  delete success (green, Login, app_users row kept) and failure (recent-login message, stays in).
+- Follow-ups: QA found B1 (weighment messages drawn behind the sheet → `_sheetScaffoldKey` context) and
+  B2 (web browser back never completes an awaited push → `hub_form_launcher.dart`, no await,
+  didUpdateWidget quiet reload) — fixed. Delete: router notify reset on any failed delete. Create
+  Profile: title from saved value + waits for user doc ("Try again" card, no back on that page).
+- Final: QA PASS, 430 tests, analyze 0/69/6.
+
+## 2026-11-29 — PG (6) scrutineer pages + (7) profile: review lists (no code changed)
+- Scrutineer (scrutineer agent; details in its MEMORY.md "PG review facts"): hub H1 lists `somOK=true`
+  not `status='approved'` (84 hidden) · H2 unknown category_type opens kart forms · H3 stale status after
+  a form · H4 no error branch · H5 `driverOK!` unwraps · H6 PDF/Xls no busy guard, silent null · H8 N+1
+  queries per card · H12 slate/orange colours. Sealing search SS1 cylinder `.like` + ignores year ·
+  SS4 years 2026–2031 hard-coded · SS5 2 s debounce · SS8 sealing hidden < 479 dp. Karting sealing KS1
+  null-unsafe init + 1.2 s delays · KS2 partial section saves, flag set before DB success · KS6 create:
+  double insert, only 2 Firestore event codes accepted · KS7 re-seal skips validate · KS8 signature
+  "Clear" only closes. Engine seal ES1 date-picker cancel writes `sealDate` null · ES2 Seal double submit,
+  silent upload fail · ES4 Rotax-only validators (needs meco). Seal summary SM1 counts soft-deleted seals
+  (RPC needs SQL proposal) · SM2 search with empty filters fails silently. Weighment WS1 Cancel dead ·
+  WS3 >~55 entries overflow (use MultiPage) · WS5 sheet overflows < ~715 px. 0 `showAppMessage` calls.
+- Profile (orchestrator): the nav bars open `user_profile_page`; `auth2_profile` is pushed then
+  replaced by splash at once (dead). P1 delete shows "Account Deleted" + signs out even when delete
+  failed · P2 `onUserDeleted` cloud function is empty (Firestore doc NOT deleted, contrary to decisions
+  2026-11-11) · P3 version text hard-coded · P4 support address "admin@Ranbolt" invalid. Edit Profile E1
+  title always resets to 'Mr.' · E2 date-picker cancel nulls DOB/age in Supabase · E3 fields read the
+  Firestore doc once in initState (empty on web refresh → blanks saved) · E4 no busy guard/try-catch,
+  raw SnackBars · E5 Unsplash stock avatar fallback. Create Profile C1 DOB only from picker · C2 gender
+  missing = silent return.
+- Waiting: user picks.
+
 ## 2026-11-29 — PG-JK: JK form fixes A+B+C (uncommitted; QA + rep checks PENDING)
 - flutter-dev implemented all approved items (see decisions.md 2026-11-29): J1 id guards, J2 category
   message, J3 busy guards, J4 try/catch + showAppMessage; J5 layout, J6 lock, J7 refuse approved/rejected

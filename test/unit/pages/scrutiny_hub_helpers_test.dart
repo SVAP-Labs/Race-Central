@@ -1,0 +1,222 @@
+// SH2 (2026-11-29): scrutiny hub (WithADropPage) + weighment print sheet.
+// Pure rules only — no Supabase / Firebase is called.
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:race_central/backend/supabase/supabase.dart';
+import 'package:race_central/pages/scruitneer_pages/scruitny_pages/with_a_drop_page/scrutiny_hub_data.dart';
+import 'package:race_central/pages/scruitneer_pages/scruitny_pages/with_a_drop_page/scrutiny_hub_helpers.dart';
+import 'package:race_central/pages/scruitneer_pages/weighment_print_sheet/weighment_print_helpers.dart';
+
+void main() {
+  group('driverScrutinyFormFor (H2)', () {
+    test('known types open the same forms as before', () {
+      expect(driverScrutinyFormFor('karting'), DriverScrutinyForm.kart);
+      expect(driverScrutinyFormFor('touring'), DriverScrutinyForm.adult);
+      expect(driverScrutinyFormFor('f4'), DriverScrutinyForm.adult);
+      expect(driverScrutinyFormFor('onemake_4w'), DriverScrutinyForm.adult);
+      expect(driverScrutinyFormFor('onemake_2w'), DriverScrutinyForm.twoWheel);
+    });
+
+    test('empty / unknown type opens no form', () {
+      for (final t in [null, '', ' ', 'Karting', 'KARTING', 'karting ', 'x']) {
+        expect(driverScrutinyFormFor(t), isNull, reason: 'type "$t"');
+      }
+    });
+  });
+
+  group('vehicleScrutinyFormFor (H2)', () {
+    test('known types open the same forms as before', () {
+      expect(vehicleScrutinyFormFor('touring'), VehicleScrutinyForm.touring);
+      expect(vehicleScrutinyFormFor('karting'), VehicleScrutinyForm.kart);
+      expect(vehicleScrutinyFormFor('f4'), VehicleScrutinyForm.openWheel);
+      expect(
+          vehicleScrutinyFormFor('onemake_2w'), VehicleScrutinyForm.twoWheeler);
+      expect(
+          vehicleScrutinyFormFor('onemake_4w'), VehicleScrutinyForm.onemake4w);
+    });
+
+    test('empty / unknown type no longer falls back to the kart form', () {
+      for (final t in [null, '', 'Touring', 'open_wheel', 'x']) {
+        expect(vehicleScrutinyFormFor(t), isNull, reason: 'type "$t"');
+      }
+    });
+
+    test('message text', () {
+      expect(kCategoryTypeMissingMessage,
+          'Category type not set for this category — please contact the organiser.');
+    });
+  });
+
+  group('hubText', () {
+    test("null or empty -> '-', else unchanged", () {
+      expect(hubText(null), '-');
+      expect(hubText(''), '-');
+      expect(hubText(' '), ' ');
+      expect(hubText('Asha'), 'Asha');
+    });
+  });
+
+  group('buildHubCardDetails (H8)', () {
+    test('each card gets its own name and remarks', () {
+      final details = buildHubCardDetails(
+        entries: [
+          (registrationId: 'r1', driverId: 'd1'),
+          (registrationId: 'r2', driverId: 'd2'),
+        ],
+        driverNameById: {'d1': 'Asha', 'd2': 'Ravi'},
+        driverRemarksByRegistrationId: {'r1': 'Helmet OK', 'r2': 'Gloves'},
+        vehicleRemarksByRegistrationId: {'r1': 'Seal 12', 'r2': 'Tyres'},
+      );
+      expect(details['r1']!.driverName, 'Asha');
+      expect(details['r1']!.driverRemarks, 'Helmet OK');
+      expect(details['r1']!.vehicleRemarks, 'Seal 12');
+      expect(details['r2']!.driverName, 'Ravi');
+      expect(details['r2']!.driverRemarks, 'Gloves');
+      expect(details['r2']!.vehicleRemarks, 'Tyres');
+    });
+
+    test("missing rows, null or empty values -> '-'", () {
+      final details = buildHubCardDetails(
+        entries: [
+          (registrationId: 'r1', driverId: 'd1'),
+          (registrationId: 'r2', driverId: null),
+          (registrationId: 'r3', driverId: 'gone'),
+        ],
+        driverNameById: {'d1': '', 'gone2': 'x'},
+        driverRemarksByRegistrationId: {'r1': null},
+        vehicleRemarksByRegistrationId: {'r3': ''},
+      );
+      for (final id in ['r1', 'r2', 'r3']) {
+        expect(details[id]!.driverName, '-', reason: id);
+        expect(details[id]!.driverRemarks, '-', reason: id);
+        expect(details[id]!.vehicleRemarks, '-', reason: id);
+      }
+    });
+
+    test('same driver in two entries: both cards show the name', () {
+      final details = buildHubCardDetails(
+        entries: [
+          (registrationId: 'r1', driverId: 'd1'),
+          (registrationId: 'r2', driverId: 'd1'),
+        ],
+        driverNameById: {'d1': 'Asha'},
+        driverRemarksByRegistrationId: const {},
+        vehicleRemarksByRegistrationId: const {},
+      );
+      expect(details['r1']!.driverName, 'Asha');
+      expect(details['r2']!.driverName, 'Asha');
+    });
+
+    test('entry without id is skipped', () {
+      final details = buildHubCardDetails(
+        entries: [(registrationId: null, driverId: 'd1')],
+        driverNameById: {'d1': 'Asha'},
+        driverRemarksByRegistrationId: const {},
+        vehicleRemarksByRegistrationId: const {},
+      );
+      expect(details, isEmpty);
+    });
+  });
+
+  group('ScrutinyHubData.detailsFor', () {
+    test("unknown registration -> all '-'", () {
+      const data = ScrutinyHubData([], {});
+      final d = data.detailsFor(EventRegistrationsRow({'id': 'r9'}));
+      expect(
+          [d.driverName, d.driverRemarks, d.vehicleRemarks], ['-', '-', '-']);
+    });
+
+    test('known registration -> its details', () {
+      const data = ScrutinyHubData([], {
+        'r1': HubCardDetails(driverName: 'Asha'),
+      });
+      expect(data.detailsFor(EventRegistrationsRow({'id': 'r1'})).driverName,
+          'Asha');
+    });
+  });
+
+  group('ScrutinyHubFilter', () {
+    test('equal filters are equal (cached list reused)', () {
+      const a = ScrutinyHubFilter(
+          eventId: 'e1', team: 'T', scrutineerOK: true, category: 'C');
+      const b = ScrutinyHubFilter(
+          eventId: 'e1', team: 'T', scrutineerOK: true, category: 'C');
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+    });
+
+    test('any changed filter is different (list reloaded)', () {
+      const base = ScrutinyHubFilter(eventId: 'e1');
+      expect(base == const ScrutinyHubFilter(eventId: 'e2'), isFalse);
+      expect(
+          base == const ScrutinyHubFilter(eventId: 'e1', team: 'T'), isFalse);
+      expect(
+          base == const ScrutinyHubFilter(eventId: 'e1', scrutineerOK: false),
+          isFalse);
+      expect(base == const ScrutinyHubFilter(eventId: 'e1', category: 'C'),
+          isFalse);
+    });
+  });
+
+  group('uniqueIds / chunked', () {
+    test('uniqueIds drops nulls and repeats, keeps first-seen order', () {
+      expect(uniqueIds(['b', null, 'a', 'b', 'c', null, 'a']), ['b', 'a', 'c']);
+      expect(uniqueIds(const []), isEmpty);
+    });
+
+    test('chunked splits into lists of at most size', () {
+      expect(chunked([1, 2, 3, 4, 5], 2), [
+        [1, 2],
+        [3, 4],
+        [5],
+      ]);
+      expect(chunked([1, 2], 100), [
+        [1, 2],
+      ]);
+      expect(chunked(<int>[], 3), isEmpty);
+      final big = List.generate(250, (i) => i);
+      final parts = chunked(big, 100);
+      expect(parts.map((p) => p.length), [100, 100, 50]);
+      expect(parts.expand((p) => p).toList(), big);
+    });
+  });
+
+  group('hub sources (H1, H5)', () {
+    final data = File(
+            'lib/pages/scruitneer_pages/scruitny_pages/with_a_drop_page/scrutiny_hub_data.dart')
+        .readAsStringSync();
+    final widget = File(
+            'lib/pages/scruitneer_pages/scruitny_pages/with_a_drop_page/with_a_drop_page_widget.dart')
+        .readAsStringSync();
+
+    test("list = approved entries (status 'approved'), not somOK", () {
+      expect(data, contains(".eqOrNull('status', 'approved')"));
+      expect(data, isNot(contains('somOK')));
+      expect(widget, isNot(contains('somOK')));
+    });
+
+    test('no force-unwrap of driverOK / kartOK', () {
+      expect(widget, isNot(contains('driverOK!')));
+      expect(widget, isNot(contains('kartOK!')));
+    });
+
+    test('no per-card queries left in the widget', () {
+      expect(widget, isNot(contains('querySingleRow')));
+    });
+  });
+
+  group('hasSelectedRace (WS2)', () {
+    test('nothing usable ticked -> false', () {
+      expect(hasSelectedRace(null), isFalse);
+      expect(hasSelectedRace(const []), isFalse);
+      expect(hasSelectedRace(const ['', '  ']), isFalse);
+    });
+
+    test('at least one id -> true', () {
+      expect(hasSelectedRace(const ['r1']), isTrue);
+      expect(hasSelectedRace(const ['', ' r2 ']), isTrue);
+    });
+  });
+}

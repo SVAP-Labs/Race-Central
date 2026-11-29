@@ -1,4 +1,6 @@
+import '/auth/account_delete.dart';
 import '/auth/firebase_auth/auth_util.dart';
+import '/components/app_message.dart';
 import '/authentication/support_alert/support_alert_widget.dart';
 import '/backend/schema/enums/enums.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
@@ -31,6 +33,9 @@ class UserProfilePageWidget extends StatefulWidget {
 class _UserProfilePageWidgetState extends State<UserProfilePageWidget>
     with TickerProviderStateMixin {
   late UserProfilePageModel _model;
+
+  /// Busy guard: a double tap must not run the account delete twice.
+  bool _deletingAccount = false;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -398,57 +403,83 @@ class _UserProfilePageWidgetState extends State<UserProfilePageWidget>
                         hoverColor: Colors.transparent,
                         highlightColor: Colors.transparent,
                         onTap: () async {
-                          Function() _navigate = () {};
-                          var confirmDialogResponse = await showDialog<bool>(
-                                context: context,
-                                builder: (alertDialogContext) {
-                                  return WebViewAware(
-                                    child: AlertDialog(
-                                      title: Text('Delete Account !!'),
-                                      content: Text(
-                                          'Are you sure to Delete your Account !! The action cannot be reverted and can lead to loss of  your Information !!'),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () => Navigator.pop(
-                                              alertDialogContext, false),
-                                          child: Text('Cancel'),
-                                        ),
-                                        TextButton(
-                                          onPressed: () => Navigator.pop(
-                                              alertDialogContext, true),
-                                          child: Text('Delete'),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ) ??
-                              false;
-                          if (confirmDialogResponse) {
-                            await authManager.deleteUser(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Account Deleted !!',
-                                  style: TextStyle(
-                                    color: FlutterFlowTheme.of(context)
-                                        .primaryBackground,
-                                  ),
-                                ),
-                                duration: Duration(milliseconds: 2200),
-                                backgroundColor:
-                                    FlutterFlowTheme.of(context).error,
-                              ),
-                            );
-                            GoRouter.of(context).prepareAuthEvent();
-                            await authManager.signOut();
-                            GoRouter.of(context).clearRedirectLocation();
-
-                            _navigate = () => context.goNamedAuth(
-                                Auth2LoginWidget.routeName, context.mounted);
+                          if (_deletingAccount) {
+                            return;
                           }
+                          _deletingAccount = true;
+                          try {
+                            Function() _navigate = () {};
+                            var confirmDialogResponse = await showDialog<bool>(
+                                  context: context,
+                                  builder: (alertDialogContext) {
+                                    return WebViewAware(
+                                      child: AlertDialog(
+                                        title: Text('Delete Account !!'),
+                                        content: Text(
+                                            'Are you sure to Delete your Account !! The action cannot be reverted and can lead to loss of  your Information !!'),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(
+                                                alertDialogContext, false),
+                                            child: Text('Cancel'),
+                                          ),
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(
+                                                alertDialogContext, true),
+                                            child: Text('Delete'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ) ??
+                                false;
+                            if (confirmDialogResponse) {
+                              // A successful delete signs the user out by
+                              // itself; hold the router's auth redirect so the
+                              // message and our own navigation run first.
+                              final routerAppState =
+                                  GoRouter.of(context).appState;
+                              GoRouter.of(context).prepareAuthEvent();
+                              final deleteResult =
+                                  await authManager.deleteUser(context);
+                              // Not deleted: no auth event follows, so let the
+                              // router react to auth changes again.
+                              if (deleteResult != AccountDeleteResult.deleted) {
+                                routerAppState.updateNotifyOnAuthChange(true);
+                              }
+                              if (!context.mounted) {
+                                return;
+                              }
+                              // Sign out only after Firebase confirmed the
+                              // delete; on failure stay here, logged in (P1).
+                              if (deleteResult != AccountDeleteResult.deleted) {
+                                showAppMessage(
+                                  context,
+                                  accountDeleteErrorMessage(deleteResult)!,
+                                );
+                                return;
+                              }
+                              showAppMessage(
+                                context,
+                                kAccountDeletedMessage,
+                                type: AppMessageType.success,
+                              );
+                              GoRouter.of(context).prepareAuthEvent();
+                              await authManager.signOut();
+                              if (!context.mounted) {
+                                return;
+                              }
+                              GoRouter.of(context).clearRedirectLocation();
 
-                          _navigate();
+                              _navigate = () => context.goNamedAuth(
+                                  Auth2LoginWidget.routeName, context.mounted);
+                            }
+
+                            _navigate();
+                          } finally {
+                            _deletingAccount = false;
+                          }
                         },
                         child: Row(
                           mainAxisSize: MainAxisSize.max,

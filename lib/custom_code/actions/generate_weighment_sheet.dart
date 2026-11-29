@@ -25,7 +25,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 //
 // `logoImagePath` is optional (FlutterFlow "ImagePath" argument): a bundled
 // asset path or an http(s) URL. Pass null to skip the logo.
-Future<void> generateWeighmentSheet(
+//
+// Returns true when the sheet was made and handed to the share/print dialog,
+// false when there was nothing to print (no race ticked, or none of the ticked
+// races found for the event). Errors are thrown to the caller (SH2/WS2).
+Future<bool> generateWeighmentSheet(
   String eventId,
   String? logoImagePath,
   List<String>? selectedRaceIds,
@@ -35,7 +39,7 @@ Future<void> generateWeighmentSheet(
       .where((id) => id.isNotEmpty)
       .toSet()
       .toList();
-  if (raceIds.isEmpty) return; // nothing ticked → print nothing
+  if (raceIds.isEmpty) return false; // nothing ticked → print nothing
 
   final supabase = Supabase.instance.client;
 
@@ -67,7 +71,7 @@ Future<void> generateWeighmentSheet(
       .select('id, race_name, category_id, category, race_order')
       .eq('event_id', eventId)
       .inFilter('id', raceIds);
-  if (races.isEmpty) return;
+  if (races.isEmpty) return false;
 
   final raceList = List<dynamic>.from(races)
     ..sort((a, b) {
@@ -219,6 +223,7 @@ Future<void> generateWeighmentSheet(
     bytes: bytes,
     filename: '${safeName}_weighment_sheet.pdf',
   );
+  return true;
 }
 
 String _norm(String s) => s.trim().toLowerCase();

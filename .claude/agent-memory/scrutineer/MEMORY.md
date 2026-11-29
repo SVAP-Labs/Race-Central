@@ -30,3 +30,15 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 
 ## Open
 - Printable sheet content: user will supply requirements (from 2026-11-28 onward).
+
+## PG review facts (2026-11-29)
+- Sealing screens (`sealing_search`, `karting_sealing`, `engine_seal_page`) are hidden on phone width (<479): they show `Window_small.png` "Sorry the window is Small". Sealing is tablet/desktop only today (not a user decision on record).
+- Hub lists `somOK = true` (not `status='approved'`): DB 2026-11-29 has 84 approved+somOK false (excluded) and 2 pending_submission+somOK true (shown). Weighment sheet uses `status='approved'`. Hub statuses refetch only on setState, not on return from a form.
+- Sealing DB: `sealing.unique_number` UNIQUE; enums `category_enum` Micro/Mini/Junior/Senior/All, `round_enum` R1-R6, `seal_type_enum` karting/engine/turbo/gearbox; `sealDate` is timestamp WITHOUT tz (local time written); `ks_karting_checks_data.sealing_id` FK ON DELETE CASCADE; `engine_seals` (UNIQUE event_id+seal_no) is not used by any app code. RPCs: `generate_unique_number` (FC/SC + count+1, counts deleted rows), `create_empty_ks_karting_checks_data`, `get_sealing_entries_per_team` (does not exclude `isDeleted`).
+- Create-sealing only works for the first 2 codes of Firestore `racing_control_app_support.kartingEventsCode`; event/round/year/team lists come from that Firestore doc. Unique number of first entry is hard-coded `..._FC1`.
+- Engine seal page validators are Rotax-specific ("Rotax Seal Number", "Meco Seal 1"); seal 2/3 mandatory (>=4 digits). Date picker cancel can write `sealDate` null.
+- Scrutineer pages never use `showAppMessage` (0 uses); feedback is SnackBar with warning/secondary background or bare AlertDialog.
+- `SealSummaryPageCopy` route is Sporting-only legacy (organiser) — ignore.
+- SH2 verified 2026-11-29 (OK with notes): hub form routing/params identical for the 5 known types (helpers in `scrutiny_hub_helpers.dart`); unknown/null type now shows message, no form (old: kart form fallback). `event_categories.category_type` is a PG enum `eventCategoryType` (karting, onemake_2w, onemake_4w, f4, touring, rally, drag), nullable: case/space variants impossible, but 45 of 72 categories are NULL — all older events (MECO R1-R6 etc., IAME Series R5, JK/F4 festival events). Winter Cup R1 (ends 2026-12-20) = 4x karting, fine. Any pre-fix-up event with NULL type cannot open scrutiny forms from the hub any more (data fix needed by organiser/user if those events are reopened). `rally`/`drag` enum values have no form.
+- H1 impact 2026-11-29: approved vs somOK differ only for "Meco Meritus Cup 2026 - Round 2" (41 approved, 0 somOK, past event, would become visible); all other events counts equal; Winter Cup has 8 regs, 0 approved.
+- Review results were returned to the orchestrator (not stored here); item IDs H/SS/KS/ES/SM/WS.

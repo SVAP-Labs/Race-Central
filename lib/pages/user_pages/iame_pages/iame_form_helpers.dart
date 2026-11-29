@@ -1,5 +1,55 @@
 /// IAME entry form helpers: fees (what the payment page shows as "Total
-/// Payable" and saves as `payment_amount`) and the stored emergency phone.
+/// Payable" and saves as `payment_amount`), the stored emergency phone and the
+/// view-only lock of a submitted entry.
+library;
+
+import 'package:flutter/material.dart';
+
+/// Whether the entry form is view-only: every status except
+/// `pending_submission` (and no registration row at all) locks all inputs
+/// on all six pages (user 2026-11-29).
+bool iameFormLocked(String? status) => status != 'pending_submission';
+
+/// Racing-number options for a LOCKED form. The number RPCs may not return the
+/// driver's own saved number (e.g. rejected entries, numbers outside the
+/// range, list not loaded yet), which would leave the disabled dropdown blank.
+/// Adds [saved] for display only; '0', '-' and empty mean "not picked" and are
+/// not added, so they stay blank exactly as before.
+List<String> iameLockedNumberOptions(List<String> options, String? saved) {
+  final value = saved?.trim() ?? '';
+  if (value.isEmpty || value == '0' || value == '-') return options;
+  if (options.contains(saved)) return options;
+  return [...options, saved!];
+}
+
+/// Locked radios get Material's grey disabled colours; this keeps the brand
+/// colours instead ([selected] / [unselected] = the radio's own
+/// `radioButtonColor` / `inactiveRadioButtonColor`). Not locked → [child]
+/// unchanged.
+Widget keepRadioColoursWhenLocked({
+  required bool locked,
+  required Color selected,
+  required Color unselected,
+  required Widget child,
+}) {
+  if (!locked) return child;
+  return Builder(
+    builder: (context) => Theme(
+      data: Theme.of(context).copyWith(
+        radioTheme: Theme.of(context).radioTheme.copyWith(
+              fillColor: WidgetStateProperty.resolveWith(
+                (states) => !states.contains(WidgetState.disabled)
+                    ? null
+                    : states.contains(WidgetState.selected)
+                        ? selected
+                        : unselected,
+              ),
+            ),
+      ),
+      child: child,
+    ),
+  );
+}
 
 /// Entry fee to charge: the normal entry fee before [lateFeeDate], the late
 /// entry fee from that date on (same rule as the "Entry Fee" line).

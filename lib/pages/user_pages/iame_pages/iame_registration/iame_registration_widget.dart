@@ -233,6 +233,11 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                 ? iameRegistrationEventRegistrationsRowList.first
                 : null;
 
+        // A submitted entry (status other than pending_submission, or no
+        // row) is view-only on every page (user 2026-11-29).
+        final locked =
+            iameFormLocked(iameRegistrationEventRegistrationsRow?.status);
+
         return GestureDetector(
           onTap: () {
             FocusScope.of(context).unfocus();
@@ -1346,6 +1351,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     ),
                                                                     autofocus:
                                                                         false,
+                                                                    readOnly: locked,
                                                                     enabled:
                                                                         true,
                                                                     textCapitalization:
@@ -1446,7 +1452,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       fillColor:
                                                                           FlutterFlowTheme.of(context)
                                                                               .secondaryBackground,
-                                                                      suffixIcon: _model
+                                                                      suffixIcon: !locked && _model
                                                                               .fmsciLicenseTextController!
                                                                               .text
                                                                               .isNotEmpty
@@ -2207,9 +2213,10 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                             ?.entryNumber
                                                                             ?.toString(),
                                                                       ),
-                                                                      options:
-                                                                          _model
-                                                                              .psAvailableNumber,
+                                                                      options: locked
+                                                                          ? iameLockedNumberOptions(
+                                                                              _model.psAvailableNumber, _model.no1DropDownValue)
+                                                                          : _model.psAvailableNumber,
                                                                       onChanged:
                                                                           (val) =>
                                                                               safeSetState(() => _model.no1DropDownValue = val),
@@ -2270,6 +2277,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           false,
                                                                       isSearchable:
                                                                           false,
+                                                                      disabled: locked,
                                                                       isMultiSelect:
                                                                           false,
                                                                     ),
@@ -2322,8 +2330,10 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         '-',
                                                                       ),
                                                                     ),
-                                                                    options: _model
-                                                                        .psallCategoryNumbers,
+                                                                    options: locked
+                                                                        ? iameLockedNumberOptions(
+                                                                            _model.psallCategoryNumbers, _model.no2DropDownValue)
+                                                                        : _model.psallCategoryNumbers,
                                                                     onChanged: (val) =>
                                                                         safeSetState(() =>
                                                                             _model.no2DropDownValue =
@@ -2387,6 +2397,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         false,
                                                                     isSearchable:
                                                                         false,
+                                                                    disabled: locked,
                                                                     isMultiSelect:
                                                                         false,
                                                                   ),
@@ -2968,6 +2979,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     ),
                                                                     autofocus:
                                                                         false,
+                                                                    readOnly: locked,
                                                                     enabled:
                                                                         true,
                                                                     textCapitalization:
@@ -3068,7 +3080,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       fillColor:
                                                                           FlutterFlowTheme.of(context)
                                                                               .secondaryBackground,
-                                                                      suffixIcon: _model
+                                                                      suffixIcon: !locked && _model
                                                                               .addressLaneTextController!
                                                                               .text
                                                                               .isNotEmpty
@@ -3164,6 +3176,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     ),
                                                                     autofocus:
                                                                         false,
+                                                                    readOnly: locked,
                                                                     enabled:
                                                                         true,
                                                                     textCapitalization:
@@ -3264,7 +3277,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       fillColor:
                                                                           FlutterFlowTheme.of(context)
                                                                               .secondaryBackground,
-                                                                      suffixIcon: _model
+                                                                      suffixIcon: !locked && _model
                                                                               .streetLaneTextController!
                                                                               .text
                                                                               .isNotEmpty
@@ -3360,6 +3373,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     ),
                                                                     autofocus:
                                                                         false,
+                                                                    readOnly: locked,
                                                                     enabled:
                                                                         true,
                                                                     textCapitalization:
@@ -3460,7 +3474,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       fillColor:
                                                                           FlutterFlowTheme.of(context)
                                                                               .secondaryBackground,
-                                                                      suffixIcon: _model
+                                                                      suffixIcon: !locked && _model
                                                                               .cityTextTextController!
                                                                               .text
                                                                               .isNotEmpty
@@ -3556,6 +3570,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     ),
                                                                     autofocus:
                                                                         false,
+                                                                    readOnly: locked,
                                                                     enabled:
                                                                         true,
                                                                     textCapitalization:
@@ -3658,7 +3673,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       fillColor:
                                                                           FlutterFlowTheme.of(context)
                                                                               .secondaryBackground,
-                                                                      suffixIcon: _model
+                                                                      suffixIcon: !locked && _model
                                                                               .stateTextFieldTextController!
                                                                               .text
                                                                               .isNotEmpty
@@ -3754,6 +3769,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     ),
                                                                     autofocus:
                                                                         false,
+                                                                    readOnly: locked,
                                                                     enabled:
                                                                         true,
                                                                     obscureText:
@@ -3853,7 +3869,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       fillColor:
                                                                           FlutterFlowTheme.of(context)
                                                                               .secondaryBackground,
-                                                                      suffixIcon: _model
+                                                                      suffixIcon: !locked && _model
                                                                               .zipcodeTextFieldTextController!
                                                                               .text
                                                                               .isNotEmpty
@@ -3991,6 +4007,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     false,
                                                                 isSearchable:
                                                                     false,
+                                                                disabled: locked,
                                                                 isMultiSelect:
                                                                     false,
                                                               ),
@@ -4024,6 +4041,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                               .countryTextFieldFocusNode,
                                                                       autofocus:
                                                                           false,
+                                                                      readOnly: locked,
                                                                       enabled:
                                                                           true,
                                                                       textCapitalization:
@@ -4274,6 +4292,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     ),
                                                                     autofocus:
                                                                         false,
+                                                                    readOnly: locked,
                                                                     enabled:
                                                                         true,
                                                                     textCapitalization:
@@ -4376,7 +4395,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       fillColor:
                                                                           FlutterFlowTheme.of(context)
                                                                               .secondaryBackground,
-                                                                      suffixIcon: _model
+                                                                      suffixIcon: !locked && _model
                                                                               .emergencyTextFieldTextController!
                                                                               .text
                                                                               .isNotEmpty
@@ -4472,6 +4491,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     ),
                                                                     autofocus:
                                                                         false,
+                                                                    readOnly: locked,
                                                                     enabled:
                                                                         true,
                                                                     textCapitalization:
@@ -4574,7 +4594,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       fillColor:
                                                                           FlutterFlowTheme.of(context)
                                                                               .secondaryBackground,
-                                                                      suffixIcon: _model
+                                                                      suffixIcon: !locked && _model
                                                                               .relationshipTextFieldTextController!
                                                                               .text
                                                                               .isNotEmpty
@@ -4660,6 +4680,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                             _model.textFieldFocusNode,
                                                                         autofocus:
                                                                             false,
+                                                                        readOnly: locked,
                                                                         enabled:
                                                                             true,
                                                                         obscureText:
@@ -4799,6 +4820,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         ),
                                                                         autofocus:
                                                                             false,
+                                                                        readOnly: locked,
                                                                         enabled:
                                                                             true,
                                                                         obscureText:
@@ -4877,7 +4899,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                               true,
                                                                           fillColor:
                                                                               FlutterFlowTheme.of(context).secondaryBackground,
-                                                                          suffixIcon: _model.emergencycontactTextFieldTextController1!.text.isNotEmpty
+                                                                          suffixIcon: !locked && _model.emergencycontactTextFieldTextController1!.text.isNotEmpty
                                                                               ? InkWell(
                                                                                   onTap: () async {
                                                                                     _model.emergencycontactTextFieldTextController1?.clear();
@@ -4948,6 +4970,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     ),
                                                                     autofocus:
                                                                         false,
+                                                                    readOnly: locked,
                                                                     enabled:
                                                                         true,
                                                                     obscureText:
@@ -5047,7 +5070,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       fillColor:
                                                                           FlutterFlowTheme.of(context)
                                                                               .secondaryBackground,
-                                                                      suffixIcon: _model
+                                                                      suffixIcon: !locked && _model
                                                                               .emergencycontactTextFieldTextController2!
                                                                               .text
                                                                               .isNotEmpty
@@ -5620,6 +5643,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 ),
                                                                 autofocus:
                                                                     false,
+                                                                readOnly: locked,
                                                                 enabled: true,
                                                                 textCapitalization:
                                                                     TextCapitalization
@@ -5740,7 +5764,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     Icons
                                                                         .person,
                                                                   ),
-                                                                  suffixIcon: _model
+                                                                  suffixIcon: !locked && _model
                                                                           .entrantManagerTextController!
                                                                           .text
                                                                           .isNotEmpty
@@ -5844,6 +5868,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 ),
                                                                 autofocus:
                                                                     false,
+                                                                readOnly: locked,
                                                                 enabled: true,
                                                                 obscureText:
                                                                     false,
@@ -5961,7 +5986,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     Icons
                                                                         .phone_in_talk,
                                                                   ),
-                                                                  suffixIcon: _model
+                                                                  suffixIcon: !locked && _model
                                                                           .entrantMobileTextController!
                                                                           .text
                                                                           .isNotEmpty
@@ -6057,6 +6082,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 ),
                                                                 autofocus:
                                                                     false,
+                                                                readOnly: locked,
                                                                 enabled: true,
                                                                 obscureText:
                                                                     false,
@@ -6174,7 +6200,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     Icons
                                                                         .alternate_email_outlined,
                                                                   ),
-                                                                  suffixIcon: _model
+                                                                  suffixIcon: !locked && _model
                                                                           .entrantemailTextController!
                                                                           .text
                                                                           .isNotEmpty
@@ -6263,6 +6289,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 ),
                                                                 autofocus:
                                                                     false,
+                                                                readOnly: locked,
                                                                 enabled: true,
                                                                 textCapitalization:
                                                                     TextCapitalization
@@ -6384,7 +6411,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       Icon(
                                                                     Icons.fax,
                                                                   ),
-                                                                  suffixIcon: _model
+                                                                  suffixIcon: !locked && _model
                                                                           .entrantFmsciTextController!
                                                                           .text
                                                                           .isNotEmpty
@@ -6851,9 +6878,15 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                 ),
                                               ),
                                             ),
-                                            FlutterFlowRadioButton(
+                                            keepRadioColoursWhenLocked(
+                                              locked: locked,
+                                              selected: FlutterFlowTheme.of(context).tertiary,
+                                              unselected: FlutterFlowTheme.of(context).secondaryText,
+                                              child: FlutterFlowRadioButton(
                                               options: ['Yes', 'No'].toList(),
-                                              onChanged: (val) =>
+                                              onChanged: locked
+                                                  ? null
+                                                  : (val) =>
                                                   safeSetState(() {}),
                                               controller: _model
                                                       .radioButtonValueController ??=
@@ -6932,7 +6965,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                   WrapAlignment.start,
                                               verticalAlignment:
                                                   WrapCrossAlignment.start,
-                                            ),
+                                            )),
                                             Padding(
                                               padding: EdgeInsetsDirectional
                                                   .fromSTEB(
@@ -8141,11 +8174,17 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 ),
                                                           ),
                                                         ),
-                                                        FlutterFlowRadioButton(
+                                                        keepRadioColoursWhenLocked(
+                                                          locked: locked,
+                                                          selected: FlutterFlowTheme.of(context).tertiary,
+                                                          unselected: FlutterFlowTheme.of(context).secondaryText,
+                                                          child: FlutterFlowRadioButton(
                                                           options: [
                                                             'Entry Fee - ₹ ${getCurrentTimestamp < widget.lateFeeDate! ? containerEventCategoriesRow?.entryFee : containerEventCategoriesRow?.lateEntryFee}'
                                                           ].toList(),
-                                                          onChanged: (val) =>
+                                                          onChanged: locked
+                                                              ? null
+                                                              : (val) =>
                                                               safeSetState(
                                                                   () {}),
                                                           controller: _model
@@ -8226,12 +8265,18 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                           verticalAlignment:
                                                               WrapCrossAlignment
                                                                   .start,
-                                                        ),
-                                                        FlutterFlowRadioButton(
+                                                        )),
+                                                        keepRadioColoursWhenLocked(
+                                                          locked: locked,
+                                                          selected: FlutterFlowTheme.of(context).tertiary,
+                                                          unselected: FlutterFlowTheme.of(context).secondaryText,
+                                                          child: FlutterFlowRadioButton(
                                                           options: [
                                                             'Tyre Fee - ₹ ${containerEventCategoriesRow?.tyreFee}'
                                                           ].toList(),
-                                                          onChanged: (val) =>
+                                                          onChanged: locked
+                                                              ? null
+                                                              : (val) =>
                                                               safeSetState(
                                                                   () {}),
                                                           controller: _model
@@ -8312,12 +8357,18 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                           verticalAlignment:
                                                               WrapCrossAlignment
                                                                   .start,
-                                                        ),
-                                                        FlutterFlowRadioButton(
+                                                        )),
+                                                        keepRadioColoursWhenLocked(
+                                                          locked: locked,
+                                                          selected: FlutterFlowTheme.of(context).tertiary,
+                                                          unselected: FlutterFlowTheme.of(context).secondaryText,
+                                                          child: FlutterFlowRadioButton(
                                                           options: [
                                                             'Fuel Fee - ₹ ${containerEventCategoriesRow?.fuelFee}'
                                                           ].toList(),
-                                                          onChanged: (val) =>
+                                                          onChanged: locked
+                                                              ? null
+                                                              : (val) =>
                                                               safeSetState(
                                                                   () {}),
                                                           controller: _model
@@ -8398,7 +8449,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                           verticalAlignment:
                                                               WrapCrossAlignment
                                                                   .start,
-                                                        ),
+                                                        )),
                                                         Padding(
                                                           padding:
                                                               EdgeInsetsDirectional
@@ -8746,6 +8797,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                           hidesUnderline: true,
                                                           isOverButton: false,
                                                           isSearchable: false,
+                                                          disabled: locked,
                                                           isMultiSelect: false,
                                                         ),
                                                         SelectionArea(
@@ -8879,8 +8931,9 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 ),
                                                                 size: 24.0,
                                                               ),
-                                                              onPressed:
-                                                                  () async {
+                                                              onPressed: locked
+                                                                  ? null
+                                                                  : () async {
                                                                 final _datePickedDate =
                                                                     await showDatePicker(
                                                                   context:
@@ -9029,6 +9082,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                               focusNode: _model
                                                                   .paymentRefernceFocusNode,
                                                               autofocus: false,
+                                                              readOnly: locked,
                                                               enabled: true,
                                                               textCapitalization:
                                                                   TextCapitalization
@@ -9287,9 +9341,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         .cover,
                                                                   ),
                                                                 ),
-                                                              if (iameRegistrationEventRegistrationsRow
-                                                                      ?.status !=
-                                                                  'submitted')
+                                                              if (!locked)
                                                                 Padding(
                                                                   padding: EdgeInsetsDirectional
                                                                       .fromSTEB(
@@ -9494,11 +9546,8 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                         .checkboxValue ??= true,
                                                     // Locked once submitted
                                                     // (user 2026-11-29).
-                                                    onChanged:
-                                                        iameRegistrationEventRegistrationsRow
-                                                                    ?.status ==
-                                                                'pending_submission'
-                                                            ? (newValue) async {
+                                                    onChanged: !locked
+                                                        ? (newValue) async {
                                                                 safeSetState(() =>
                                                                     _model.checkboxValue =
                                                                         newValue!);
@@ -9514,6 +9563,16 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     .of(context)
                                                                 .alternate,
                                                           )
+                                                        : null,
+                                                    // Locked: keep the brand fill, not
+                                                    // Material's disabled grey.
+                                                    fillColor: locked
+                                                        ? WidgetStateProperty.resolveWith(
+                                                            (states) => states.contains(
+                                                                    WidgetState.selected)
+                                                                ? FlutterFlowTheme.of(context)
+                                                                    .tertiary
+                                                                : null)
                                                         : null,
                                                     activeColor:
                                                         FlutterFlowTheme.of(

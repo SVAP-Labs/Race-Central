@@ -36,6 +36,9 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 - DB: trigger `event_registrations_stamp_times` is BEFORE INSERT OR UPDATE but only stamps registered_at on INSERT.
 - Winter Cup live 2026-11-28: 8 entries (Junior 5, Senior 3); `events.evenLateFeeDate` is type date.
 
+## IA1 view-only brief facts (2026-11-29, uncommitted code)
+- `iame_registration_widget.dart` (~10.1k lines) gets the row from a FutureBuilder at build top (`iameRegistrationEventRegistrationsRow`, re-queried every build). Pages 1-5 already render plain "Next" (no write) when status != pending_submission, "Save & Next" otherwise; all DB writes are only in Save/Submit buttons (no onChanged/blur writes). Declaration checkbox lock at ~9497. FlutterFlowDropDown has `disabled`; FlutterFlowRadioButton disabled via onChanged null. Page-6 upload button is hidden only when status == 'submitted' (~9290).
+
 ## Open
 - Field matrix (S0): `field-matrix.md` built 2026-11-27 (draft, 43 rows) — awaiting user sign-off and answers to
   its §9 open questions.

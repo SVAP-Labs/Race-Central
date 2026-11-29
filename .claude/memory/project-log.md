@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-29 — IA1: IAME form view-only once submitted (uncommitted; iame OK, QA PASS)
+- `locked = iameFormLocked(row?.status)` (true unless `pending_submission`; null row = locked) in
+  `iame_registration_widget.dart`: 17 text fields `readOnly` + clear-X hidden (no `enabled:false`, text
+  keeps colour); 4 dropdowns `disabled`; medical + 3 fee radios and date button inert; declaration
+  checkbox keeps `tertiary` fill when locked; radios keep colours via `keepRadioColoursWhenLocked`.
+- Bug fix: payment-proof upload button hidden for every non-pending status (was only `submitted`).
+- P2 locked number dropdowns add the saved number to options for display (`iameLockedNumberOptions`)
+  — rejected entries could show blank. Helpers in `iame_form_helpers.dart`; 12 tests in
+  `test/unit/pages/iame_form_lock_test.dart`.
+- Page 3 values come from the Firestore profile — intentional (decisions.md 2026-11-29).
+- Proof: 322 tests, analyze 0 errors / 69 warnings. Page wiring untested until S2.
+- User check (test event): submitted/approved/rejected entry → all pages read-only, numbers visible, no
+  upload button, PDF link + Next/Back + scrolling work; pending entry unchanged.
+
 ## 2026-11-29 — IAME form bottom cut-off fixed (uncommitted; QA PASS)
 - Outer non-scrolling SingleChildScrollView → Expanded; form area fixed 0.9h → Expanded (banner stays
   0.1h). Each page scrolls to its buttons; user's spacers kept. Tests: `iame_form_layout_test.dart`

@@ -2,6 +2,10 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-11-29 — IAME form page 3 (address + emergency contact) is filled from the driver's Firestore
+  profile, not the registration row. Intentional: these are personal details that don't change per
+  entry. Don't "fix" it.
+
 - 2026-11-29 — A submitted IAME entry form is view-only (all fields locked, not just the declaration).
   No banner hiding for landscape + keyboard (known limit accepted).
 

@@ -2,6 +2,21 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-11-30 — App Store: iPhone only (no iPad). Account delete removes ONLY the Firebase login; the
+  Supabase rows (app_users, registrations, results) are never deleted — needed to show race results
+  (re-confirmed by the user).
+
+- 2026-11-30 — Priorities: App Store release is TOP priority (next task). App Store code fixes A1, A2,
+  A3, A7, A8 approved. Levitas Cup (onemake_4w) has NO turbo → no turbo row on its sheet. SC2
+  homologation box (F4/Levitas) = HIGH PRIO, user's team decides; SC2 build parked until then.
+
+- 2026-11-30 — Scrutiny sheets (PDF/Excel): "Documentation OK" always ticked is correct (sheets are
+  made only for approved entries); approved vehicle → every check item ticked; Chief Scrutineer /
+  Technical Delegate boxes stay blank. JK sheets now (SC2: F4, Levitas, RE mirror their forms;
+  touring unchanged); karting sheet later (SC3, user shares the official sheet).
+- 2026-11-30 — Next target: store release. Web deployment + Play Store (app already live there) +
+  App Store (new; needs Apple review readiness: permissions text, account deletion, etc.).
+
 - 2026-11-30 — Kart U15 helmet rule: age is worked out from `app_users.dob` on today's date (the app
   writes dob on every profile save; stored `app_users.age` is never updated and often stale). Stored
   age only when there is no dob; age 0 = unknown → normal helmet list. The age shown on the form

@@ -19,6 +19,7 @@ metadata:
 - Pages calling `UserRoleSource.firestore()` (splash, Edit Profile) touch FirebaseAuth.instance -> need a source seam.
 - Pumpable: ScruitneerLandingWidget (uid '' -> []), Login/Create/Forgot (plain MaterialApp, 1200x2400), WeighmentPrintSheetWidget, vehicle/kart forms with missing ids (message page). Set `GoogleFonts.config.allowRuntimeFetching=false` and filter GoogleFonts errors.
 - Custom actions: helpers private; only `upDatePageStatesAction` pure.
+- Account delete (A3): orchestration `deleteAccountWithReauth` in `lib/auth/account_delete.dart` takes closures -> fake-testable; dialogs in `account_delete_flow.dart` pumpable; `runAccountDeleteFlow` itself touches authManager (not pumpable).
 
 ## Router / auth fakes
 - `createRouter(AppStateNotifier.instance)` builds if never mounted; call `route.redirect!` / `route.pageBuilder!` with a hand-made `GoRouterState`. Mounted mechanics: own `FFRoute(...).toRoute(notifier)` list with dummy builders. `FakeAuthUser extends BaseAuthUser`; role via `debugRoleSourceOverride`.

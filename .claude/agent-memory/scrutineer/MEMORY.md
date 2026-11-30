@@ -74,3 +74,9 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 - Signature required only when `passed == true` and neither drawn nor saved signature (vehicle forms only); un-approve never needs it. Old approved rows without signature: any re-save with Scrutiny OK still on is blocked until a signature is drawn (intended, C2c). Signature box is not behind the OK switch, so no deadlock.
 - Driver lock = `!scrutineer && row.passed == true` as loaded; Save Draft/Submit hidden. Nothing outside the forms reads `isSubmited` (hub, sheets, lists), so approving before submit is safe. Lock is per row (kart_scrutiny_check vs driver_scrutiny separately).
 - No `lib/custom_code` or `lib/backend` change today: PDF/Excel/weighment sheets unaffected.
+
+## SC2 sheet spec 2026-11-30
+- Spec for touring/F4/1M4W/2W scrutiny sheets is in `printable-sheets.md`. User rules for all sheets: Documentation OK always ticked, passed=true -> all items ticked, Chief Scrutineer/Technical Delegate blank.
+- Touring sheet reads chk_* by column position, labels do not match the Touring form's items per column (only #21). Harmless while passed=true.
+- F4/1M4W/2W forms' homologation/make is ONE field -> `chassis_make`; Touring has a second dropdown (swapped engine) -> `spare_engine_shared_with`. 1M4W turbo switch never persisted. 2W vehicle form saves only make, chassis, engine no, engine seal + chks (ballast box shown, not saved). 2W driver columns fixed (DS14).
+- Excel action is a hard-coded A1:L49 grid, same mapping as the PDF; needs computed rows to support per-type layouts.

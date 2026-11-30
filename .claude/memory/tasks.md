@@ -16,7 +16,15 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   (`kDriverSignatureRequiredMessage`). **Open:** C5 check lists (organisers). Look-only: some locked driver checkboxes/switches look enabled (ui-designer later).
 - **2026-11-30 user:** driver + kart scrutiny forms and profile page DONE (user). Now: scrutiny list
   page (WithADropPage) compact layout — downloads → card header menu, one-row pinned filters. Done; user checks in app.
-- **Next:** MECO entry form, then event info pages.
+- **NEW TARGET (user 2026-11-30): store release** — web + Play Store (already live, update) + App
+  Store (first submission). RL1 audit DONE → `.claude/memory/release-checklist.md` (code items await
+  user OK; user items: keystore, versionCode, privacy policy, demo logins, iPad). SC2 JK sheets: spec
+  in scrutineer/printable-sheets.md; PARKED until the user's team decides the homologation box (HIGH
+  PRIO); Levitas: no turbo row. Still open: Q3 NULL type→touring, Q4 2W labels, Q5 headers, touring
+  ticks fix.
+- **DOING 2026-11-30 (TOP): App Store fixes** A1/A2/A7/A8 (release-platform), A3 delete account
+  (flutter-dev). Open for user: iPad (A9), keystore + versionCode, privacy policy, demo logins.
+- **Later:** MECO entry form, event info pages.
 
 ## Previous handoff (2026-11-29, session ended on token limit)
 - **FIRST on resume: PG (9) driver scrutiny forms — only `qa-reviewer` still to (re-)run** (update maps
@@ -152,6 +160,8 @@ Testing writes to production: use only the E5 test accounts/event, never real dr
 | B6 | Rejected entries must not be resubmittable (user 2026-11-27). IAME shows Submit on a `rejected` entry (sets it back to `submitted`); MECO reachable by direct URL; check JK. Block Submit/edit when status is `rejected` | flutter-dev → championship agents verify → qa-reviewer | TODO |
 | UP1 | One shared upload component for image + PDF, used across the whole app (uniform look and behaviour: pick, preview, replace, remove, cancel keeps previous file). Storage targets stay as today per form (JK ID proof → Firebase Storage) | ui-designer + flutter-dev → qa-reviewer | TODO (user plans it) |
 | F1 | Next year: category age/weight limit checks; OK-Junior tyre text; store IAME medical answer (new column — SQL proposal); migrate JK ID proof from Firebase Storage | — | DEFERRED (user, 2026-11-27) |
+| SC2 | Scrutiny PDF/Excel per JK category (user 2026-11-30): today one Touring-Car template prints for every category. Touring stays as is; F4, Levitas (onemake_4w), RE 2W get a sheet that mirrors their form (labels = what the form records, check list = the form's own items). Spec by scrutineer in `printable-sheets.md` | scrutineer → flutter-dev → jk-championship + scrutineer verify → qa-reviewer | DOING |
+| SC3 | **WORK POINT (user 2026-11-30): Karting scrutiny sheet (MECO/IAME)** — kart entries still print the touring template (wrong labels, 22 touring item names against 17 kart checks). User will share the official karting sheet later; then spec + build like SC2 | user → scrutineer → flutter-dev | TODO (waiting for the karting sheet) |
 | SC1 | Printable scrutiny sheets: record required content per sheet / championship in `.claude/agent-memory/scrutineer/printable-sheets.md`, then gap list vs. current PDF/Excel/weighment output → code tasks | user supplies details → scrutineer → flutter-dev | TODO (waiting for user's details) |
 | S1 | Target layout: `lib/core/` (router, theme, auth, supabase client), `lib/features/<feature>/{data,ui}`, `lib/shared/widgets/`; move files without logic changes, one feature per step | flutter-dev | TODO (after T1) |
 | S2 | Repository per domain (registration, scrutiny, sealing, weighment, events/results) replacing the 163 direct `XxxTable()` calls in 44 widget files | supabase-data + flutter-dev | TODO (after S1) |

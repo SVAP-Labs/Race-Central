@@ -1,6 +1,5 @@
-import '/auth/account_delete.dart';
+import '/auth/account_delete_flow.dart';
 import '/auth/firebase_auth/auth_util.dart';
-import '/components/app_message.dart';
 import '/authentication/support_alert/support_alert_widget.dart';
 import '/flutter_flow/flutter_flow_animations.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -388,73 +387,9 @@ class _Auth2ProfileWidgetState extends State<Auth2ProfileWidget>
                           }
                           _deletingAccount = true;
                           try {
-                            var confirmDialogResponse = await showDialog<bool>(
-                                  context: context,
-                                  builder: (alertDialogContext) {
-                                    return WebViewAware(
-                                      child: AlertDialog(
-                                        title: Text('Delete Account !!'),
-                                        content: Text(
-                                            'Are you sure to Delete your Account !! The Action cannot be Reverted and can lead to Loss of Your Information !!'),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () => Navigator.pop(
-                                                alertDialogContext, false),
-                                            child: Text('Cancel'),
-                                          ),
-                                          TextButton(
-                                            onPressed: () => Navigator.pop(
-                                                alertDialogContext, true),
-                                            child: Text('Delete'),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                ) ??
-                                false;
-                            // Cancel just closes the dialog (it used to pop this
-                            // page as well).
-                            if (confirmDialogResponse) {
-                              // A successful delete signs the user out by
-                              // itself; hold the router's auth redirect so the
-                              // message and our own navigation run first.
-                              final routerAppState =
-                                  GoRouter.of(context).appState;
-                              GoRouter.of(context).prepareAuthEvent();
-                              final deleteResult =
-                                  await authManager.deleteUser(context);
-                              // Not deleted: no auth event follows, so let the
-                              // router react to auth changes again.
-                              if (deleteResult != AccountDeleteResult.deleted) {
-                                routerAppState.updateNotifyOnAuthChange(true);
-                              }
-                              if (!context.mounted) {
-                                return;
-                              }
-                              // Sign out only after Firebase confirmed the
-                              // delete; on failure stay here, logged in (P1).
-                              if (deleteResult != AccountDeleteResult.deleted) {
-                                showAppMessage(
-                                  context,
-                                  accountDeleteErrorMessage(deleteResult)!,
-                                );
-                                return;
-                              }
-                              showAppMessage(
-                                context,
-                                kAccountDeletedMessage,
-                                type: AppMessageType.success,
-                              );
-                              GoRouter.of(context).prepareAuthEvent();
-                              await authManager.signOut();
-                              if (!context.mounted) {
-                                return;
-                              }
-                              GoRouter.of(context).clearRedirectLocation();
-                              context.goNamedAuth(
-                                  Auth2LoginWidget.routeName, context.mounted);
-                            }
+                            // Shared Delete Account flow (A3): confirm, delete,
+                            // re-authenticate with the password if needed.
+                            await runAccountDeleteFlow(context);
                           } finally {
                             _deletingAccount = false;
                           }

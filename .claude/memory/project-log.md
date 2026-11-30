@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-30 — App Store fixes A1/A2/A3/A7/A8 (uncommitted)
+- release-platform: Info.plist camera/photo texts with reasons; 3 NSLocation keys + Podfile
+  PERMISSION_LOCATION + unused locationPermission removed; ITSAppUsesNonExemptEncryption=false;
+  PrivacyInfo.xcprivacy no tracking + collected types (Name, Email, Phone, OtherUserContactInfo, Health
+  = blood group, Photos, OtherUserContent, UserID, PerformanceData). web + apk debug build OK.
+- flutter-dev A3: `lib/auth/account_delete_flow.dart` (shared confirm + password dialogs), kept-records
+  text, in-flow re-auth for password users then one retry; tests. QA PASS (528 tests, analyze 0/39/6).
+- User: verify on Mac (pod install, Archive → Privacy Report, prompts); test delete re-auth on web/APK.
+
 ## 2026-11-30 — Scrutiny list (WithADropPage) compact layout (uncommitted)
 - User: per-card "Download Xls / Download PDF" row wasted space; wants more drivers per screen.
 - Orchestrator: downloads → download icon menu in the card header ("Scrutiny sheet (PDF)/(Excel)",

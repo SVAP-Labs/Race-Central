@@ -1,0 +1,53 @@
+# Store release checklist (RL1 audit, release-platform, 2026-11-30)
+
+Target (user 2026-11-30): web + Play Store (update the live app) + App Store (first submission).
+Build proof 2026-11-30: `flutter build web --release` OK; `flutter build apk --release` OK but signed
+with the DEBUG key (not uploadable). iOS not built (Mac).
+
+## Code / config changes (agents, after user OK; iOS items verified on the Mac)
+| ID | Item | Status |
+|---|---|---|
+| A1 | Info.plist camera/photo texts say WHY (profile photo, registration documents, engine seal photos) | DONE 2026-11-30 (verify on Mac) |
+| A2 | Remove unused location: 3 NSLocation* keys (Info.plist), `PERMISSION_LOCATION=1` in ios/Podfile, `locationPermission` in permissions_util.dart | DONE 2026-11-30 (verify on Mac) |
+| A3 | Delete Account: dialog says which records are kept (Supabase app_users / registrations / results) + how to request full erasure; re-authenticate in-flow instead of "sign in again" error | DONE 2026-11-30 (QA PASS; user tests reauth on web/APK) |
+| A7 | PrivacyInfo.xcprivacy: NSPrivacyTracking=false, NSPrivacyCollectedDataTypes, missing required-reason APIs (check Xcode Privacy Report) | DONE 2026-11-30 (verify on Mac) |
+| A8 | Info.plist `ITSAppUsesNonExemptEncryption=false` | DONE 2026-11-30 (verify on Mac) |
+| A9 | iPhone-only (user 2026-11-30): TARGETED_DEVICE_FAMILY=1 (3 configs), ~ipad orientations removed | DONE 2026-11-30 (verify on Mac) |
+| B1 | android/app/build.gradle release uses `signingConfigs.debug` → `signingConfigs.release` + guard (needs key.properties + upload keystore from user) | BLOCKED on user |
+| B2 | pubspec version `1.0.3+1` → build number above the live Play versionCode | BLOCKED on user |
+| B4 | AndroidManifest: drop WRITE_EXTERNAL_STORAGE + requestLegacyExternalStorage; camera `required=false`; check 16 KB page size; upload an .aab | TODO |
+| N | Nice: remove unused sign_in_with_apple / google_sign_in / webviewx_plus; KGP warning | later |
+
+Facts: Sign in with Apple NOT required (only email/password login is shown; Google sign-in code
+unused — if a Google button is ever added, Apple sign-in becomes mandatory). Entitlements empty
+(correct). targetSdk 36 / minSdk 24 OK. iOS target 15.0. Icons OK (1024 RGB, no alpha).
+applicationId / bundle id `com.mycompany.racecontrol` (matches Firebase; keep). Payments are for
+real-world events → no in-app purchase (guideline 3.1.3(e)); say so in review notes.
+
+## User only
+1. Play upload keystore (or Play Console upload-key reset) + current live versionCode.
+2. Privacy policy (https://ranbolt.com/RaceCentral_PrivacyPolicy): data collected, records kept after
+   account deletion + why + how long + erasure contact; account-deletion page URL (Play); support URL.
+3. App Review demo logins (Driver + Scrutineer) + a visible test event.
+4. Apple Developer: app record for the bundle id, signing team in Xcode, App Privacy label, age
+   rating, screenshots; iPad decision (A9).
+5. Play Data safety form; web hosting decision (D3) + Firebase Auth authorized domain.
+
+## Data safety / App Privacy draft
+Name, e-mail, phone/address/DOB/blood group/emergency contact (confirm fields), profile photo +
+uploaded documents, signatures, payment proof — all linked to the user, shared with the event
+organiser, for account/registration/safety. Firebase Performance diagnostics. No location, no ads,
+no tracking, encrypted in transit, deletion available (with the kept-records note).
+
+## RL2 (2026-11-30) edits done, verify on the Mac
+A1/A2/A7/A8 applied (Info.plist, Podfile, PrivacyInfo.xcprivacy, permissions_util.dart). Privacy manifest declares
+Name, Email, Phone, OtherUserContactInfo, Health (blood group, conservative), PhotosorVideos, OtherUserContent,
+UserID, PerformanceData; all linked, no tracking. Mac: `pod install`, Archive, Product > Archive > Generate Privacy
+Report, compare with App Store Connect App Privacy answers; add DiskSpace/SystemBootTime reasons only if Xcode warns.
+
+## Apple 2.1 "Information Needed" (first submission, 2026-11-30)
+Apple asked for: device screen recording (launch → register/login/delete, permission prompts), tested
+devices + iOS, app description/audience, access instructions + demo logins (each role), external
+services, regional differences, regulated-industry docs. Answers + recording script:
+`docs/store/app-review-notes.md`. Privacy policy draft: `docs/store/privacy-policy.md` (user posts on
+ranbolt.com; fill [ ] placeholders, retention period).

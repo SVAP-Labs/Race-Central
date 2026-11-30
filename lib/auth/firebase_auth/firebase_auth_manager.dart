@@ -83,6 +83,35 @@ class FirebaseAuthManager extends AuthManager
     }
   }
 
+  /// True when the signed-in user has an email/password login, so a
+  /// `requires-recent-login` delete can be fixed by re-entering the password
+  /// (A3, 2026-11-30).
+  bool get currentUserHasPasswordLogin =>
+      FirebaseAuth.instance.currentUser?.providerData
+          .any((info) => info.providerId == EmailAuthProvider.PROVIDER_ID) ??
+      false;
+
+  /// Re-authenticates the signed-in user with their email + [password]
+  /// (A3, 2026-11-30). Shows no message itself.
+  Future<AccountReauthResult> reauthenticateWithPassword(
+      String password) async {
+    final user = FirebaseAuth.instance.currentUser;
+    final email = user?.email;
+    if (user == null || email == null || email.isEmpty) {
+      return AccountReauthResult.failed;
+    }
+    try {
+      await user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: email, password: password),
+      );
+      return AccountReauthResult.ok;
+    } on FirebaseAuthException catch (e) {
+      return accountReauthFailureFromCode(e.code);
+    } catch (_) {
+      return AccountReauthResult.failed;
+    }
+  }
+
   @override
   Future updateEmail({
     required String email,

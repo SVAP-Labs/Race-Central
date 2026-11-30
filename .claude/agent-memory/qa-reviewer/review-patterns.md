@@ -26,6 +26,7 @@ Recurring problems seen in reviews; check for them on every similar change.
 - `prepareAuthEvent()` only right before a real auth call (else it swallows the next auth change).
 - Email trimming consistent across Login/Create/Forgot.
 - Firebase `user.delete()` signs out itself -> router redirects before code after `await` runs: guard with `context.mounted`.
+- Hold/release of `notifyOnAuthChange`: router `update()` is fed by `authStateChanges()` only (fires on uid change, NOT on reauth/token refresh) and resets the flag to true after every event. So a hold must be set right before the call that changes uid and released manually on failure (A3 per-attempt hold in `account_delete_flow.dart`, 2026-11-30). A second signOut after delete emits no event -> flag stays false until next login (pre-existing, harmless: login calls prepareAuthEvent itself).
 
 ## Layout / look
 - FF `Row(min) > Builder` children get unbounded width: return `Flexible` from the Builder.

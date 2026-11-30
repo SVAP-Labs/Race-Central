@@ -80,3 +80,18 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
   per-category flags; prefer them over category names/types.
 - DB 2026-11-29 (Racing events): flags consistent with types; 9 legacy rows have NULL category_type and
   all flags false (incl. old RE rows) — they get the team page today.
+
+## PG (8b) vehicle scrutiny verify (2026-11-29, uncommitted diff)
+- Driver Save Draft/Submit writes (KartScrutinyCheck + EventRegistrations updates) key-for-key identical to HEAD in
+  touring/F4/1M4W/2W; only change `scrutinised_at` `.toUtc()` and 2W Submit no longer writes spare_engine_number.
+- F4 + 1M4W prefill (`get_allowed_cars_for_category` first row: make, cc, min_weight) now fills only empty/"null" fields;
+  touring does not use the RPC (calculateMinimumWeight). Check lists: F4 16, touring 22, Levitas 22, RE 2W 22 own list.
+- Lists: F4 has no Roll bar padding/window film/windscreen/towing/door/firewall/extinguisher items (open wheel);
+  `chk_transponder` hard-coded false in F4 (DB column reused: chk_chain_guard/ballast_fix/seat_mount carry other items).
+
+## PG (9) driver scrutiny verify (2026-11-29, uncommitted diff) — OK with notes
+- Adult (f4/touring/1M4W) driver writes key-for-key same as HEAD except: Submit no `created_at`; `scrutinised_at` UTC (via
+  `driverScrutineerResultData`, driver_scrutiny_helpers.dart); `isScrutineerOK` = kartOK && driverOK (same logic). 8 required standards unchanged
+  (helmet, FHR, overalls, balaclava, undergarments, gloves, shoes, socks) but now one message.
+- 2W (RE): `twoWheelGearData` writes each field to its own column in Draft/Submit/Approvals; prefill reads the same columns. Old RE rows still
+  hold swapped values (serial cols = standard text, gloves = shoes text), shown as-is in the form until re-saved.

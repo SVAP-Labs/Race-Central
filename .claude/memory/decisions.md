@@ -2,6 +2,44 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-11-30 — Kart U15 helmet rule: age is worked out from `app_users.dob` on today's date (the app
+  writes dob on every profile save; stored `app_users.age` is never updated and often stale). Stored
+  age only when there is no dob; age 0 = unknown → normal helmet list. The age shown on the form
+  uses the same rule. PG (9) unasked visuals KEPT (focus border brand blue, bigger checkboxes).
+- 2026-11-30 — Scrutiny form rules (all 8 vehicle/kart/driver forms): C2a scrutineer MAY approve before
+  the driver submits (scrutineers often fill it themselves) — no block. C2b unticked items allowed;
+  add a "Check all" button that ticks every check item. C2c scrutineer signature MANDATORY to approve.
+  C3 remarks stay mandatory before the Scrutiny OK switch (no change). C4 once approved (row `passed`
+  = true) the driver can't modify anything, submitted or not; the scrutineer can still change
+  anything. DS20 NO change: two-wheeler driver Submit stays not mandatory (car keeps its 8). C2c
+  applies to the 5 vehicle forms (`kart_scrutiny_check.scruitneerSign`); on the 3 driver forms the
+  DRIVER's signature (`driver_scrutiny.driverSignature`, drawn on the scrutineer's device at scrutiny)
+  is "very very mandatory" before approving (user 2026-11-30). Normal save with OK off: no signature. C5 check
+  lists: still open (organisers).
+- 2026-11-30 — Scrutiny has NO reject state (C1/K14/DS16): an entry is pending or approved, only
+  approved may race. Don't build a reject state for scrutiny forms.
+
+- 2026-11-29 — VC1 column migration NOT now (user): run the coming events (1 IAME, 2 JK next month)
+  on the current column mapping; migrate after them, when the prefill copy from previous events no
+  longer matters (`prefill_vehicle_scrutiny_details` copies old columns within a championship +
+  category; `prefill_driver_gear` copies gear from the driver's latest record). PDF/Excel must then
+  be updated to the proper columns. Old 2W driver rows with wrong serials: not a problem, no cleanup.
+  PG (9) driver scrutiny: A+B+D go ahead; DS13 duplicate gear check NOT added to kart/2W (adult stays
+  as today); DS14 2W driver form writes each field to its own column (new data only).
+
+- 2026-11-29 — PG (8): user keeps the new kart form visuals (red error borders on missing fields after
+  Submit, outlined Save Draft, full-width Save Scrutiny Check). User wants V7 (vehicle fields such as
+  turbo seal, default/min weight, CC saved into columns meant for other data) FIXED: first a full
+  field→column list (task VC1), then a plan.
+
+- 2026-11-29 — PG (8) vehicle + kart scrutiny forms: user approved groups A (safety, behaviour-neutral),
+  B (behaviour-changing bug fixes) and D (look/consistency). B as proposed: V1 hub passes
+  driverScrutinyID to one-make 4W + forms refuse to load/save when a needed id is null; K3/V8 "Scrutiny
+  OK" value seeded from the saved row; V4 F4/1M4W allowed-car prefill only fills EMPTY fields (no
+  overwrite, never "null", no delay); V6 2W stops writing spare_engine_number from the hidden field;
+  K6 scrutinised_at written as UTC (existing rows not corrected). C (reject state, pass gates, remarks
+  gate, read-only, check lists) NOT decided yet — keep current behaviour there. V7 column reuse stays.
+
 - 2026-11-29 (handover answers) — Past events with NULL `event_categories.category_type` are ignored:
   focus is current/future events only; the hub's "Category type not set" message there is accepted.
   Create Profile: title (salutation, saved to Firestore `title`) starts from the saved value like Edit

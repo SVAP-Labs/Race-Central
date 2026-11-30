@@ -219,4 +219,52 @@ void main() {
       expect(hasSelectedRace(const ['', ' r2 ']), isTrue);
     });
   });
+
+  group('compact list layout (2026-11-30)', () {
+    final widget = File(
+            'lib/pages/scruitneer_pages/scruitny_pages/with_a_drop_page/with_a_drop_page_widget.dart')
+        .readAsStringSync();
+
+    test('filter labels: ALL shown by name, value unchanged', () {
+      expect(hubFilterLabels(['ALL', 'Team A'], kAllTeamsLabel),
+          ['All teams', 'Team A']);
+      expect(hubFilterLabels(['ALL'], kAllCategoriesLabel), ['All categories']);
+      expect(hubFilterLabels(const [], kAllTeamsLabel), isEmpty);
+    });
+
+    test('entry count line', () {
+      expect(entryCountLabel(null), 'Entries: -');
+      expect(entryCountLabel(0), '0 entries');
+      expect(entryCountLabel(1), '1 entry');
+      expect(entryCountLabel(41), '41 entries');
+    });
+
+    test('downloads moved from a card row into the header menu', () {
+      expect(widget, isNot(contains("'Download Xls")));
+      expect(widget, isNot(contains("'Download PDF")));
+      expect(widget, contains('_sheetMenu(driverListItem)'));
+      expect(widget, contains('actions.generateScrutinySheetPdf(id)'));
+      expect(widget, contains('actions.generateScrutinySheetExcel(id)'));
+      // Still one sheet at a time.
+      expect(widget, contains('_runSheet('));
+    });
+
+    test('filters pinned above the list, one ListView (no shrinkWrap)', () {
+      final body = widget.substring(widget.indexOf('body: Column('));
+      expect(body.indexOf('_filterBar(context)'),
+          lessThan(body.indexOf('PullToRefresh(')));
+      expect(widget, isNot(contains('shrinkWrap: true')));
+      expect(widget, contains('BackButtonOverrider'));
+      // Header row flexes (no fixed 0.4 * width name box / Spacer): fits 360 px.
+      expect(widget, isNot(contains('width * 0.4')));
+      expect(widget, isNot(contains('const Spacer()')));
+    });
+
+    test('filters keep the same values (ALL = no filter)', () {
+      expect(widget, contains("_model.psSelectedTeam = null"));
+      expect(widget, contains("_model.psCategory = null"));
+      expect(widget, contains("_model.psSelectedStatus = null"));
+      expect(widget, contains("['ALL', 'TRUE', 'FALSE']"));
+    });
+  });
 }

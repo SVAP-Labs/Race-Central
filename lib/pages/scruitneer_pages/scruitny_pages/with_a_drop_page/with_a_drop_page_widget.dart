@@ -2,7 +2,6 @@ import '/backend/supabase/supabase.dart';
 import '/components/app_empty_state.dart';
 import '/components/app_message.dart';
 import '/components/pull_to_refresh.dart';
-import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_styled_border.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -230,7 +229,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
   }
 
   /// Vehicle Scrutiny button: opens the form for the category type with the
-  /// same parameters as before; unknown or empty type → message, no form
+  /// same parameters as before (one-make 4W now also gets driverScrutinyID); unknown or empty type → message, no form
   /// (H2, it used to fall back to the kart form). Reloads on return (H3).
   Future<void> _openVehicleScrutiny(EventRegistrationsRow entry) =>
       _openForm(() => _vehicleScrutinyTarget(entry));
@@ -268,55 +267,23 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
       category?.isTurboAllowed,
       ParamType.bool,
     );
-    final (String routeName, Map<String, String?> params) = switch (form) {
-      VehicleScrutinyForm.touring => (
-          TouringVehicleScrutinyWidget.routeName,
-          {
-            'kartScrutinyID': kartScrutinyID,
-            'eventRegistrationID': eventRegistrationID,
-            'category': categoryParam,
-            'driverScrutinyID': driverScrutinyID,
-            'isTurboAllowed': isTurboAllowed,
-          },
-        ),
-      VehicleScrutinyForm.kart => (
-          KartScrutinycheckWidget.routeName,
-          {
-            'kartScrutinyID': kartScrutinyID,
-            'eventRegistrationID': eventRegistrationID,
-            'driverScrutinyID': driverScrutinyID,
-            'category': categoryParam,
-          },
-        ),
-      VehicleScrutinyForm.openWheel => (
-          OpenWheelVehicleScrutinyWidget.routeName,
-          {
-            'kartScrutinyID': kartScrutinyID,
-            'eventRegistrationID': eventRegistrationID,
-            'category': categoryParam,
-            'driverScrutinyID': driverScrutinyID,
-          },
-        ),
-      VehicleScrutinyForm.twoWheeler => (
-          TwoWheelerScrutinyWidget.routeName,
-          {
-            'kartScrutinyID': kartScrutinyID,
-            'eventRegistrationID': eventRegistrationID,
-            'category': categoryParam,
-            'driverScrutinyID': driverScrutinyID,
-          },
-        ),
-      // No driverScrutinyID for the one-make 4W form (as before).
-      VehicleScrutinyForm.onemake4w => (
-          Onemake4WScrutinyFormWidget.routeName,
-          {
-            'kartScrutinyID': kartScrutinyID,
-            'eventRegistrationID': eventRegistrationID,
-            'category': categoryParam,
-            'isTurboAllowed': isTurboAllowed,
-          },
-        ),
+    final routeName = switch (form) {
+      VehicleScrutinyForm.touring => TouringVehicleScrutinyWidget.routeName,
+      VehicleScrutinyForm.kart => KartScrutinycheckWidget.routeName,
+      VehicleScrutinyForm.openWheel => OpenWheelVehicleScrutinyWidget.routeName,
+      VehicleScrutinyForm.twoWheeler => TwoWheelerScrutinyWidget.routeName,
+      VehicleScrutinyForm.onemake4w => Onemake4WScrutinyFormWidget.routeName,
     };
+    // Same parameters as before, plus driverScrutinyID for the one-make 4W
+    // form (V1, PG 8b): see vehicleScrutinyRouteParams.
+    final params = vehicleScrutinyRouteParams(
+      form,
+      kartScrutinyID: kartScrutinyID,
+      eventRegistrationID: eventRegistrationID,
+      category: categoryParam,
+      driverScrutinyID: driverScrutinyID,
+      isTurboAllowed: isTurboAllowed,
+    );
     return (routeName, params.withoutNulls);
   }
 
@@ -354,6 +321,285 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
         message: 'Check your connection, then pull down to try again.',
       );
 
+  /// Entry whose scrutiny sheet is being made (its menu shows a spinner).
+  String? _sheetEntryId;
+
+  /// Scrutiny sheet of one entry from the card's download menu (it used to
+  /// be a full-width "Download Xls / Download PDF" row on every card).
+  Future<void> _downloadSheet(
+      EventRegistrationsRow entry, ScrutinySheetKind kind) async {
+    final id = entry.id;
+    if (id == null || _model.sheetBusy) {
+      return;
+    }
+    safeSetState(() => _sheetEntryId = id);
+    try {
+      switch (kind) {
+        case ScrutinySheetKind.pdf:
+          await _runSheet(
+            () => actions.generateScrutinySheetPdf(id),
+            (file) => _model.scrutinyPDF = file,
+            "Couldn't create the PDF sheet. Please try again.",
+          );
+        case ScrutinySheetKind.excel:
+          await _runSheet(
+            () => actions.generateScrutinySheetExcel(id),
+            (file) => _model.scruitnyexcel = file,
+            "Couldn't create the Excel sheet. Please try again.",
+          );
+      }
+    } finally {
+      if (mounted) {
+        safeSetState(() => _sheetEntryId = null);
+      }
+    }
+  }
+
+  /// Download menu on the card header: PDF / Excel scrutiny sheet.
+  Widget _sheetMenu(EventRegistrationsRow entry) {
+    final theme = FlutterFlowTheme.of(context);
+    if (_sheetEntryId == entry.id) {
+      return SizedBox(
+        width: 40.0,
+        height: 40.0,
+        child: Center(
+          child: SizedBox(
+            width: 18.0,
+            height: 18.0,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.0,
+              color: theme.info,
+            ),
+          ),
+        ),
+      );
+    }
+    Widget item(IconData icon, Color color, String label) => Row(
+          children: [
+            Icon(icon, color: color, size: 20.0),
+            const SizedBox(width: 12.0),
+            Text(label, style: theme.bodyMedium),
+          ],
+        );
+    return SizedBox(
+      width: 40.0,
+      height: 40.0,
+      child: PopupMenuButton<ScrutinySheetKind>(
+        tooltip: kScrutinySheetMenuTooltip,
+        padding: EdgeInsets.zero,
+        color: theme.secondaryBackground,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12.0),
+        ),
+        icon: Icon(
+          Icons.download_rounded,
+          color: theme.info,
+          size: 22.0,
+        ),
+        onSelected: (kind) => _downloadSheet(entry, kind),
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: ScrutinySheetKind.pdf,
+            child: item(Icons.picture_as_pdf_outlined, theme.error,
+                kScrutinySheetPdfLabel),
+          ),
+          PopupMenuItem(
+            value: ScrutinySheetKind.excel,
+            child: item(Icons.table_chart_outlined, theme.success,
+                kScrutinySheetExcelLabel),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One compact filter dropdown (all three look the same).
+  Widget _filterDropdown({
+    required FormFieldController<String> controller,
+    required List<String> options,
+    required List<String> optionLabels,
+    required String hint,
+    required void Function(String?) onChanged,
+  }) {
+    final theme = FlutterFlowTheme.of(context);
+    return FlutterFlowDropDown<String>(
+      controller: controller,
+      options: options,
+      optionLabels: optionLabels,
+      onChanged: onChanged,
+      width: double.infinity,
+      height: 44.0,
+      textStyle: theme.bodyMedium.override(
+        font: GoogleFonts.inter(
+          fontWeight: theme.bodyMedium.fontWeight,
+          fontStyle: theme.bodyMedium.fontStyle,
+        ),
+        fontSize: 13.0,
+        letterSpacing: 0.0,
+        fontWeight: theme.bodyMedium.fontWeight,
+        fontStyle: theme.bodyMedium.fontStyle,
+      ),
+      hintText: hint,
+      icon: Icon(
+        Icons.keyboard_arrow_down_rounded,
+        color: theme.secondaryText,
+        size: 20.0,
+      ),
+      fillColor: theme.secondaryBackground,
+      elevation: 2.0,
+      borderColor: theme.alternate,
+      borderWidth: 1.0,
+      borderRadius: 8.0,
+      margin: const EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 4.0, 0.0),
+      hidesUnderline: true,
+      isOverButton: false,
+      isSearchable: false,
+      isMultiSelect: false,
+    );
+  }
+
+  /// Filters in one row, pinned above the list: Team (only when the
+  /// championship has teams), Category, Status. Same filter values as
+  /// before ('ALL' = no filter).
+  Widget _filterBar(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    return Container(
+      color: theme.secondaryBackground,
+      padding: const EdgeInsets.fromLTRB(10.0, 8.0, 10.0, 8.0),
+      child: FutureBuilder<List<ChampionshipTeamsRow>>(
+        future: _model.teamsFuture ??= ChampionshipTeamsTable().queryRows(
+          queryFn: (q) => q.eqOrNull(
+            'chship_id',
+            widget.champshipID,
+          ),
+        ),
+        builder: (context, teamsSnapshot) {
+          final teamNames = (teamsSnapshot.data ?? const [])
+              .map((e) => e.teamName)
+              .toList();
+          final teamOptions = functions.addAllToDropdown(teamNames, 'ALL')!;
+          return FutureBuilder<List<EventCategoriesRow>>(
+            future: _model.categoriesFuture ??= EventCategoriesTable()
+                .queryRows(
+                  queryFn: (q) => q
+                      .eqOrNull(
+                        'event_id',
+                        widget.eventID,
+                      )
+                      .order('category_order', ascending: true),
+                ),
+            builder: (context, categoriesSnapshot) {
+              final categoryOptions = functions.addAllToDropdown(
+                  (categoriesSnapshot.data ?? const [])
+                      .map((e) => e.categoryName)
+                      .toList(),
+                  'ALL')!;
+              return Row(
+                children: [
+                  if (teamNames.isNotEmpty)
+                    Expanded(
+                      flex: 3,
+                      child: _filterDropdown(
+                        controller: _model.teamDropdownValueController ??=
+                            FormFieldController<String>(
+                          _model.teamDropdownValue ??= 'ALL',
+                        ),
+                        options: teamOptions,
+                        optionLabels:
+                            hubFilterLabels(teamOptions, kAllTeamsLabel),
+                        hint: 'Team',
+                        onChanged: (val) async {
+                          safeSetState(() => _model.teamDropdownValue = val);
+                          _model.psSelectedTeam = _model.teamDropdownValue;
+                          safeSetState(() {});
+                          if (_model.psSelectedTeam == 'ALL') {
+                            _model.psSelectedTeam = null;
+                            safeSetState(() {});
+                          }
+                        },
+                      ),
+                    ),
+                  Expanded(
+                    flex: 4,
+                    child: _filterDropdown(
+                      controller: _model.categoryDropDownValueController ??=
+                          FormFieldController<String>(
+                        _model.categoryDropDownValue ??= 'ALL',
+                      ),
+                      options: categoryOptions,
+                      optionLabels: hubFilterLabels(
+                          categoryOptions, kAllCategoriesLabel),
+                      hint: 'Category',
+                      onChanged: (val) async {
+                        safeSetState(
+                            () => _model.categoryDropDownValue = val);
+                        if (_model.categoryDropDownValue == 'ALL') {
+                          _model.psCategory = null;
+                          safeSetState(() {});
+                        } else {
+                          _model.psCategory = _model.categoryDropDownValue;
+                          safeSetState(() {});
+                        }
+                      },
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: _filterDropdown(
+                      controller: _model.statusDropdownValueController ??=
+                          FormFieldController<String>(
+                        _model.statusDropdownValue ??= 'ALL',
+                      ),
+                      options: List<String>.from(['ALL', 'TRUE', 'FALSE']),
+                      optionLabels: [kAnyStatusLabel, 'OK', 'Pending'],
+                      hint: 'Status',
+                      onChanged: (val) async {
+                        safeSetState(() => _model.statusDropdownValue = val);
+                        if (_model.statusDropdownValue == 'ALL') {
+                          _model.psSelectedStatus = null;
+                          safeSetState(() {});
+                        } else {
+                          _model.psSelectedStatus =
+                              _model.statusDropdownValue == 'TRUE'
+                                  ? true
+                                  : false;
+                          safeSetState(() {});
+                        }
+                      },
+                    ),
+                  ),
+                ].divide(const SizedBox(width: 8.0)),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  /// "41 entries" line at the top of the list.
+  Widget _entryCount(BuildContext context, ScrutinyHubData? hubData) {
+    final theme = FlutterFlowTheme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 8.0),
+      child: Text(
+        hubData == null
+            ? entryCountLabel(null)
+            : entryCountLabel(hubData.entries.length),
+        style: theme.labelMedium.override(
+          font: GoogleFonts.inter(
+            fontWeight: FontWeight.w600,
+            fontStyle: theme.labelMedium.fontStyle,
+          ),
+          color: theme.secondaryText,
+          letterSpacing: 0.0,
+          fontWeight: FontWeight.w600,
+          fontStyle: theme.labelMedium.fontStyle,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<ScrutinyHubData>(
@@ -378,8 +624,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
         // Null when the list could not be loaded (H4): the page still shows
         // its filters and an error card that can be pulled to retry.
         final hubData = snapshot.data;
-        List<EventRegistrationsRow> withADropPageEventRegistrationsRowList =
-            hubData?.entries ?? [];
+        final driverList = hubData?.entries ?? <EventRegistrationsRow>[];
 
         return GestureDetector(
           onTap: () {
@@ -432,538 +677,65 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
               centerTitle: true,
               elevation: 0.0,
             ),
-            // Pull down to reload (also with a mouse on web), H3.
-            body: PullToRefresh(
-              onRefresh: _refreshPage,
-              child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: MediaQuery.sizeOf(context).width * 1.0,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.rectangle,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.all(4.0),
-                              child: Container(
-                                child: Padding(
-                                  padding: EdgeInsetsDirectional.fromSTEB(
-                                      0.0, 0.0, 0.0, 5.0),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.start,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.center,
-                                        children: [
-                                          FutureBuilder<
-                                              List<ChampionshipTeamsRow>>(
-                                            future: _model.teamsFuture ??=
-                                                ChampionshipTeamsTable()
-                                                .queryRows(
-                                              queryFn: (q) => q.eqOrNull(
-                                                'chship_id',
-                                                widget.champshipID,
-                                              ),
-                                            ),
-                                            builder: (context, snapshot) {
-                                              // Customize what your widget looks like when it's loading.
-                                              if (!snapshot.hasData) {
-                                                return Center(
-                                                  child: SizedBox(
-                                                    width: 40.0,
-                                                    height: 40.0,
-                                                    child: SpinKitWave(
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primary,
-                                                      size: 40.0,
-                                                    ),
-                                                  ),
-                                                );
-                                              }
-                                              List<ChampionshipTeamsRow>
-                                                  teamDropdownChampionshipTeamsRowList =
-                                                  snapshot.data!;
+            body: Column(
+              children: [
+                // Filters stay on screen while the list scrolls.
+                _filterBar(context),
+                Container(
+                  height: 1.0,
+                  color: FlutterFlowTheme.of(context).alternate,
+                ),
+                Expanded(
+                  // Pull down to reload (also with a mouse on web), H3.
+                  child: PullToRefresh(
+                    onRefresh: _refreshPage,
+                    child: ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding:
+                          const EdgeInsets.fromLTRB(10.0, 10.0, 10.0, 80.0),
+                      itemCount: hubData == null ? 2 : driverList.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return _entryCount(context, hubData);
+                        }
+                        if (hubData == null) {
+                          return _listLoadError();
+                        }
+                        return _entryCard(
+                            context, driverList[index - 1], hubData);
+                      },
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 1.0,
+                  height: 1.0,
+                  child: custom_widgets.BackButtonOverrider(
+                    width: 1.0,
+                    height: 1.0,
+                    onBack: () async {
+                      context.goNamed(ScruitneerLandingWidget.routeName);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
-                                              return FlutterFlowDropDown<
-                                                  String>(
-                                                controller: _model
-                                                        .teamDropdownValueController ??=
-                                                    FormFieldController<String>(
-                                                  _model.teamDropdownValue ??=
-                                                      'ALL',
-                                                ),
-                                                options: functions.addAllToDropdown(
-                                                    teamDropdownChampionshipTeamsRowList
-                                                        .map((e) => e.teamName)
-                                                        .toList(),
-                                                    'ALL')!,
-                                                onChanged: (val) async {
-                                                  safeSetState(() => _model
-                                                      .teamDropdownValue = val);
-                                                  _model.psSelectedTeam =
-                                                      _model.teamDropdownValue;
-                                                  safeSetState(() {});
-                                                  if (_model.psSelectedTeam ==
-                                                      'ALL') {
-                                                    _model.psSelectedTeam =
-                                                        null;
-                                                    safeSetState(() {});
-                                                  }
-                                                },
-                                                width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
-                                                        0.5,
-                                                height: 30.0,
-                                                textStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .bodyMedium
-                                                        .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                          lineHeight: 1.4,
-                                                        ),
-                                                hintText: 'Team',
-                                                icon: Icon(
-                                                  Icons
-                                                      .keyboard_arrow_down_rounded,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .secondaryText,
-                                                  size: 24.0,
-                                                ),
-                                                fillColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryBackground,
-                                                elevation: 2.0,
-                                                borderColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .alternate,
-                                                borderWidth: 1.0,
-                                                borderRadius: 16.0,
-                                                margin: EdgeInsetsDirectional
-                                                    .fromSTEB(
-                                                        10.0, 0.0, 10.0, 0.0),
-                                                hidesUnderline: true,
-                                                isOverButton: false,
-                                                isSearchable: false,
-                                                isMultiSelect: false,
-                                              );
-                                            },
-                                          ),
-                                        ].divide(SizedBox(width: 20.0)),
-                                      ),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.max,
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          FutureBuilder<
-                                              List<EventCategoriesRow>>(
-                                            future: _model
-                                                    .categoriesFuture ??=
-                                                EventCategoriesTable()
-                                                .queryRows(
-                                              queryFn: (q) => q
-                                                  .eqOrNull(
-                                                    'event_id',
-                                                    widget.eventID,
-                                                  )
-                                                  .order('category_order',
-                                                      ascending: true),
-                                            ),
-                                            builder: (context, snapshot) {
-                                              // Customize what your widget looks like when it's loading.
-                                              if (!snapshot.hasData) {
-                                                return Center(
-                                                  child: SizedBox(
-                                                    width: 40.0,
-                                                    height: 40.0,
-                                                    child: SpinKitWave(
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primary,
-                                                      size: 40.0,
-                                                    ),
-                                                  ),
-                                                );
-                                              }
-                                              List<EventCategoriesRow>
-                                                  categoryDropDownEventCategoriesRowList =
-                                                  snapshot.data!;
-
-                                              return FlutterFlowDropDown<
-                                                  String>(
-                                                controller: _model
-                                                        .categoryDropDownValueController ??=
-                                                    FormFieldController<String>(
-                                                        null),
-                                                options: functions.addAllToDropdown(
-                                                    categoryDropDownEventCategoriesRowList
-                                                        .map((e) =>
-                                                            e.categoryName)
-                                                        .toList(),
-                                                    'ALL')!,
-                                                onChanged: (val) async {
-                                                  safeSetState(() => _model
-                                                          .categoryDropDownValue =
-                                                      val);
-                                                  if (_model
-                                                          .categoryDropDownValue ==
-                                                      'ALL') {
-                                                    _model.psCategory = null;
-                                                    safeSetState(() {});
-                                                  } else {
-                                                    _model.psCategory = _model
-                                                        .categoryDropDownValue;
-                                                    safeSetState(() {});
-                                                  }
-                                                },
-                                                width: 200.0,
-                                                height: 30.0,
-                                                textStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .bodyMedium
-                                                        .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
-                                                hintText: 'All Categories',
-                                                icon: Icon(
-                                                  Icons
-                                                      .keyboard_arrow_down_rounded,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .secondaryText,
-                                                  size: 24.0,
-                                                ),
-                                                fillColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryBackground,
-                                                elevation: 2.0,
-                                                borderColor: Colors.transparent,
-                                                borderWidth: 0.0,
-                                                borderRadius: 16.0,
-                                                margin: EdgeInsetsDirectional
-                                                    .fromSTEB(
-                                                        12.0, 0.0, 12.0, 0.0),
-                                                hidesUnderline: true,
-                                                isOverButton: false,
-                                                isSearchable: false,
-                                                isMultiSelect: false,
-                                              );
-                                            },
-                                          ),
-                                          Padding(
-                                            padding:
-                                                EdgeInsetsDirectional.fromSTEB(
-                                                    0.0, 0.0, 5.0, 0.0),
-                                            child: FlutterFlowDropDown<String>(
-                                              controller: _model
-                                                      .statusDropdownValueController ??=
-                                                  FormFieldController<String>(
-                                                _model.statusDropdownValue ??=
-                                                    'ALL',
-                                              ),
-                                              options: List<String>.from(
-                                                  ['ALL', 'TRUE', 'FALSE']),
-                                              optionLabels: [
-                                                'ALL',
-                                                'OK',
-                                                'Pending'
-                                              ],
-                                              onChanged: (val) async {
-                                                safeSetState(() => _model
-                                                    .statusDropdownValue = val);
-                                                if (_model
-                                                        .statusDropdownValue ==
-                                                    'ALL') {
-                                                  _model.psSelectedStatus =
-                                                      null;
-                                                  safeSetState(() {});
-                                                } else {
-                                                  _model.psSelectedStatus =
-                                                      _model.statusDropdownValue ==
-                                                              'TRUE'
-                                                          ? true
-                                                          : false;
-                                                  safeSetState(() {});
-                                                }
-                                              },
-                                              width: MediaQuery.sizeOf(context)
-                                                      .width *
-                                                  0.25,
-                                              height: 30.0,
-                                              textStyle:
-                                                  FlutterFlowTheme.of(context)
-                                                      .bodyMedium
-                                                      .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
-                                                        letterSpacing: 0.0,
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .bodyMedium
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .bodyMedium
-                                                                .fontStyle,
-                                                        lineHeight: 1.4,
-                                                      ),
-                                              hintText: 'NOK',
-                                              icon: Icon(
-                                                Icons
-                                                    .keyboard_arrow_down_rounded,
-                                                color:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryText,
-                                                size: 24.0,
-                                              ),
-                                              fillColor:
-                                                  FlutterFlowTheme.of(context)
-                                                      .secondaryBackground,
-                                              elevation: 2.0,
-                                              borderColor:
-                                                  FlutterFlowTheme.of(context)
-                                                      .alternate,
-                                              borderWidth: 1.0,
-                                              borderRadius: 16.0,
-                                              margin: EdgeInsetsDirectional
-                                                  .fromSTEB(
-                                                      16.0, 0.0, 16.0, 0.0),
-                                              hidesUnderline: true,
-                                              isOverButton: false,
-                                              isSearchable: false,
-                                              isMultiSelect: false,
-                                            ),
-                                          ),
-                                        ].divide(SizedBox(width: 10.0)),
-                                      ),
-                                    ].divide(SizedBox(height: 8.0)),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Container(
-                              height: 1.0,
-                              decoration: BoxDecoration(
-                                color: FlutterFlowTheme.of(context).alternate,
-                                shape: BoxShape.rectangle,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SingleChildScrollView(
-                        primary: false,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.start,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.all(10.0),
-                              child: Container(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      decoration: BoxDecoration(),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.start,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Padding(
-                                            padding:
-                                                EdgeInsetsDirectional.fromSTEB(
-                                                    0.0, 0.0, 10.0, 8.0),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment
-                                                      .spaceBetween,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.center,
-                                              children: [
-                                                Text(
-                                                  'Total Entries',
-                                                  style: FlutterFlowTheme.of(
-                                                          context)
-                                                      .titleSmall
-                                                      .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontStyle,
-                                                        ),
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .secondaryText,
-                                                        letterSpacing: 0.0,
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleSmall
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleSmall
-                                                                .fontStyle,
-                                                      ),
-                                                ),
-                                                Text(
-                                                  hubData == null
-                                                      ? '-'
-                                                      : withADropPageEventRegistrationsRowList
-                                                          .length
-                                                          .toString(),
-                                                  style: FlutterFlowTheme.of(
-                                                          context)
-                                                      .bodyMedium
-                                                      .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
-                                                        letterSpacing: 0.0,
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .bodyMedium
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .bodyMedium
-                                                                .fontStyle,
-                                                      ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          Builder(
-                                            builder: (context) {
-                                              if (hubData == null) {
-                                                return _listLoadError();
-                                              }
-                                              final driverList =
-                                                  withADropPageEventRegistrationsRowList
-                                                      .toList();
-
-                                              return ListView.builder(
-                                                padding: EdgeInsets.zero,
-                                                primary: false,
-                                                shrinkWrap: true,
-                                                scrollDirection: Axis.vertical,
-                                                itemCount: driverList.length,
-                                                itemBuilder:
-                                                    (context, driverListIndex) {
-                                                  final driverListItem =
-                                                      driverList[
-                                                          driverListIndex];
-                                                  // Name + remarks, loaded with the list (H8).
-                                                  final cardDetails = hubData
-                                                      .detailsFor(driverListItem);
-                                                  return Padding(
+  /// One entry card: number, name, team, status, Driver / Vehicle Scrutiny
+  /// buttons, remarks; the scrutiny sheet downloads are in the header menu.
+  Widget _entryCard(
+    BuildContext context,
+    EventRegistrationsRow driverListItem,
+    ScrutinyHubData hubData,
+  ) {
+    // Name + remarks, loaded with the list (H8).
+    final cardDetails = hubData.detailsFor(driverListItem);
+    return Padding(
                                                     padding:
                                                         EdgeInsetsDirectional
                                                             .fromSTEB(0.0, 0.0,
@@ -1043,7 +815,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                         crossAxisAlignment:
                                                                             CrossAxisAlignment.center,
                                                                         children: [
-                                                                          Row(
+                                                                          Expanded(child: Row(
                                                                             mainAxisSize:
                                                                                 MainAxisSize.max,
                                                                             children:
@@ -1093,12 +865,11 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                                   ),
                                                                                 ),
                                                                               ),
-                                                                              Column(
+                                                                              Expanded(child: Column(
                                                                                 mainAxisSize: MainAxisSize.max,
                                                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                                                 children: [
                                                                                   Container(
-                                                                                    width: MediaQuery.sizeOf(context).width * 0.4,
                                                                                     decoration: BoxDecoration(),
                                                                                     child: Text(
                                                                                       cardDetails.driverName,
@@ -1131,11 +902,14 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                                           fontWeight: FontWeight.normal,
                                                                                           fontStyle: FlutterFlowTheme.of(context).bodySmall.fontStyle,
                                                                                         ),
+                                                                                    maxLines: 1,
+                                                                                    overflow: TextOverflow.ellipsis,
                                                                                   ),
                                                                                 ],
-                                                                              ),
+                                                                              )),
                                                                             ].divide(SizedBox(width: 10.0)),
-                                                                          ),
+                                                                          )),
+                                                                          const SizedBox(width: 8.0),
                                                                           Builder(
                                                                             builder:
                                                                                 (context) {
@@ -1200,6 +974,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                               }
                                                                             },
                                                                           ),
+                                                                          _sheetMenu(driverListItem),
                                                                         ],
                                                                       ),
                                                                     ),
@@ -1566,186 +1341,10 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                 ],
                                                               ),
                                                             ),
-                                                            Padding(
-                                                              padding:
-                                                                  EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          0.0,
-                                                                          10.0,
-                                                                          0.0,
-                                                                          0.0),
-                                                              child: Row(
-                                                                mainAxisSize:
-                                                                    MainAxisSize
-                                                                        .max,
-                                                                mainAxisAlignment:
-                                                                    (FFMainAxisAlignment
-                                                                            .spaceEvenly)
-                                                                        .flutterValue,
-                                                                crossAxisAlignment:
-                                                                    (FFCrossAxisAlignment
-                                                                            .end)
-                                                                        .flutterValue,
-                                                                textBaseline:
-                                                                    TextBaseline
-                                                                        .alphabetic,
-                                                                children: [
-                                                                  FFButtonWidget(
-                                                                    onPressed:
-                                                                        () async {
-                                                                      await _runSheet(
-                                                                        () => actions.generateScrutinySheetExcel(driverListItem.id!),
-                                                                        (file) => _model.scruitnyexcel = file,
-                                                                        "Couldn't create the Excel sheet. Please try again.",
-                                                                      );
-                                                                    },
-                                                                    text:
-                                                                        'Download Xls ',
-                                                                    options:
-                                                                        FFButtonOptions(
-                                                                      height:
-                                                                          20.0,
-                                                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                                                          16.0,
-                                                                          0.0,
-                                                                          16.0,
-                                                                          0.0),
-                                                                      iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                                                          0.0,
-                                                                          0.0,
-                                                                          0.0,
-                                                                          0.0),
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                      textStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .titleSmall
-                                                                          .override(
-                                                                            font:
-                                                                                GoogleFonts.interTight(
-                                                                              fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
-                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                            ),
-                                                                            color:
-                                                                                FlutterFlowTheme.of(context).primaryText,
-                                                                            letterSpacing:
-                                                                                0.0,
-                                                                            fontWeight:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontWeight,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                      elevation:
-                                                                          0.0,
-                                                                      borderRadius:
-                                                                          BorderRadius.circular(
-                                                                              8.0),
-                                                                    ),
-                                                                  ),
-                                                                  FFButtonWidget(
-                                                                    onPressed:
-                                                                        () async {
-                                                                      await _runSheet(
-                                                                        () => actions.generateScrutinySheetPdf(driverListItem.id!),
-                                                                        (file) => _model.scrutinyPDF = file,
-                                                                        "Couldn't create the PDF sheet. Please try again.",
-                                                                      );
-                                                                    },
-                                                                    text:
-                                                                        'Download PDF ',
-                                                                    options:
-                                                                        FFButtonOptions(
-                                                                      height:
-                                                                          20.0,
-                                                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                                                          16.0,
-                                                                          0.0,
-                                                                          16.0,
-                                                                          0.0),
-                                                                      iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                                                          0.0,
-                                                                          0.0,
-                                                                          0.0,
-                                                                          0.0),
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .alternate,
-                                                                      textStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .titleSmall
-                                                                          .override(
-                                                                            font:
-                                                                                GoogleFonts.interTight(
-                                                                              fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
-                                                                              fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                            ),
-                                                                            color:
-                                                                                FlutterFlowTheme.of(context).primaryText,
-                                                                            letterSpacing:
-                                                                                0.0,
-                                                                            fontWeight:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontWeight,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                          ),
-                                                                      elevation:
-                                                                          0.0,
-                                                                      borderRadius:
-                                                                          BorderRadius.circular(
-                                                                              8.0),
-                                                                    ),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            ),
                                                           ],
                                                         ),
                                                       ),
                                                     ),
                                                   );
-                                                },
-                                              );
-                                            },
-                                          ),
-                                        ].divide(SizedBox(height: 8.0)),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Align(
-                        alignment: AlignmentDirectional(0.0, 0.0),
-                        child: Container(
-                          width: 100.0,
-                          height: 100.0,
-                          decoration: BoxDecoration(),
-                        ),
-                      ),
-                      Container(
-                        width: 1.0,
-                        height: 1.0,
-                        child: custom_widgets.BackButtonOverrider(
-                          width: 1.0,
-                          height: 1.0,
-                          onBack: () async {
-                            context.goNamed(ScruitneerLandingWidget.routeName);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            ),
-          ),
-        );
-      },
-    );
   }
 }

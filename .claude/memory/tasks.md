@@ -4,7 +4,43 @@ Single source for "what's next". Read this first when resuming work. Update it w
 added, started, finished or decided. Status: `DECIDE` (needs user decision) · `TODO` · `DOING` ·
 `DONE (date)` · `DEFERRED`. Owner = agent that does the work; `qa-reviewer` reviews every code task.
 
-## ▶ Resume here (state at end of 2026-11-29)
+## ▶ Resume here (2026-11-30)
+- **Done 2026-11-30:** kart U15 helmet age now from `app_users.dob` (`ageOnDate`/`kartDriverAge` in
+  driver_scrutiny_helpers.dart, form `_ageOf`; stored age only without dob, 0 = unknown); PG (9)
+  visuals kept; no reject state (decisions.md 2026-11-30). QA PASS with notes (490 tests, analyze 0/39/6). User: app check-list for PG (9) in project-log.
+- **DONE 2026-11-30: scrutiny form rules** (decisions.md): Check all (8 forms), scrutineer signature
+  required only when saving with Scrutiny OK on (5 vehicle forms), driver locked once approved
+  (scrutineer never). scrutineer OK, QA PASS (504 tests, analyze 0/39/6). 1M4W NULL isSubmited crash
+  fixed. User checks in the app (check-list in project-log 2026-11-30).
+- **Done 2026-11-30:** driver forms: approving needs the driver signature
+  (`kDriverSignatureRequiredMessage`). **Open:** C5 check lists (organisers). Look-only: some locked driver checkboxes/switches look enabled (ui-designer later).
+- **2026-11-30 user:** driver + kart scrutiny forms and profile page DONE (user). Now: scrutiny list
+  page (WithADropPage) compact layout — downloads → card header menu, one-row pinned filters. Done; user checks in app.
+- **Next:** MECO entry form, then event info pages.
+
+## Previous handoff (2026-11-29, session ended on token limit)
+- **FIRST on resume: PG (9) driver scrutiny forms — only `qa-reviewer` still to (re-)run** (update maps
+  vs HEAD, kart U15 values for age <15 / >=15 / null, adult duplicate-gear path, busy/mounted, helper
+  move didn't change vehicle forms; 484 tests / analyze 0/39/6 by developer). Already received
+  2026-11-29: scrutineer OK, jk OK, iame OK (all 8 Winter Cup drivers have app_users.age), meco OK
+  with notes. Then give the user the app check-list (project-log "PG (9) ... implemented") + ask OK
+  for unasked visuals (focus border teal → blue, bigger checkboxes).
+- **User decision (from meco):** `app_users.age` is a STORED integer this app never writes; 93 of 333
+  users with a dob have a stale age, 15 cross the U15 line (14 shown U15 though now 15+), 8 have age 0
+  (→ U15), 35 no age. Option: derive kart U15 from `app_users.dob` instead (behaviour change).
+- **Note for the user:** old RE 2W rows show standard text in serial boxes / shoes text in gloves until
+  re-saved (expected, DS14); unknown age + driver had only a U15 helmet → could save null (scrutineer
+  note 2, low).
+- **PG (8) vehicle + kart scrutiny forms: DONE, QA PASS** (scrutineer + jk OK). User checks in the app
+  (check-list in project-log "PG (8) ... implemented"). Kart visuals kept (user).
+- **Open for the user (vehicle + driver forms, C rules):** C1 reject state, C2 pass gates (pass before
+  submit / unticked items / no signature), C3 remarks→OK-switch gate, C4 read-only after submit/pass,
+  C5 check lists (F4 has no fire extinguisher — ask organiser), DS20 per-form required standards (2W
+  none).
+- **VC1 column migration DEFERRED** until after the next events (1 IAME + 2 JK next month); full map
+  in `.claude/memory/vc1-column-map.md`; then also PDF/Excel to proper columns + prefill triggers.
+- **Next after PG (9): MECO entry form** (old frame / bottom cut-off, no step header), then event info
+  pages.
 - **2026-11-29 (end): SH2 (scrutiny hub + weighment) and PR1 (profile + Create Profile follow-up)
   DONE, QA PASS (430 tests, analyze 0/69/6). User checks in the app — check-lists in project-log
   2026-11-29 "SH2 + PR1 implemented". User: no "Log out" button on the Create Profile error card (Try again
@@ -106,6 +142,7 @@ Testing writes to production: use only the E5 test accounts/event, never real dr
 | OA1 | Scrutineer home shows only public events of organisers the user is linked to in `organiser_users` with role `scrutiny` (`lib/backend/supabase/scrutineer_access.dart`). Final design 2026-11-27 — Firebase role alone decides who is a scrutineer; no temporary scrutineers, no date window. **Before deploying:** organisers must link the 6 of 7 current scrutineers (+ test Scrutineer login) as `scrutiny`, and their `app_users.firebase_uid` must be set | flutter-dev → qa-reviewer | DONE (2026-11-27, QA PASS); awaiting user check + data links |
 | SH2 | Scrutiny hub + weighment (user picks 2026-11-29): H1 list by `status='approved'`; H2 unknown category_type → message, no form; H3 refresh after returning from a form; H8 fewer per-card queries (same output); H6 PDF/Xls double-tap guard + message on failure; WS1 Cancel closes; WS2 Print guard + messages; hub/weighment messages → showAppMessage | flutter-dev → scrutineer verifies → qa-reviewer | DONE (2026-11-29; scrutineer OK, QA PASS) — user checks in app |
 | PR1 | Profile (user picks 2026-11-29): E1 title loads saved value; E2 DOB picker cancel keeps DOB, opens at saved DOB; E3 form waits for the Firestore profile before filling; C1 Create Profile keeps saved DOB; support address admin@ranbolt.com; P1 delete: "Account deleted" + logout only after Firebase confirms, else error message and stay logged in | flutter-dev → qa-reviewer | DONE (2026-11-29, QA PASS; + Create Profile title/wait-for-doc) — user checks in app |
+| VC1 | Vehicle scrutiny column misuse (user 2026-11-29): F4/touring/Levitas/2W/kart save fields into columns meant for other data (CC→exhaust_Rotax_No, min weight→exhaust_org_seal, turbo→spare_engine_shared, …). Step 1 full field→column list + readers + plan; step 2 user approves; code + SQL proposal (supabase/proposed/, user applies) | supabase-data → flutter-dev → qa-reviewer | DEFERRED (user 2026-11-29): after the next events (1 IAME + 2 JK); analysis in `.claude/memory/vc1-column-map.md`; then also PDF/Excel |
 | SL1 | Sealing pages review items (parked by user 2026-11-29): SS1–SS11, KS1–KS14, ES1–ES9, SM1–SM6 — see project-log 2026-11-29 + scrutineer MEMORY.md | — | DEFERRED |
 | SH1 | Scrutineer home: middle nav tab becomes the history page; its current content moves to another icon | ui-designer + flutter-dev | TODO (later, user) |
 | B4 | IAME `payment_amount` hard-coded `'29200'`: must be entry fee (or late entry fee after `evenLateFeeDate`) + tyre fee + fuel fee, per category. Organiser web app reads it | flutter-dev → iame-championship verifies → qa-reviewer | TODO |

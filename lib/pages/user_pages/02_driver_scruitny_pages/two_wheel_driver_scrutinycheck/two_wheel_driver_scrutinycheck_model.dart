@@ -11,15 +11,9 @@ class TwoWheelDriverScrutinycheckModel
 
   String? psSignature;
 
-  int? psDriverAge;
-
   ///  State fields for stateful widgets in this page.
 
   final formKey = GlobalKey<FormState>();
-  // Stores action output result for [Backend Call - Query Rows] action in twoWheel_driverScrutinycheck widget.
-  List<EventRegistrationsRow>? eventRegRow;
-  // Stores action output result for [Backend Call - Query Rows] action in twoWheel_driverScrutinycheck widget.
-  List<AppUsersRow>? appUserAge;
   // State field(s) for HelmetCheckbox widget.
   bool? helmetCheckboxValue;
   // State field(s) for helmetStandard widget.
@@ -86,22 +80,10 @@ class TwoWheelDriverScrutinycheckModel
       remarksTextFieldTextControllerValidator;
   // State field(s) for WorkSwitchListTile widget.
   bool? workSwitchListTileValue;
-  // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
-  List<DriverScrutinyRow>? aOVDriverScrSave;
   // Stores action output result for [Validate Form] action in Button widget.
   bool? formValidate;
-  // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
-  List<DriverScrutinyRow>? aOVDriverScrSubmit;
-  // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
-  List<DriverScrutinyRow>? aOVScruitneerApproval;
-  // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
-  List<EventRegistrationsRow>? aOVDriverOK;
   // Stores action output result for [Backend Call - Query Rows] action in Button widget.
   List<EventRegistrationsRow>? queriedOKNOK;
-  // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
-  List<EventRegistrationsRow>? aOFinalOK;
-  // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
-  List<EventRegistrationsRow>? aOFinalNOK;
 
   @override
   void initState(BuildContext context) {}

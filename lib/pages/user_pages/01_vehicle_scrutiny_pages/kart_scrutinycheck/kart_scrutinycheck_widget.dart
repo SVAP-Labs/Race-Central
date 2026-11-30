@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/schema/enums/enums.dart';
 import '/backend/supabase/supabase.dart';
+import '/components/app_empty_state.dart';
+import '/components/app_message.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
@@ -14,14 +18,23 @@ import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:webviewx_plus/webviewx_plus.dart';
+import '/pages/user_pages/registration_form_helpers.dart'
+    show hasMatchId, kRegistrationSaveFailedMessage;
+import '/pages/user_pages/scrutiny_form_helpers.dart'
+    show
+        kScrutineerSignatureRequiredMessage,
+        scrutineerSignatureMissingForApproval,
+        scrutinyLockedForDriver,
+        showDriverScrutinyActions,
+        ScrutinyCheckAllButton,
+        ScrutinyApprovedNotice;
+import 'kart_scrutiny_helpers.dart';
 import 'kart_scrutinycheck_model.dart';
 export 'kart_scrutinycheck_model.dart';
 
-/// Create a page called Kart Scrutiny Check with two containers with the
-/// first container containing in a two column table format the following data
-/// entry fields - chassis make, chassis number, main engine number, main
-/// engine seal number, spare engine number, spare engine seal number, sharing
-/// of spare engine with , ballast weight.
+/// Kart scrutiny form, used by both roles: the driver fills the kart details
+/// (Save Draft / Submit for Scrutiny), the scrutineer runs the check list and
+/// saves the result (Save Scrutiny Check).
 class KartScrutinycheckWidget extends StatefulWidget {
   const KartScrutinycheckWidget({
     super.key,
@@ -92,17 +105,506 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
     super.dispose();
   }
 
+  /// Both ids are present, so queries and updates keep their filter
+  /// (`eqOrNull('id', null)` drops it).
+  bool get _idsPresent => kartScrutinyIdsPresent(
+        widget.kartScrutinyID,
+        widget.eventRegistrationID,
+      );
+
+  /// Queries the kart scrutiny row. Seeds the "Scrutiny OK" value from the
+  /// saved row, so a re-save keeps it even while the switch is hidden (K3).
+  Future<List<KartScrutinyCheckRow>> _queryKartRow() async {
+    final rows = await KartScrutinyCheckTable().querySingleRow(
+      queryFn: (q) => q.eqOrNull(
+        'id',
+        widget.kartScrutinyID,
+      ),
+    );
+    if (rows.isNotEmpty) {
+      _model.scrutinyOKValue ??= rows.first.passed ?? false;
+    }
+    return rows;
+  }
+
+  /// Re-reads the kart row after a save (the page used to re-query on every
+  /// rebuild; the passed colour, banner and buttons depend on it) (K9).
+  void _refreshKartRow() {
+    _model.kartRowFuture = _queryKartRow();
+    safeSetState(() {});
+  }
+
+  /// The entry's registration row, queried once (K9).
+  Future<List<EventRegistrationsRow>> _registrationFuture() =>
+      _model.registrationRowFuture ??= EventRegistrationsTable().querySingleRow(
+        queryFn: (q) => q.eqOrNull(
+          'id',
+          widget.eventRegistrationID,
+        ),
+      );
+
+  /// Driver name of the entry, queried once per driver id. No query without
+  /// an id (the dropped filter would return any user).
+  Future<List<AppUsersRow>> _driverNameFuture(String? driverId) {
+    if (_model.driverNameFuture == null ||
+        _model.driverNameFutureId != driverId) {
+      _model.driverNameFutureId = driverId;
+      _model.driverNameFuture = hasMatchId(driverId)
+          ? AppUsersTable().querySingleRow(
+              queryFn: (q) => q.eqOrNull(
+                'id',
+                driverId,
+              ),
+            )
+          : Future.value(<AppUsersRow>[]);
+    }
+    return _model.driverNameFuture!;
+  }
+
+  /// Driver signature, queried once; skipped when the form got no driver
+  /// scrutiny id.
+  Future<List<DriverScrutinyRow>> _driverSignatureFuture() =>
+      _model.driverSignatureFuture ??= hasMatchId(widget.driverScrutinyID)
+          ? DriverScrutinyTable().querySingleRow(
+              queryFn: (q) => q.eqOrNull(
+                'id',
+                widget.driverScrutinyID,
+              ),
+            )
+          : Future.value(<DriverScrutinyRow>[]);
+
+  /// False (with a message) when an id is missing: an update with
+  /// `eqOrNull('id', null)` would hit every row.
+  bool _canWrite() {
+    if (_idsPresent) {
+      return true;
+    }
+    showAppMessage(context, kKartScrutinyMissingIdMessage);
+    return false;
+  }
+
+  /// Runs [action] once at a time (double-tap guard, K1); a failure shows a
+  /// styled error instead of failing silently (K2).
+  Future<void> _runBusy(Future<void> Function() action) async {
+    if (_model.isBusy) {
+      return;
+    }
+    _model.isBusy = true;
+    try {
+      await action();
+    } catch (_) {
+      if (mounted) {
+        showAppMessage(context, kRegistrationSaveFailedMessage);
+      }
+    } finally {
+      _model.isBusy = false;
+    }
+  }
+
+  KartDetailsInput _kartDetailsInput() => KartDetailsInput(
+        chassisMake: _model.cCMakeTextController.text,
+        chassisNumber: _model.cCNumberTextController.text,
+        mainEngineNumber: _model.engineNumberTextController.text,
+        mainEngineSealNumber: _model.engineSealNoTextController.text,
+        spareEngineShared: _model.spareEngineValue,
+        spareEngineNumber: _model.spareEngineNoTextController.text,
+        spareEngineSealNumber: _model.spareEngSealNoTextController.text,
+        spareEngineSharedWith: _model.spareKartNoTextController.text,
+        ballastAvailable: _model.ballastValue,
+        ballastWeight: _model.ballastWeightTextController.text,
+        exhaustSerialNum: _model.exhaustNumberTextController.text,
+        exhaustRotaxNo: _model.exhaustRotaxSealNoTextController.text,
+        exhaustOrgSeal: _model.exhaustOrgSealNoTextController.text,
+      );
+
+  /// Scrutineer check list: `kart_scrutiny_check` column -> ticked.
+  Map<String, bool?> _kartChecks() => {
+        'chk_chassis': _model.chkChassisValue,
+        'chk_axle': _model.chkAxlesValue,
+        'chk_wheels': _model.chkWheelsValue,
+        'chk_steering': _model.chkSteeringValue,
+        'chk_seat_fitment': _model.chkSeatFitValue,
+        'chk_bodyworks': _model.chkBodyWorkValue,
+        'chk_bumper_front_fairing': _model.chkBumperFrontValue,
+        'chk_exhaust': _model.chkExhaustValue,
+        'chk_carburetor': _model.chkCarburetorValue,
+        'chk_battery': _model.chkBatteryValue,
+        'chk_kill_switch': _model.chkKillSwitchValue,
+        'chk_racing_nos': _model.chkRacingNosValue,
+        'chk_fuel_lines': _model.chkFuelLinesValue,
+        'chk_transponder': _model.chkTransponderValue,
+        'chk_chain_guard': _model.chkChainGuardValue,
+        'chk_ballast_fix': _model.chkBallastValue,
+        'chk_seat_mount': _model.chkSeatMountValue,
+      };
+
+  /// Scrutineer "Save Scrutiny Check": kart row, then kartOK, then
+  /// isScrutineerOK (kart AND driver OK). "Saved" only when all succeed.
+  Future<void> _saveScrutinyCheck(KartScrutinyCheckRow? row) =>
+      _runBusy(() async {
+        if (!_canWrite()) {
+          return;
+        }
+        final passed = valueOrDefault<bool>(_model.scrutinyOKValue, false);
+        // C2c: approving needs the scrutineer signature (drawn now or saved).
+        if (scrutineerSignatureMissingForApproval(
+          passed: passed,
+          drawnSignature: _model.psScruitneerSignature,
+          savedSignature: row?.scruitneerSign,
+        )) {
+          showAppMessage(context, kScrutineerSignatureRequiredMessage);
+          return;
+        }
+        await KartScrutinyCheckTable().update(
+          data: kartScrutineerData(
+            _kartDetailsInput(),
+            category: widget.category,
+            checks: _kartChecks(),
+            passed: passed,
+            remarks: _model.commentsTextFieldTextController.text,
+            scrutinisedAt: getCurrentTimestamp,
+            scrutinisedBy: _model.textController12.text,
+            scruitneerSign: kartSignatureToSave(
+              _model.psScruitneerSignature,
+              row?.scruitneerSign,
+            ),
+          ),
+          matchingRows: (rows) => rows.eqOrNull(
+            'id',
+            widget.kartScrutinyID,
+          ),
+        );
+        await EventRegistrationsTable().update(
+          data: {
+            'kartOK': passed,
+          },
+          matchingRows: (rows) => rows.eqOrNull(
+            'id',
+            widget.eventRegistrationID,
+          ),
+        );
+        final registration = (await EventRegistrationsTable().queryRows(
+          queryFn: (q) => q.eqOrNull(
+            'id',
+            widget.eventRegistrationID,
+          ),
+        ))
+            .firstOrNull;
+        await EventRegistrationsTable().update(
+          data: {
+            'isScrutineerOK': kartScrutineerOk(
+              kartOK: registration?.kartOK,
+              driverOK: registration?.driverOK,
+            ),
+          },
+          matchingRows: (rows) => rows.eqOrNull(
+            'id',
+            widget.eventRegistrationID,
+          ),
+        );
+        if (!mounted) {
+          return;
+        }
+        showAppMessage(
+          context,
+          kKartScrutinySavedMessage,
+          type: AppMessageType.success,
+        );
+        _refreshKartRow();
+      });
+
+  /// Driver "Save Draft": kart details only, no validation (as before).
+  Future<void> _saveDraft() => _runBusy(() async {
+        if (!_canWrite()) {
+          return;
+        }
+        await KartScrutinyCheckTable().update(
+          data: kartDriverDraftData(
+            _kartDetailsInput(),
+            category: widget.category,
+          ),
+          matchingRows: (rows) => rows.eqOrNull(
+            'id',
+            widget.kartScrutinyID,
+          ),
+        );
+        if (!mounted) {
+          return;
+        }
+        showAppMessage(
+          context,
+          kKartDraftSavedMessage,
+          type: AppMessageType.success,
+        );
+        _refreshKartRow();
+      });
+
+  /// Driver "Submit for Scrutiny": validate, confirm, save with
+  /// isSubmited = true, then go to the events list only on success (K11).
+  Future<void> _submitForScrutiny() => _runBusy(() async {
+        final valid = _model.formKey2.currentState != null &&
+            _model.formKey2.currentState!.validate();
+        if (!valid) {
+          await _showMissingDetails();
+          return;
+        }
+        if (!await _confirmSubmit()) {
+          return;
+        }
+        if (!_canWrite()) {
+          return;
+        }
+        await KartScrutinyCheckTable().update(
+          data: kartDriverSubmitData(
+            _kartDetailsInput(),
+            category: widget.category,
+          ),
+          matchingRows: (rows) => rows.eqOrNull(
+            'id',
+            widget.kartScrutinyID,
+          ),
+        );
+        if (!mounted) {
+          return;
+        }
+        showAppMessage(
+          context,
+          kKartSubmittedMessage,
+          type: AppMessageType.success,
+        );
+        context.goNamed(UserEventsListPageWidget.routeName);
+      });
+
+  /// Themed dialog text styles (no ad-hoc fonts).
+  Widget _dialogTitle(String text) => Text(
+        text,
+        style: FlutterFlowTheme.of(context).titleMedium.override(
+              color: FlutterFlowTheme.of(context).primaryText,
+              letterSpacing: 0.0,
+            ),
+      );
+
+  Widget _dialogBody(String text) => Text(
+        text,
+        style: FlutterFlowTheme.of(context).bodyMedium.override(
+              color: FlutterFlowTheme.of(context).secondaryText,
+              letterSpacing: 0.0,
+            ),
+      );
+
+  Widget _dialogAction(String text, VoidCallback onPressed,
+          {bool primary = false}) =>
+      TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(minimumSize: Size(64.0, 44.0)),
+        child: Text(
+          text,
+          style: primary
+              ? FlutterFlowTheme.of(context).titleSmall.override(
+                    color: FlutterFlowTheme.of(context).tertiary,
+                    fontSize: 14.0,
+                    letterSpacing: 0.0,
+                  )
+              : FlutterFlowTheme.of(context).bodyMedium.override(
+                    color: FlutterFlowTheme.of(context).secondaryText,
+                    letterSpacing: 0.0,
+                  ),
+        ),
+      );
+
+  AlertDialog _themedDialog({
+    required String title,
+    required String body,
+    required List<Widget> actions,
+  }) =>
+      AlertDialog(
+        backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16.0),
+        ),
+        title: _dialogTitle(title),
+        content: _dialogBody(body),
+        actions: actions,
+      );
+
+  /// Submit confirmation: true only on "Confirm" (dismiss = false).
+  Future<bool> _confirmSubmit() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (alertDialogContext) => WebViewAware(
+          child: _themedDialog(
+            title: 'Submit for scrutiny?',
+            body: 'Do you want to submit your kart details for scrutiny?',
+            actions: [
+              _dialogAction(
+                'Cancel',
+                () => Navigator.pop(alertDialogContext, false),
+              ),
+              _dialogAction(
+                'Confirm',
+                () => Navigator.pop(alertDialogContext, true),
+                primary: true,
+              ),
+            ],
+          ),
+        ),
+      ) ??
+      false;
+
+  Future<void> _showMissingDetails() => showDialog(
+        context: context,
+        builder: (alertDialogContext) => WebViewAware(
+          child: _themedDialog(
+            title: 'Details missing',
+            body: 'Some details are not filled in. Please complete the '
+                'required fields.',
+            actions: [
+              _dialogAction(
+                'OK',
+                () => Navigator.pop(alertDialogContext),
+                primary: true,
+              ),
+            ],
+          ),
+        ),
+      );
+
+  /// Opens the signature sheet. A dismissed sheet returns null and keeps the
+  /// signature drawn before (K7).
+  Future<void> _pickSignature() async {
+    final value = await showModalBottomSheet(
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      enableDrag: false,
+      context: context,
+      builder: (context) {
+        return WebViewAware(
+          child: GestureDetector(
+            onTap: () {
+              FocusScope.of(context).unfocus();
+              FocusManager.instance.primaryFocus?.unfocus();
+            },
+            child: Padding(
+              padding: MediaQuery.viewInsetsOf(context),
+              child: SizedBox(
+                height: MediaQuery.sizeOf(context).height * 0.5,
+                child: SignatureComponentWidget(),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    final returned = value is String ? value : null;
+    safeSetState(() {
+      if (returned != null && returned.isNotEmpty) {
+        _model.returnedSignatureCopy = returned;
+      }
+      _model.psScruitneerSignature = kartSignatureAfterSheet(
+        _model.psScruitneerSignature,
+        returned,
+      );
+    });
+  }
+
+  /// Shown in place of a signature image that fails to load.
+  Widget _signatureError(BuildContext context) => Container(
+        width: double.infinity,
+        constraints: BoxConstraints(minHeight: 120.0),
+        padding: EdgeInsets.all(16.0),
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.broken_image_outlined,
+              color: FlutterFlowTheme.of(context).secondaryText,
+              size: 32.0,
+            ),
+            SizedBox(height: 8.0),
+            Text(
+              'Signature could not be loaded.',
+              textAlign: TextAlign.center,
+              style: FlutterFlowTheme.of(context).bodyMedium.override(
+                    color: FlutterFlowTheme.of(context).secondaryText,
+                    letterSpacing: 0.0,
+                  ),
+            ),
+          ],
+        ),
+      );
+
+  PreferredSizeWidget _appBar(BuildContext context) => AppBar(
+        backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+        automaticallyImplyLeading: true,
+        leading: InkWell(
+          splashColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          onTap: () async {
+            context.safePop();
+          },
+          child: Icon(
+            Icons.arrow_back,
+            color: FlutterFlowTheme.of(context).primaryText,
+            size: 24.0,
+          ),
+        ),
+        title: Text(
+          'Kart Scrutiny Check',
+          style: FlutterFlowTheme.of(context).headlineMedium.override(
+                fontSize: 20.0,
+                letterSpacing: 0.0,
+                fontWeight: FontWeight.w600,
+                fontStyle:
+                    FlutterFlowTheme.of(context).headlineMedium.fontStyle,
+              ),
+        ),
+        actions: [],
+        centerTitle: true,
+        elevation: 10.0,
+      );
+
+  /// Page shown instead of the form (missing ids, row not found) (K10).
+  Widget _messageScaffold(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String message,
+  }) =>
+      Scaffold(
+        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        appBar: _appBar(context),
+        body: SafeArea(
+          top: true,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(16.0),
+            child: AppEmptyState(
+              icon: icon,
+              title: title,
+              message: message,
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     context.watch<FFAppState>();
 
+    if (!_idsPresent) {
+      return _messageScaffold(
+        context,
+        icon: Icons.link_off_rounded,
+        title: kKartScrutinyMissingIdTitle,
+        message: kKartScrutinyMissingIdMessage,
+      );
+    }
+
     return FutureBuilder<List<KartScrutinyCheckRow>>(
-      future: KartScrutinyCheckTable().querySingleRow(
-        queryFn: (q) => q.eqOrNull(
-          'id',
-          widget.kartScrutinyID,
-        ),
-      ),
+      future: _model.kartRowFuture ??= _queryKartRow(),
       builder: (context, snapshot) {
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
@@ -123,10 +625,26 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
         List<KartScrutinyCheckRow> kartScrutinycheckKartScrutinyCheckRowList =
             snapshot.data!;
 
+        // No row (missing or failed to load): a message, not a crash (K10).
+        if (kartScrutinycheckKartScrutinyCheckRowList.isEmpty) {
+          return _messageScaffold(
+            context,
+            icon: Icons.search_off_rounded,
+            title: kKartScrutinyNotFoundTitle,
+            message: kKartScrutinyNotFoundMessage,
+          );
+        }
+
         final kartScrutinycheckKartScrutinyCheckRow =
             kartScrutinycheckKartScrutinyCheckRowList.isNotEmpty
                 ? kartScrutinycheckKartScrutinyCheckRowList.first
                 : null;
+        // C4: once the scrutineer has approved the row (as loaded),
+        // the driver can no longer change the form; the scrutineer can.
+        final driverLocked = scrutinyLockedForDriver(
+          isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
+          savedPassed: kartScrutinycheckKartScrutinyCheckRow?.passed,
+        );
 
         return GestureDetector(
           onTap: () {
@@ -136,58 +654,21 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
           child: Scaffold(
             key: scaffoldKey,
             backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-            appBar: AppBar(
-              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-              automaticallyImplyLeading: true,
-              leading: InkWell(
-                splashColor: Colors.transparent,
-                focusColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                onTap: () async {
-                  context.safePop();
-                },
-                child: Icon(
-                  Icons.arrow_back,
-                  color: FlutterFlowTheme.of(context).primaryText,
-                  size: 24.0,
-                ),
-              ),
-              title: Text(
-                'Kart Scrutiny Check',
-                style: FlutterFlowTheme.of(context).headlineMedium.override(
-                      font: GoogleFonts.interTight(
-                        fontWeight: FontWeight.w600,
-                        fontStyle: FlutterFlowTheme.of(context)
-                            .headlineMedium
-                            .fontStyle,
-                      ),
-                      fontSize: 20.0,
-                      letterSpacing: 0.0,
-                      fontWeight: FontWeight.w600,
-                      fontStyle:
-                          FlutterFlowTheme.of(context).headlineMedium.fontStyle,
-                    ),
-              ),
-              actions: [],
-              centerTitle: true,
-              elevation: 10.0,
-            ),
+            appBar: _appBar(context),
             body: SafeArea(
               top: true,
               child: SingleChildScrollView(
-                child: Column(
+                // Content capped and centred on web/tablet (K20).
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: 700.0),
+                    child: Column(
                   mainAxisSize: MainAxisSize.max,
                   children: [
                     Padding(
                       padding: EdgeInsets.all(14.0),
                       child: FutureBuilder<List<EventRegistrationsRow>>(
-                        future: EventRegistrationsTable().querySingleRow(
-                          queryFn: (q) => q.eqOrNull(
-                            'id',
-                            widget.eventRegistrationID,
-                          ),
-                        ),
+                        future: _registrationFuture(),
                         builder: (context, snapshot) {
                           // Customize what your widget looks like when it's loading.
                           if (!snapshot.hasData) {
@@ -220,12 +701,12 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                               borderRadius: BorderRadius.circular(12.0),
                             ),
                             child: Container(
-                              width: MediaQuery.sizeOf(context).width * 1.0,
+                              width: double.infinity,
                               decoration: BoxDecoration(
                                 color: kartScrutinycheckKartScrutinyCheckRow
                                             ?.passed ==
                                         true
-                                    ? Color(0xFF529C6D)
+                                    ? FlutterFlowTheme.of(context).success
                                     : FlutterFlowTheme.of(context)
                                         .secondaryBackground,
                                 borderRadius: BorderRadius.circular(12.0),
@@ -263,19 +744,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .error,
@@ -325,18 +793,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -392,14 +848,9 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             FutureBuilder<List<AppUsersRow>>(
-                                              future: AppUsersTable()
-                                                  .querySingleRow(
-                                                queryFn: (q) => q.eqOrNull(
-                                                  'id',
+                                              future: _driverNameFuture(
                                                   personalDetailsContainerEventRegistrationsRow
-                                                      ?.driverId,
-                                                ),
-                                              ),
+                                                      ?.driverId),
                                               builder: (context, snapshot) {
                                                 // Customize what your widget looks like when it's loading.
                                                 if (!snapshot.hasData) {
@@ -437,19 +888,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleMedium
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -506,19 +944,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                       context)
                                                   .titleMedium
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontStyle,
-                                                    ),
                                                     fontSize: 12.0,
                                                     letterSpacing: 0.0,
                                                     fontWeight:
@@ -554,7 +979,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                           borderRadius: BorderRadius.circular(12.0),
                         ),
                         child: Container(
-                          width: MediaQuery.sizeOf(context).width * 1.0,
+                          width: double.infinity,
                           decoration: BoxDecoration(
                             color: FlutterFlowTheme.of(context)
                                 .secondaryBackground,
@@ -642,19 +1067,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -673,6 +1085,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  readOnly: driverLocked,
                                                   controller: _model
                                                           .cCMakeTextController ??=
                                                       TextEditingController(
@@ -716,7 +1129,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            FlutterFlowTheme.of(context).error,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -727,7 +1140,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            FlutterFlowTheme.of(context).error,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -751,18 +1164,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -796,19 +1197,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -827,6 +1215,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  readOnly: driverLocked,
                                                   controller: _model
                                                           .cCNumberTextController ??=
                                                       TextEditingController(
@@ -869,7 +1258,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            FlutterFlowTheme.of(context).error,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -880,7 +1269,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            FlutterFlowTheme.of(context).error,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -904,18 +1293,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -964,19 +1341,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -995,6 +1359,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  readOnly: driverLocked,
                                                   controller: _model
                                                           .engineNumberTextController ??=
                                                       TextEditingController(
@@ -1037,7 +1402,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            FlutterFlowTheme.of(context).error,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1048,7 +1413,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            FlutterFlowTheme.of(context).error,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1072,18 +1437,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -1120,19 +1473,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -1151,6 +1491,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  readOnly: driverLocked,
                                                   controller: _model
                                                           .engineSealNoTextController ??=
                                                       TextEditingController(
@@ -1192,7 +1533,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            FlutterFlowTheme.of(context).error,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1203,7 +1544,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            FlutterFlowTheme.of(context).error,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1227,18 +1568,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -1290,9 +1619,12 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 child: CheckboxListTile(
                                                   value: _model
                                                           .spareEngineValue ??=
-                                                      kartScrutinycheckKartScrutinyCheckRow!
-                                                          .spareEngineShared!,
+                                                      kartScrutinycheckKartScrutinyCheckRow
+                                                          ?.spareEngineShared ?? false,
                                                   onChanged: (newValue) async {
+                                                    if (driverLocked) {
+                                                      return;
+                                                    }
                                                     safeSetState(() => _model
                                                             .spareEngineValue =
                                                         newValue!);
@@ -1303,19 +1635,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             context)
                                                         .titleLarge
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleLarge
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleLarge
-                                                                    .fontStyle,
-                                                          ),
                                                           fontSize: 18.0,
                                                           letterSpacing: 0.0,
                                                           fontWeight:
@@ -1384,18 +1703,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryText,
@@ -1413,6 +1720,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     ),
                                                   ),
                                                   TextFormField(
+                                                    readOnly: driverLocked,
                                                     controller: _model
                                                             .spareEngineNoTextController ??=
                                                         TextEditingController(
@@ -1452,7 +1760,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              FlutterFlowTheme.of(context).error,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -1463,7 +1771,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              FlutterFlowTheme.of(context).error,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -1487,19 +1795,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -1538,18 +1833,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryText,
@@ -1567,6 +1850,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     ),
                                                   ),
                                                   TextFormField(
+                                                    readOnly: driverLocked,
                                                     controller: _model
                                                             .spareEngSealNoTextController ??=
                                                         TextEditingController(
@@ -1607,7 +1891,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              FlutterFlowTheme.of(context).error,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -1618,7 +1902,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              FlutterFlowTheme.of(context).error,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -1642,19 +1926,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -1697,18 +1968,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryText,
@@ -1727,6 +1986,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     ),
                                                   ),
                                                   TextFormField(
+                                                    readOnly: driverLocked,
                                                     controller: _model
                                                             .spareKartNoTextController ??=
                                                         TextEditingController(
@@ -1767,7 +2027,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              FlutterFlowTheme.of(context).error,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -1778,7 +2038,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              FlutterFlowTheme.of(context).error,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -1802,19 +2062,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -1859,9 +2106,12 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 ),
                                                 child: CheckboxListTile(
                                                   value: _model.ballastValue ??=
-                                                      kartScrutinycheckKartScrutinyCheckRow!
-                                                          .ballastAvailable!,
+                                                      kartScrutinycheckKartScrutinyCheckRow
+                                                          ?.ballastAvailable ?? false,
                                                   onChanged: (newValue) async {
+                                                    if (driverLocked) {
+                                                      return;
+                                                    }
                                                     safeSetState(() =>
                                                         _model.ballastValue =
                                                             newValue!);
@@ -1872,19 +2122,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             context)
                                                         .titleLarge
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleLarge
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleLarge
-                                                                    .fontStyle,
-                                                          ),
                                                           fontSize: 18.0,
                                                           letterSpacing: 0.0,
                                                           fontWeight:
@@ -1932,8 +2169,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                       ),
                                       if (_model.ballastValue ?? true)
                                         Container(
-                                          width: 339.1,
-                                          height: 83.28,
+                                          width: double.infinity,
                                           decoration: BoxDecoration(
                                             color: FlutterFlowTheme.of(context)
                                                 .secondaryBackground,
@@ -1953,18 +2189,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -1984,6 +2208,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 ),
                                               ),
                                               TextFormField(
+                                                readOnly: driverLocked,
                                                 controller: _model
                                                         .ballastWeightTextController ??=
                                                     TextEditingController(
@@ -2025,7 +2250,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   errorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: FlutterFlowTheme.of(context).error,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -2035,7 +2260,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   focusedErrorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: FlutterFlowTheme.of(context).error,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -2056,19 +2281,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -2155,6 +2367,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 ),
                                               ),
                                               TextFormField(
+                                                readOnly: driverLocked,
                                                 controller: _model
                                                         .exhaustNumberTextController ??=
                                                     TextEditingController(
@@ -2196,7 +2409,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   errorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: FlutterFlowTheme.of(context).error,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -2206,7 +2419,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   focusedErrorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: FlutterFlowTheme.of(context).error,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -2227,19 +2440,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -2302,6 +2502,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 children: [
                                                   Expanded(
                                                     child: TextFormField(
+                                                      readOnly: driverLocked,
                                                       controller: _model
                                                               .exhaustRotaxSealNoTextController ??=
                                                           TextEditingController(
@@ -2350,8 +2551,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: FlutterFlowTheme.of(context).error,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -2363,8 +2563,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: FlutterFlowTheme.of(context).error,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -2390,18 +2589,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -2420,6 +2607,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   ),
                                                   Expanded(
                                                     child: TextFormField(
+                                                      readOnly: driverLocked,
                                                       controller: _model
                                                               .exhaustOrgSealNoTextController ??=
                                                           TextEditingController(
@@ -2468,8 +2656,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: FlutterFlowTheme.of(context).error,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -2481,8 +2668,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: FlutterFlowTheme.of(context).error,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -2508,18 +2694,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -2556,14 +2730,16 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                             16.0, 8.0, 16.0, 8.0),
                         child: AuthUserStreamWidget(
                           builder: (context) => Container(
-                            width: MediaQuery.sizeOf(context).width * 1.0,
+                            width: double.infinity,
                             decoration: BoxDecoration(
                               color: FlutterFlowTheme.of(context)
                                   .secondaryBackground,
                               boxShadow: [
                                 BoxShadow(
                                   blurRadius: 8.0,
-                                  color: Color(0x1A000000),
+                                  color: FlutterFlowTheme.of(context)
+                                      .primaryText
+                                      .withValues(alpha: 0.1),
                                   offset: Offset(
                                     0.0,
                                     2.0,
@@ -2578,97 +2754,32 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (false)
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Expanded(
-                                          child: Material(
-                                            color: Colors.transparent,
-                                            child: Theme(
-                                              data: ThemeData(
-                                                checkboxTheme:
-                                                    CheckboxThemeData(
-                                                  visualDensity:
-                                                      VisualDensity.compact,
-                                                  materialTapTargetSize:
-                                                      MaterialTapTargetSize
-                                                          .shrinkWrap,
-                                                ),
-                                                unselectedWidgetColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .alternate,
-                                              ),
-                                              child: CheckboxListTile(
-                                                value: _model
-                                                        .checkboxListTileValue ??=
-                                                    false,
-                                                onChanged: (newValue) async {
-                                                  safeSetState(() => _model
-                                                          .checkboxListTileValue =
-                                                      newValue!);
-                                                },
-                                                title: Text(
-                                                  'Select All',
-                                                  style: FlutterFlowTheme.of(
-                                                          context)
-                                                      .titleLarge
-                                                      .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
-                                                        fontSize: 14.0,
-                                                        letterSpacing: 0.0,
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleLarge
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleLarge
-                                                                .fontStyle,
-                                                      ),
-                                                ),
-                                                tileColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryBackground,
-                                                activeColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .primary,
-                                                checkColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .info,
-                                                dense: false,
-                                                controlAffinity:
-                                                    ListTileControlAffinity
-                                                        .trailing,
-                                                contentPadding:
-                                                    EdgeInsetsDirectional
-                                                        .fromSTEB(12.0, 0.0,
-                                                            12.0, 0.0),
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          8.0),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                  Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: ScrutinyCheckAllButton(
+                                      // C2b: ticks every check item on screen; saved only by
+                                      // the scrutineer's Save.
+                                      onPressed: () => safeSetState(() {
+                                        _model.chkChassisValue = true;
+                                        _model.chkAxlesValue = true;
+                                        _model.chkWheelsValue = true;
+                                        _model.chkSteeringValue = true;
+                                        _model.chkSeatFitValue = true;
+                                        _model.chkBodyWorkValue = true;
+                                        _model.chkBumperFrontValue = true;
+                                        _model.chkExhaustValue = true;
+                                        _model.chkCarburetorValue = true;
+                                        _model.chkBatteryValue = true;
+                                        _model.chkKillSwitchValue = true;
+                                        _model.chkRacingNosValue = true;
+                                        _model.chkFuelLinesValue = true;
+                                        _model.chkTransponderValue = true;
+                                        _model.chkChainGuardValue = true;
+                                        _model.chkBallastValue = true;
+                                        _model.chkSeatMountValue = true;
+                                      }),
                                     ),
+                                  ),
                                   Padding(
                                     padding: EdgeInsetsDirectional.fromSTEB(
                                         0.0, 2.0, 0.0, 2.0),
@@ -2697,8 +2808,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkChassisValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkChassis!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkChassis ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkChassisValue =
@@ -2710,19 +2821,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -2799,8 +2897,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               ),
                                               child: CheckboxListTile(
                                                 value: _model.chkAxlesValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkAxle!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkAxle ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkAxlesValue =
@@ -2812,19 +2910,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -2901,8 +2986,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               ),
                                               child: CheckboxListTile(
                                                 value: _model.chkWheelsValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkWheels!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkWheels ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkWheelsValue =
@@ -2914,19 +2999,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3004,8 +3076,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkSteeringValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkSteering!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkSteering ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkSteeringValue =
@@ -3017,19 +3089,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3107,8 +3166,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkSeatFitValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkSeatFitment!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkSeatFitment ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkSeatFitValue =
@@ -3120,19 +3179,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3210,8 +3256,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkBodyWorkValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkBodyworks!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkBodyworks ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkBodyWorkValue =
@@ -3223,19 +3269,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3313,8 +3346,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkBumperFrontValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkBumperFrontFairing!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkBumperFrontFairing ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() => _model
                                                           .chkBumperFrontValue =
@@ -3326,19 +3359,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3416,8 +3436,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkExhaustValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkExhaust!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkExhaust ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkExhaustValue =
@@ -3429,19 +3449,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3519,8 +3526,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkCarburetorValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkCarburetor!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkCarburetor ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() => _model
                                                           .chkCarburetorValue =
@@ -3532,19 +3539,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3622,8 +3616,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkBatteryValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkBattery!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkBattery ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkBatteryValue =
@@ -3635,19 +3629,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3725,8 +3706,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkKillSwitchValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkKillSwitch!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkKillSwitch ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() => _model
                                                           .chkKillSwitchValue =
@@ -3738,19 +3719,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3828,8 +3796,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkRacingNosValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkRacingNos!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkRacingNos ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkRacingNosValue =
@@ -3841,19 +3809,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3931,8 +3886,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkFuelLinesValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkFuelLines!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkFuelLines ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkFuelLinesValue =
@@ -3944,19 +3899,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4034,8 +3976,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkTransponderValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkTransponder!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkTransponder ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() => _model
                                                           .chkTransponderValue =
@@ -4047,19 +3989,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4080,18 +4009,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -4168,8 +4085,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkChainGuardValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkChainGuard!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkChainGuard ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() => _model
                                                           .chkChainGuardValue =
@@ -4181,19 +4098,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4271,8 +4175,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkBallastValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkBallastFix!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkBallastFix ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkBallastValue =
@@ -4284,19 +4188,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4374,8 +4265,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: CheckboxListTile(
                                                 value: _model
                                                         .chkSeatMountValue ??=
-                                                    kartScrutinycheckKartScrutinyCheckRow!
-                                                        .chkSeatMount!,
+                                                    kartScrutinycheckKartScrutinyCheckRow
+                                                        ?.chkSeatMount ?? false,
                                                 onChanged: (newValue) async {
                                                   safeSetState(() =>
                                                       _model.chkSeatMountValue =
@@ -4387,19 +4278,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 13.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4455,12 +4333,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                         child: AuthUserStreamWidget(
                           builder: (context) =>
                               FutureBuilder<List<DriverScrutinyRow>>(
-                            future: DriverScrutinyTable().querySingleRow(
-                              queryFn: (q) => q.eqOrNull(
-                                'id',
-                                widget.driverScrutinyID,
-                              ),
-                            ),
+                            future: _driverSignatureFuture(),
                             builder: (context, snapshot) {
                               // Customize what your widget looks like when it's loading.
                               if (!snapshot.hasData) {
@@ -4494,8 +4367,9 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                   borderRadius: BorderRadius.circular(16.0),
                                 ),
                                 child: Container(
-                                  width: MediaQuery.sizeOf(context).width * 1.0,
-                                  height: 250.0,
+                                  width: double.infinity,
+                                  constraints:
+                                      BoxConstraints(minHeight: 250.0),
                                   decoration: BoxDecoration(
                                     color: FlutterFlowTheme.of(context)
                                         .secondaryBackground,
@@ -4544,11 +4418,11 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               driverSignatureContainerDriverScrutinyRow!
                                                   .driverSignature!,
                                             ),
-                                            width: MediaQuery.sizeOf(context)
-                                                    .width *
-                                                1.0,
+                                            width: double.infinity,
                                             height: 200.0,
-                                            fit: BoxFit.cover,
+                                            fit: BoxFit.contain,
+                                            errorBuilder: (context, error, stackTrace) =>
+                                                _signatureError(context),
                                           ),
                                         ),
                                     ],
@@ -4564,7 +4438,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                         padding: EdgeInsets.all(16.0),
                         child: AuthUserStreamWidget(
                           builder: (context) => Container(
-                            width: MediaQuery.sizeOf(context).width * 1.0,
+                            width: double.infinity,
                             decoration: BoxDecoration(
                               color: FlutterFlowTheme.of(context)
                                   .secondaryBackground,
@@ -4640,18 +4514,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                         context)
                                                     .labelMedium
                                                     .override(
-                                                      font: GoogleFonts.inter(
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontStyle,
-                                                      ),
                                                       color:
                                                           FlutterFlowTheme.of(
                                                                   context)
@@ -4715,7 +4577,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 ),
                                                 errorBorder: OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: FlutterFlowTheme.of(context).error,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -4725,7 +4587,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 focusedErrorBorder:
                                                     OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: FlutterFlowTheme.of(context).error,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -4745,18 +4607,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   FlutterFlowTheme.of(context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -4789,18 +4639,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                         context)
                                                     .labelMedium
                                                     .override(
-                                                      font: GoogleFonts.inter(
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontStyle,
-                                                      ),
                                                       color:
                                                           FlutterFlowTheme.of(
                                                                   context)
@@ -4827,15 +4665,17 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             ?.scrutinisedAt !=
                                                         null
                                                     ? dateTimeFormat(
-                                                        "y-MMM-d h:MM a",
+                                                        kKartCheckDateFormat,
                                                         kartScrutinycheckKartScrutinyCheckRow
                                                             ?.scrutinisedAt)
                                                     : dateTimeFormat(
-                                                        "y-MMM-d h:MM a",
+                                                        kKartCheckDateFormat,
                                                         getCurrentTimestamp),
                                               ),
                                               focusNode:
                                                   _model.textFieldFocusNode2,
+                                              // Display only: the save writes the current time.
+                                              readOnly: true,
                                               obscureText: false,
                                               decoration: InputDecoration(
                                                 hintText: 'DD / MM / YYYY',
@@ -4865,7 +4705,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 ),
                                                 errorBorder: OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: FlutterFlowTheme.of(context).error,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -4875,7 +4715,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 focusedErrorBorder:
                                                     OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: FlutterFlowTheme.of(context).error,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -4895,18 +4735,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   FlutterFlowTheme.of(context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -4948,19 +4776,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -5004,7 +4819,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   },
                                                   text: 'All OK',
                                                   options: FFButtonOptions(
-                                                    height: 20.0,
+                                                    height: 44.0,
                                                     padding:
                                                         EdgeInsetsDirectional
                                                             .fromSTEB(16.0, 0.0,
@@ -5020,20 +4835,9 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             .of(context)
                                                         .titleSmall
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                          ),
-                                                          color: Colors.white,
+                                                          color: FlutterFlowTheme.of(
+                                                                  context)
+                                                              .secondaryBackground,
                                                           fontSize: 12.0,
                                                           letterSpacing: 0.0,
                                                           fontWeight:
@@ -5102,7 +4906,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 ),
                                                 errorBorder: OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: FlutterFlowTheme.of(context).error,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -5112,7 +4916,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 focusedErrorBorder:
                                                     OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: FlutterFlowTheme.of(context).error,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -5149,18 +4953,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   FlutterFlowTheme.of(context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -5204,8 +4996,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                         ),
                                         Container(
                                           width:
-                                              MediaQuery.sizeOf(context).width *
-                                                  1.0,
+                                              double.infinity,
                                           height: 80.0,
                                           decoration: BoxDecoration(),
                                           child: Row(
@@ -5261,8 +5052,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                             .adaptive(
                                                           value: _model
                                                                   .scrutinyOKValue ??=
-                                                              kartScrutinycheckKartScrutinyCheckRow!
-                                                                  .passed!,
+                                                              kartScrutinycheckKartScrutinyCheckRow
+                                                                  ?.passed ?? false,
                                                           onChanged:
                                                               (newValue) async {
                                                             safeSetState(() =>
@@ -5275,17 +5066,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                                     .of(context)
                                                                 .titleLarge
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .interTight(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleLarge
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleLarge
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -5304,18 +5084,6 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                                     .of(context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -5357,11 +5125,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                                       0.0,
                                                                       0.0),
                                                           child: Container(
-                                                            width: MediaQuery
-                                                                        .sizeOf(
-                                                                            context)
-                                                                    .width *
-                                                                1.0,
+                                                            width: double.infinity,
                                                             height: 100.0,
                                                             decoration:
                                                                 BoxDecoration(
@@ -5456,8 +5220,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                         padding: EdgeInsets.all(14.0),
                         child: AuthUserStreamWidget(
                           builder: (context) => Container(
-                            width: MediaQuery.sizeOf(context).width * 1.0,
-                            height: 260.0,
+                            width: double.infinity,
+                            constraints: BoxConstraints(minHeight: 260.0),
                             decoration: BoxDecoration(
                               color: FlutterFlowTheme.of(context)
                                   .primaryBackground,
@@ -5477,7 +5241,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                     padding: EdgeInsetsDirectional.fromSTEB(
                                         0.0, 0.0, 0.0, 5.0),
                                     child: Text(
-                                      'SCRUITNEER SIGNATURE',
+                                      'SCRUTINEER SIGNATURE',
                                       style: FlutterFlowTheme.of(context)
                                           .labelMedium
                                           .override(
@@ -5503,48 +5267,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                     focusColor: Colors.transparent,
                                     hoverColor: Colors.transparent,
                                     highlightColor: Colors.transparent,
-                                    onTap: () async {
-                                      await showModalBottomSheet(
-                                        isScrollControlled: true,
-                                        backgroundColor: Colors.transparent,
-                                        enableDrag: false,
-                                        context: context,
-                                        builder: (context) {
-                                          return WebViewAware(
-                                            child: GestureDetector(
-                                              onTap: () {
-                                                FocusScope.of(context)
-                                                    .unfocus();
-                                                FocusManager
-                                                    .instance.primaryFocus
-                                                    ?.unfocus();
-                                              },
-                                              child: Padding(
-                                                padding:
-                                                    MediaQuery.viewInsetsOf(
-                                                        context),
-                                                child: Container(
-                                                  height:
-                                                      MediaQuery.sizeOf(context)
-                                                              .height *
-                                                          0.5,
-                                                  child:
-                                                      SignatureComponentWidget(),
-                                                ),
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                      ).then((value) => safeSetState(() =>
-                                          _model.returnedSignatureCopy =
-                                              value));
-
-                                      _model.psScruitneerSignature =
-                                          _model.returnedSignatureCopy;
-                                      safeSetState(() {});
-
-                                      safeSetState(() {});
-                                    },
+                                    onTap: _pickSignature,
                                     child: Container(
                                       decoration: BoxDecoration(),
                                       child: Builder(
@@ -5561,11 +5284,11 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   _model.psScruitneerSignature!,
                                                 ),
                                                 width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
-                                                        1.0,
+                                                    double.infinity,
                                                 height: 200.0,
-                                                fit: BoxFit.cover,
+                                                fit: BoxFit.contain,
+                                                errorBuilder: (context, error, stackTrace) =>
+                                                    _signatureError(context),
                                               ),
                                             );
                                           } else if (kartScrutinycheckKartScrutinyCheckRow
@@ -5583,11 +5306,11 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                       .scruitneerSign!,
                                                 ),
                                                 width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
-                                                        1.0,
+                                                    double.infinity,
                                                 height: 200.0,
-                                                fit: BoxFit.cover,
+                                                fit: BoxFit.contain,
+                                                errorBuilder: (context, error, stackTrace) =>
+                                                    _signatureError(context),
                                               ),
                                             );
                                           } else {
@@ -5597,9 +5320,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               child: Image.asset(
                                                 'assets/images/Tap_here_to_Sign.png',
                                                 width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
-                                                        1.0,
+                                                    double.infinity,
                                                 height: 200.0,
                                                 fit: BoxFit.cover,
                                               ),
@@ -5621,6 +5342,12 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                           ),
                         ),
                       ),
+                    if (driverLocked)
+                      Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                            16.0, 0.0, 16.0, 0.0),
+                        child: ScrutinyApprovedNotice(),
+                      ),
                     if (kartScrutinycheckKartScrutinyCheckRow?.passed == true)
                       Material(
                         color: Colors.transparent,
@@ -5629,8 +5356,9 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                           borderRadius: BorderRadius.circular(16.0),
                         ),
                         child: Container(
-                          width: MediaQuery.sizeOf(context).width * 0.6,
-                          height: 35.0,
+                          width: math.min(
+                              MediaQuery.sizeOf(context).width * 0.6, 420.0),
+                          constraints: BoxConstraints(minHeight: 35.0),
                           decoration: BoxDecoration(
                             color: FlutterFlowTheme.of(context).success,
                             borderRadius: BorderRadius.circular(16.0),
@@ -5659,724 +5387,102 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                           ),
                         ),
                       ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        Builder(
-                          builder: (context) {
-                            if (currentUserDocument?.role ==
-                                UserRole.Scruitneer) {
-                              return Padding(
+                    Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                          16.0, 0.0, 16.0, 0.0),
+                      child: Builder(
+                        builder: (context) {
+                          final theme = FlutterFlowTheme.of(context);
+                          if (currentUserDocument?.role ==
+                              UserRole.Scruitneer) {
+                            return FFButtonWidget(
+                              onPressed: () => _saveScrutinyCheck(
+                                  kartScrutinycheckKartScrutinyCheckRow),
+                              text: 'Save Scrutiny Check',
+                              options: FFButtonOptions(
+                                width: double.infinity,
+                                height: 48.0,
                                 padding: EdgeInsetsDirectional.fromSTEB(
                                     16.0, 0.0, 16.0, 0.0),
-                                child: FFButtonWidget(
-                                  onPressed: () async {
-                                    if (valueOrDefault<bool>(
-                                          widget.category == 'MicroMAX',
-                                          false,
-                                        ) ||
-                                        valueOrDefault<bool>(
-                                          widget.category == 'MiniMAX',
-                                          false,
-                                        )) {
-                                      await KartScrutinyCheckTable().update(
-                                        data: {
-                                          'chassis_make':
-                                              _model.cCMakeTextController.text,
-                                          'chassis_number': _model
-                                              .cCNumberTextController.text,
-                                          'main_engine_number': _model
-                                              .engineNumberTextController.text,
-                                          'main_engine_seal_number': _model
-                                              .engineSealNoTextController.text,
-                                          'spare_engine_shared':
-                                              _model.spareEngineValue,
-                                          'spare_engine_number': _model
-                                              .spareEngineNoTextController.text,
-                                          'spare_engine_seal_number': _model
-                                              .spareEngSealNoTextController
-                                              .text,
-                                          'spare_engine_shared_with': _model
-                                              .spareKartNoTextController.text,
-                                          'ballast_available':
-                                              _model.ballastValue,
-                                          'ballast_weight': _model
-                                              .ballastWeightTextController.text,
-                                          'chk_chassis': _model.chkChassisValue,
-                                          'chk_axle': _model.chkAxlesValue,
-                                          'chk_wheels': _model.chkWheelsValue,
-                                          'chk_steering':
-                                              _model.chkSteeringValue,
-                                          'chk_seat_fitment':
-                                              _model.chkSeatFitValue,
-                                          'chk_bodyworks':
-                                              _model.chkBodyWorkValue,
-                                          'chk_bumper_front_fairing':
-                                              _model.chkBumperFrontValue,
-                                          'chk_exhaust': _model.chkExhaustValue,
-                                          'chk_carburetor':
-                                              _model.chkCarburetorValue,
-                                          'chk_battery': _model.chkBatteryValue,
-                                          'chk_kill_switch':
-                                              _model.chkKillSwitchValue,
-                                          'chk_racing_nos':
-                                              _model.chkRacingNosValue,
-                                          'chk_fuel_lines':
-                                              _model.chkFuelLinesValue,
-                                          'chk_transponder':
-                                              _model.chkTransponderValue,
-                                          'chk_chain_guard':
-                                              _model.chkChainGuardValue,
-                                          'chk_ballast_fix':
-                                              _model.chkBallastValue,
-                                          'chk_seat_mount':
-                                              _model.chkSeatMountValue,
-                                          'passed': valueOrDefault<bool>(
-                                            _model.scrutinyOKValue,
-                                            false,
-                                          ),
-                                          'remarks': _model
-                                              .commentsTextFieldTextController
-                                              .text,
-                                          'scrutinised_at':
-                                              supaSerialize<DateTime>(
-                                                  getCurrentTimestamp),
-                                          'scrutinised_by':
-                                              _model.textController12.text,
-                                          'scruitneerSign': _model
-                                                          .psScruitneerSignature !=
-                                                      null &&
-                                                  _model.psScruitneerSignature !=
-                                                      ''
-                                              ? _model.returnedSignatureCopy
-                                              : kartScrutinycheckKartScrutinyCheckRow
-                                                  ?.scruitneerSign,
-                                          'exhaust_serial_Num': _model
-                                              .exhaustNumberTextController.text,
-                                          'exhaust_Rotax_No': _model
-                                              .exhaustRotaxSealNoTextController
-                                              .text,
-                                          'exhaust_org_seal': _model
-                                              .exhaustOrgSealNoTextController
-                                              .text,
-                                        },
-                                        matchingRows: (rows) => rows.eqOrNull(
-                                          'id',
-                                          widget.kartScrutinyID,
-                                        ),
-                                      );
-                                    } else {
-                                      await KartScrutinyCheckTable().update(
-                                        data: {
-                                          'chassis_make':
-                                              _model.cCMakeTextController.text,
-                                          'chassis_number': _model
-                                              .cCNumberTextController.text,
-                                          'main_engine_number': _model
-                                              .engineNumberTextController.text,
-                                          'main_engine_seal_number': _model
-                                              .engineSealNoTextController.text,
-                                          'spare_engine_shared':
-                                              _model.spareEngineValue,
-                                          'spare_engine_number': _model
-                                              .spareEngineNoTextController.text,
-                                          'spare_engine_seal_number': _model
-                                              .spareEngSealNoTextController
-                                              .text,
-                                          'spare_engine_shared_with': _model
-                                              .spareKartNoTextController.text,
-                                          'ballast_available':
-                                              _model.ballastValue,
-                                          'ballast_weight': _model
-                                              .ballastWeightTextController.text,
-                                          'chk_chassis': _model.chkChassisValue,
-                                          'chk_axle': _model.chkAxlesValue,
-                                          'chk_wheels': _model.chkWheelsValue,
-                                          'chk_steering':
-                                              _model.chkSteeringValue,
-                                          'chk_seat_fitment':
-                                              _model.chkSeatFitValue,
-                                          'chk_bodyworks':
-                                              _model.chkBodyWorkValue,
-                                          'chk_bumper_front_fairing':
-                                              _model.chkBumperFrontValue,
-                                          'chk_exhaust': _model.chkExhaustValue,
-                                          'chk_carburetor':
-                                              _model.chkCarburetorValue,
-                                          'chk_battery': _model.chkBatteryValue,
-                                          'chk_kill_switch':
-                                              _model.chkKillSwitchValue,
-                                          'chk_racing_nos':
-                                              _model.chkRacingNosValue,
-                                          'chk_fuel_lines':
-                                              _model.chkFuelLinesValue,
-                                          'chk_transponder':
-                                              _model.chkTransponderValue,
-                                          'chk_chain_guard':
-                                              _model.chkChainGuardValue,
-                                          'chk_ballast_fix':
-                                              _model.chkBallastValue,
-                                          'chk_seat_mount':
-                                              _model.chkSeatMountValue,
-                                          'passed': valueOrDefault<bool>(
-                                            _model.scrutinyOKValue,
-                                            false,
-                                          ),
-                                          'remarks': _model
-                                              .commentsTextFieldTextController
-                                              .text,
-                                          'scrutinised_at':
-                                              supaSerialize<DateTime>(
-                                                  getCurrentTimestamp),
-                                          'scrutinised_by':
-                                              _model.textController12.text,
-                                          'scruitneerSign': _model
-                                                          .psScruitneerSignature !=
-                                                      null &&
-                                                  _model.psScruitneerSignature !=
-                                                      ''
-                                              ? _model.returnedSignatureCopy
-                                              : kartScrutinycheckKartScrutinyCheckRow
-                                                  ?.scruitneerSign,
-                                        },
-                                        matchingRows: (rows) => rows.eqOrNull(
-                                          'id',
-                                          widget.kartScrutinyID,
-                                        ),
-                                      );
-                                    }
-
-                                    await EventRegistrationsTable().update(
-                                      data: {
-                                        'kartOK': valueOrDefault<bool>(
-                                          _model.scrutinyOKValue,
-                                          false,
-                                        ),
-                                      },
-                                      matchingRows: (rows) => rows.eqOrNull(
-                                        'id',
-                                        widget.eventRegistrationID,
-                                      ),
-                                    );
-                                    _model.queriedKartScrutineerOKNOK =
-                                        await EventRegistrationsTable()
-                                            .queryRows(
-                                      queryFn: (q) => q.eqOrNull(
-                                        'id',
-                                        widget.eventRegistrationID,
-                                      ),
-                                    );
-                                    if ((_model.queriedKartScrutineerOKNOK
-                                                ?.firstOrNull?.kartOK ==
-                                            true) &&
-                                        (_model.queriedKartScrutineerOKNOK
-                                                ?.firstOrNull?.driverOK ==
-                                            true)) {
-                                      await EventRegistrationsTable().update(
-                                        data: {
-                                          'isScrutineerOK': true,
-                                        },
-                                        matchingRows: (rows) => rows.eqOrNull(
-                                          'id',
-                                          widget.eventRegistrationID,
-                                        ),
-                                      );
-                                    } else {
-                                      await EventRegistrationsTable().update(
-                                        data: {
-                                          'isScrutineerOK': false,
-                                        },
-                                        matchingRows: (rows) => rows.eqOrNull(
-                                          'id',
-                                          widget.eventRegistrationID,
-                                        ),
-                                      );
-                                    }
-
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Saved !!',
-                                          style: TextStyle(
-                                            color: FlutterFlowTheme.of(context)
-                                                .primaryText,
-                                          ),
-                                        ),
-                                        duration: Duration(milliseconds: 1750),
-                                        backgroundColor:
-                                            FlutterFlowTheme.of(context)
-                                                .primary,
-                                      ),
-                                    );
-
-                                    safeSetState(() {});
-                                  },
-                                  text: 'Save Scrutiny Check',
-                                  options: FFButtonOptions(
-                                    width:
-                                        MediaQuery.sizeOf(context).width * 0.5,
-                                    height: 38.0,
-                                    padding: EdgeInsets.all(8.0),
-                                    iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                        0.0, 0.0, 0.0, 0.0),
-                                    color: FlutterFlowTheme.of(context).primary,
-                                    textStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .override(
-                                          font: GoogleFonts.interTight(
-                                            fontWeight:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontWeight,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
-                                          color: FlutterFlowTheme.of(context)
-                                              .secondaryText,
-                                          letterSpacing: 0.0,
-                                          fontWeight:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontWeight,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontStyle,
-                                        ),
-                                    elevation: 5.0,
-                                    borderSide: BorderSide(
-                                      color: Colors.transparent,
-                                      width: 1.0,
-                                    ),
-                                    borderRadius: BorderRadius.circular(16.0),
-                                  ),
+                                iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                    0.0, 0.0, 0.0, 0.0),
+                                color: theme.primary,
+                                textStyle: theme.titleSmall.override(
+                                  color: theme.primaryText,
+                                  letterSpacing: 0.0,
                                 ),
-                              );
-                            } else {
-                              return Row(
-                                mainAxisSize: MainAxisSize.max,
-                                children: [
-                                  if (kartScrutinycheckKartScrutinyCheckRow
-                                          ?.isSubmited ==
-                                      false)
-                                    Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          16.0, 0.0, 16.0, 0.0),
-                                      child: FFButtonWidget(
-                                        onPressed: () async {
-                                          if (valueOrDefault<bool>(
-                                                widget.category == 'MicroMAX',
-                                                false,
-                                              ) ||
-                                              valueOrDefault<bool>(
-                                                widget.category == 'MiniMAX',
-                                                false,
-                                              )) {
-                                            await KartScrutinyCheckTable()
-                                                .update(
-                                              data: {
-                                                'chassis_make': _model
-                                                    .cCMakeTextController.text,
-                                                'chassis_number': _model
-                                                    .cCNumberTextController
-                                                    .text,
-                                                'main_engine_number': _model
-                                                    .engineNumberTextController
-                                                    .text,
-                                                'main_engine_seal_number': _model
-                                                    .engineSealNoTextController
-                                                    .text,
-                                                'spare_engine_shared':
-                                                    _model.spareEngineValue,
-                                                'spare_engine_number': _model
-                                                    .spareEngineNoTextController
-                                                    .text,
-                                                'spare_engine_seal_number': _model
-                                                    .spareEngSealNoTextController
-                                                    .text,
-                                                'spare_engine_shared_with': _model
-                                                    .spareKartNoTextController
-                                                    .text,
-                                                'ballast_available':
-                                                    _model.ballastValue,
-                                                'ballast_weight': _model
-                                                    .ballastWeightTextController
-                                                    .text,
-                                                'exhaust_serial_Num': _model
-                                                    .exhaustNumberTextController
-                                                    .text,
-                                                'exhaust_Rotax_No': _model
-                                                    .exhaustRotaxSealNoTextController
-                                                    .text,
-                                                'exhaust_org_seal': _model
-                                                    .exhaustOrgSealNoTextController
-                                                    .text,
-                                              },
-                                              matchingRows: (rows) =>
-                                                  rows.eqOrNull(
-                                                'id',
-                                                widget.kartScrutinyID,
-                                              ),
-                                            );
-                                          } else {
-                                            await KartScrutinyCheckTable()
-                                                .update(
-                                              data: {
-                                                'chassis_make': _model
-                                                    .cCMakeTextController.text,
-                                                'chassis_number': _model
-                                                    .cCNumberTextController
-                                                    .text,
-                                                'main_engine_number': _model
-                                                    .engineNumberTextController
-                                                    .text,
-                                                'main_engine_seal_number': _model
-                                                    .engineSealNoTextController
-                                                    .text,
-                                                'spare_engine_shared':
-                                                    _model.spareEngineValue,
-                                                'spare_engine_number': _model
-                                                    .spareEngineNoTextController
-                                                    .text,
-                                                'spare_engine_seal_number': _model
-                                                    .spareEngSealNoTextController
-                                                    .text,
-                                                'spare_engine_shared_with': _model
-                                                    .spareKartNoTextController
-                                                    .text,
-                                                'ballast_available':
-                                                    _model.ballastValue,
-                                                'ballast_weight': _model
-                                                    .ballastWeightTextController
-                                                    .text,
-                                              },
-                                              matchingRows: (rows) =>
-                                                  rows.eqOrNull(
-                                                'id',
-                                                widget.kartScrutinyID,
-                                              ),
-                                            );
-                                          }
-
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                'Saved !',
-                                                style: TextStyle(
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryText,
-                                                ),
-                                              ),
-                                              duration:
-                                                  Duration(milliseconds: 4000),
-                                              backgroundColor:
-                                                  FlutterFlowTheme.of(context)
-                                                      .secondary,
-                                            ),
-                                          );
-
-                                          safeSetState(() {});
-                                        },
-                                        text: 'Save Draft',
-                                        options: FFButtonOptions(
-                                          height: 38.0,
-                                          padding:
-                                              EdgeInsetsDirectional.fromSTEB(
-                                                  16.0, 0.0, 16.0, 0.0),
-                                          iconPadding:
-                                              EdgeInsetsDirectional.fromSTEB(
-                                                  0.0, 0.0, 0.0, 0.0),
-                                          color: FlutterFlowTheme.of(context)
-                                              .primary,
-                                          textStyle: FlutterFlowTheme.of(
-                                                  context)
-                                              .titleSmall
-                                              .override(
-                                                font: GoogleFonts.interTight(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontStyle,
-                                                ),
-                                                color:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryText,
-                                                letterSpacing: 0.0,
-                                                fontWeight:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleSmall
-                                                        .fontWeight,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleSmall
-                                                        .fontStyle,
-                                              ),
-                                          elevation: 5.0,
-                                          borderSide: BorderSide(
-                                            color: Colors.transparent,
-                                            width: 1.0,
-                                          ),
-                                          borderRadius:
-                                              BorderRadius.circular(16.0),
-                                        ),
-                                      ),
-                                    ),
-                                  if (kartScrutinycheckKartScrutinyCheckRow
-                                          ?.isSubmited ==
-                                      false)
-                                    Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          16.0, 0.0, 16.0, 0.0),
-                                      child: FFButtonWidget(
-                                        onPressed: () async {
-                                          _model.kartFormValidate = true;
-                                          if (_model.formKey2.currentState ==
-                                                  null ||
-                                              !_model.formKey2.currentState!
-                                                  .validate()) {
-                                            _model.kartFormValidate = false;
-                                          }
-                                          if (_model.kartFormValidate!) {
-                                            var confirmDialogResponse =
-                                                await showDialog<bool>(
-                                                      context: context,
-                                                      builder:
-                                                          (alertDialogContext) {
-                                                        return WebViewAware(
-                                                          child: AlertDialog(
-                                                            title: Text(
-                                                                'Confirm !'),
-                                                            content: Text(
-                                                                'Do you wish to Submit for Scrutiny.'),
-                                                            actions: [
-                                                              TextButton(
-                                                                onPressed: () =>
-                                                                    Navigator.pop(
-                                                                        alertDialogContext,
-                                                                        false),
-                                                                child: Text(
-                                                                    'Cancel'),
-                                                              ),
-                                                              TextButton(
-                                                                onPressed: () =>
-                                                                    Navigator.pop(
-                                                                        alertDialogContext,
-                                                                        true),
-                                                                child: Text(
-                                                                    'Confirm'),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        );
-                                                      },
-                                                    ) ??
-                                                    false;
-                                            if (confirmDialogResponse) {
-                                              if (valueOrDefault<bool>(
-                                                    widget.category ==
-                                                        'MicroMAX',
-                                                    false,
-                                                  ) ||
-                                                  valueOrDefault<bool>(
-                                                    widget.category ==
-                                                        'MiniMAX',
-                                                    false,
-                                                  )) {
-                                                await KartScrutinyCheckTable()
-                                                    .update(
-                                                  data: {
-                                                    'chassis_make': _model
-                                                        .cCMakeTextController
-                                                        .text,
-                                                    'chassis_number': _model
-                                                        .cCNumberTextController
-                                                        .text,
-                                                    'main_engine_number': _model
-                                                        .engineNumberTextController
-                                                        .text,
-                                                    'main_engine_seal_number':
-                                                        _model
-                                                            .engineSealNoTextController
-                                                            .text,
-                                                    'spare_engine_shared':
-                                                        _model.spareEngineValue,
-                                                    'spare_engine_number': _model
-                                                        .spareEngineNoTextController
-                                                        .text,
-                                                    'spare_engine_seal_number':
-                                                        _model
-                                                            .spareEngSealNoTextController
-                                                            .text,
-                                                    'spare_engine_shared_with':
-                                                        _model
-                                                            .spareKartNoTextController
-                                                            .text,
-                                                    'ballast_available':
-                                                        _model.ballastValue,
-                                                    'ballast_weight': _model
-                                                        .ballastWeightTextController
-                                                        .text,
-                                                    'isSubmited': true,
-                                                    'exhaust_serial_Num': _model
-                                                        .exhaustNumberTextController
-                                                        .text,
-                                                    'exhaust_Rotax_No': _model
-                                                        .exhaustRotaxSealNoTextController
-                                                        .text,
-                                                    'exhaust_org_seal': _model
-                                                        .exhaustOrgSealNoTextController
-                                                        .text,
-                                                  },
-                                                  matchingRows: (rows) =>
-                                                      rows.eqOrNull(
-                                                    'id',
-                                                    widget.kartScrutinyID,
-                                                  ),
-                                                );
-                                              } else {
-                                                await KartScrutinyCheckTable()
-                                                    .update(
-                                                  data: {
-                                                    'chassis_make': _model
-                                                        .cCMakeTextController
-                                                        .text,
-                                                    'chassis_number': _model
-                                                        .cCNumberTextController
-                                                        .text,
-                                                    'main_engine_number': _model
-                                                        .engineNumberTextController
-                                                        .text,
-                                                    'main_engine_seal_number':
-                                                        _model
-                                                            .engineSealNoTextController
-                                                            .text,
-                                                    'spare_engine_shared':
-                                                        _model.spareEngineValue,
-                                                    'spare_engine_number': _model
-                                                        .spareEngineNoTextController
-                                                        .text,
-                                                    'spare_engine_seal_number':
-                                                        _model
-                                                            .spareEngSealNoTextController
-                                                            .text,
-                                                    'spare_engine_shared_with':
-                                                        _model
-                                                            .spareKartNoTextController
-                                                            .text,
-                                                    'ballast_available':
-                                                        _model.ballastValue,
-                                                    'ballast_weight': _model
-                                                        .ballastWeightTextController
-                                                        .text,
-                                                    'isSubmited': true,
-                                                  },
-                                                  matchingRows: (rows) =>
-                                                      rows.eqOrNull(
-                                                    'id',
-                                                    widget.kartScrutinyID,
-                                                  ),
-                                                );
-                                              }
-
-                                              context.goNamed(
-                                                  UserEventsListPageWidget
-                                                      .routeName);
-                                            }
-                                          } else {
-                                            await showDialog(
-                                              context: context,
-                                              builder: (alertDialogContext) {
-                                                return WebViewAware(
-                                                  child: AlertDialog(
-                                                    title: Text('Missing !'),
-                                                    content: Text(
-                                                        'Some Details are Not Filled.'),
-                                                    actions: [
-                                                      TextButton(
-                                                        onPressed: () =>
-                                                            Navigator.pop(
-                                                                alertDialogContext),
-                                                        child: Text('OK'),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                );
-                                              },
-                                            );
-                                          }
-
-                                          safeSetState(() {});
-                                        },
-                                        text: 'Submit for Scrutiny',
-                                        options: FFButtonOptions(
-                                          height: 38.0,
-                                          padding:
-                                              EdgeInsetsDirectional.fromSTEB(
-                                                  16.0, 0.0, 16.0, 0.0),
-                                          iconPadding:
-                                              EdgeInsetsDirectional.fromSTEB(
-                                                  0.0, 0.0, 0.0, 0.0),
-                                          color: FlutterFlowTheme.of(context)
-                                              .primary,
-                                          textStyle: FlutterFlowTheme.of(
-                                                  context)
-                                              .titleSmall
-                                              .override(
-                                                font: GoogleFonts.interTight(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontStyle,
-                                                ),
-                                                color:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryText,
-                                                letterSpacing: 0.0,
-                                                fontWeight:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleSmall
-                                                        .fontWeight,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleSmall
-                                                        .fontStyle,
-                                              ),
-                                          elevation: 5.0,
-                                          borderSide: BorderSide(
-                                            color: Colors.transparent,
-                                            width: 1.0,
-                                          ),
-                                          borderRadius:
-                                              BorderRadius.circular(16.0),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              );
-                            }
-                          },
-                        ),
-                      ],
+                                elevation: 2.0,
+                                borderSide: BorderSide(
+                                  color: Colors.transparent,
+                                  width: 1.0,
+                                ),
+                                borderRadius: BorderRadius.circular(12.0),
+                              ),
+                            );
+                          }
+                          // Driver: only while the kart details are not
+                          // submitted yet.
+                          if (!showDriverScrutinyActions(
+                                isSubmited: kartScrutinycheckKartScrutinyCheckRow?.isSubmited,
+                                locked: driverLocked)) {
+                            return SizedBox.shrink();
+                          }
+                          return Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 12.0,
+                            runSpacing: 12.0,
+                            children: [
+                              FFButtonWidget(
+                                onPressed: () => _saveDraft(),
+                                text: 'Save Draft',
+                                options: FFButtonOptions(
+                                  height: 48.0,
+                                  padding: EdgeInsetsDirectional.fromSTEB(
+                                      24.0, 0.0, 24.0, 0.0),
+                                  iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                      0.0, 0.0, 0.0, 0.0),
+                                  color: theme.secondaryBackground,
+                                  textStyle: theme.titleSmall.override(
+                                    color: theme.primaryText,
+                                    letterSpacing: 0.0,
+                                  ),
+                                  elevation: 0.0,
+                                  borderSide: BorderSide(
+                                    color: theme.alternate,
+                                    width: 1.0,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12.0),
+                                ),
+                              ),
+                              FFButtonWidget(
+                                onPressed: () => _submitForScrutiny(),
+                                text: 'Submit for Scrutiny',
+                                options: FFButtonOptions(
+                                  height: 48.0,
+                                  padding: EdgeInsetsDirectional.fromSTEB(
+                                      24.0, 0.0, 24.0, 0.0),
+                                  iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                      0.0, 0.0, 0.0, 0.0),
+                                  color: theme.primary,
+                                  textStyle: theme.titleSmall.override(
+                                    color: theme.primaryText,
+                                    letterSpacing: 0.0,
+                                  ),
+                                  elevation: 2.0,
+                                  borderSide: BorderSide(
+                                    color: Colors.transparent,
+                                    width: 1.0,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12.0),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
                     ),
                     Container(
-                      width: MediaQuery.sizeOf(context).width * 1.0,
+                      width: double.infinity,
                       height: 100.0,
                       decoration: BoxDecoration(),
                     ),
@@ -6405,6 +5511,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                       .divide(SizedBox(height: 12.0))
                       .addToStart(SizedBox(height: 16.0))
                       .addToEnd(SizedBox(height: 24.0)),
+                    ),
+                  ),
                 ),
               ),
             ),

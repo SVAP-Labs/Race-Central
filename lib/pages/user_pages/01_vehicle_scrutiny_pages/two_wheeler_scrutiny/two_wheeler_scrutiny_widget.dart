@@ -2,7 +2,6 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/schema/enums/enums.dart';
 import '/backend/supabase/supabase.dart';
-import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -11,6 +10,8 @@ import '/flutter_flow/form_field_controller.dart';
 import '/pages/scruitneer_pages/sealing_pages/components/signature_component/signature_component_widget.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
+import '/components/app_message.dart';
+import '/pages/user_pages/01_vehicle_scrutiny_pages/vehicle_scrutiny_helpers.dart';
 import 'package:styled_divider/styled_divider.dart';
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +50,80 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
   late TwoWheelerScrutinyModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
+
+  /// Both ids are set, so the form may load and save (PG 8b / V1).
+  /// `eqOrNull('id', null)` drops the filter: never query or update without.
+  bool get _idsOk => vehicleScrutinyIdsOk(
+        kartScrutinyId: widget.kartScrutinyID,
+        eventRegistrationId: widget.eventRegistrationID,
+      );
+
+  // Futures are cached here instead of being created in build() (every
+  // rebuild re-ran each query); the rows are reloaded after a save.
+  Future<List<KartScrutinyCheckRow>>? _kartRowFuture;
+  Future<List<EventRegistrationsRow>>? _registrationFuture;
+  Future<List<DriverScrutinyRow>>? _driverScrutinyFuture;
+  Future<List<AppUsersRow>>? _appUserFuture;
+  String? _appUserKey;
+  Future<List<RacingControlAppSupportRecord>>? _supportRecordFuture;
+
+  /// Single-flight guard shared by the save buttons.
+  bool _saving = false;
+
+  Future<List<KartScrutinyCheckRow>> _kartRow() =>
+      _kartRowFuture ??= KartScrutinyCheckTable().querySingleRow(
+        queryFn: (q) => q.eqOrNull('id', widget.kartScrutinyID),
+      );
+
+  Future<List<EventRegistrationsRow>> _registration() =>
+      _registrationFuture ??= EventRegistrationsTable().querySingleRow(
+        queryFn: (q) => q.eqOrNull('id', widget.eventRegistrationID),
+      );
+
+  /// No driver scrutiny id → no query (unfiltered, it showed another
+  /// driver's signature).
+  Future<List<DriverScrutinyRow>> _driverScrutiny() =>
+      _driverScrutinyFuture ??= hasMatchId(widget.driverScrutinyID)
+          ? DriverScrutinyTable().querySingleRow(
+              queryFn: (q) => q.eqOrNull('id', widget.driverScrutinyID),
+            )
+          : Future.value(const <DriverScrutinyRow>[]);
+
+  /// Driver name lookup, cached per driver id; no id → no query.
+  Future<List<AppUsersRow>> _appUser(String? driverId) {
+    if (_appUserFuture == null || _appUserKey != driverId) {
+      _appUserKey = driverId;
+      _appUserFuture = hasMatchId(driverId)
+          ? AppUsersTable().querySingleRow(
+              queryFn: (q) => q.eqOrNull('id', driverId),
+            )
+          : Future.value(const <AppUsersRow>[]);
+    }
+    return _appUserFuture!;
+  }
+
+  /// After a save: reload the scrutiny row and the registration (the old
+  /// rebuild re-queried them), keeping the shown data until they arrive.
+  void _reloadRows() {
+    safeSetState(() {
+      _kartRowFuture = null;
+      _registrationFuture = null;
+    });
+  }
+
+  /// Starts a save: false when another save is running or an id is missing
+  /// (then a message is shown and nothing is written).
+  bool _beginSave(BuildContext context) {
+    if (_saving) {
+      return false;
+    }
+    if (!_idsOk) {
+      showAppMessage(context, kVehicleScrutinyMissingIdsMessage);
+      return false;
+    }
+    _saving = true;
+    return true;
+  }
 
   @override
   void initState() {
@@ -95,13 +170,15 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
   Widget build(BuildContext context) {
     context.watch<FFAppState>();
 
+    if (!_idsOk) {
+      return VehicleScrutinyMessagePage(
+        message: kVehicleScrutinyMissingIdsMessage,
+        onBack: () => context.safePop(),
+      );
+    }
+
     return FutureBuilder<List<KartScrutinyCheckRow>>(
-      future: KartScrutinyCheckTable().querySingleRow(
-        queryFn: (q) => q.eqOrNull(
-          'id',
-          widget.kartScrutinyID,
-        ),
-      ),
+      future: _kartRow(),
       builder: (context, snapshot) {
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
@@ -121,11 +198,27 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
         }
         List<KartScrutinyCheckRow> twoWheelerScrutinyKartScrutinyCheckRowList =
             snapshot.data!;
+        // V9: no scrutiny row → message instead of the form.
+        if (twoWheelerScrutinyKartScrutinyCheckRowList.isEmpty) {
+          return VehicleScrutinyMessagePage(
+            message: kVehicleScrutinyRowMissingMessage,
+            onBack: () => context.safePop(),
+          );
+        }
 
         final twoWheelerScrutinyKartScrutinyCheckRow =
             twoWheelerScrutinyKartScrutinyCheckRowList.isNotEmpty
                 ? twoWheelerScrutinyKartScrutinyCheckRowList.first
                 : null;
+        // V8: seed "Scrutiny OK" from the saved row when it loads.
+        _model.scrutinyOKValue =
+            seedScrutinyOk(_model.scrutinyOKValue, twoWheelerScrutinyKartScrutinyCheckRow?.passed);
+        // C4: once the scrutineer has approved the row (as loaded),
+        // the driver can no longer change the form; the scrutineer can.
+        final driverLocked = scrutinyLockedForDriver(
+          isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
+          savedPassed: twoWheelerScrutinyKartScrutinyCheckRow?.passed,
+        );
 
         return GestureDetector(
           onTap: () {
@@ -155,12 +248,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
               title: Text(
                 'PRE - Event Scrutiny Check Sheet',
                 style: FlutterFlowTheme.of(context).headlineMedium.override(
-                      font: GoogleFonts.interTight(
-                        fontWeight: FontWeight.w600,
-                        fontStyle: FlutterFlowTheme.of(context)
-                            .headlineMedium
-                            .fontStyle,
-                      ),
                       fontSize: 18.0,
                       letterSpacing: 0.0,
                       fontWeight: FontWeight.w600,
@@ -175,18 +262,14 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
             body: SafeArea(
               top: true,
               child: SingleChildScrollView(
+                child: VehicleFormWidthCap(
                 child: Column(
                   mainAxisSize: MainAxisSize.max,
                   children: [
                     Padding(
                       padding: EdgeInsets.all(14.0),
                       child: FutureBuilder<List<EventRegistrationsRow>>(
-                        future: EventRegistrationsTable().querySingleRow(
-                          queryFn: (q) => q.eqOrNull(
-                            'id',
-                            widget.eventRegistrationID,
-                          ),
-                        ),
+                        future: _registration(),
                         builder: (context, snapshot) {
                           // Customize what your widget looks like when it's loading.
                           if (!snapshot.hasData) {
@@ -219,12 +302,12 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                               borderRadius: BorderRadius.circular(12.0),
                             ),
                             child: Container(
-                              width: MediaQuery.sizeOf(context).width * 1.0,
+                              width: vehicleFormWidth(context) * 1.0,
                               decoration: BoxDecoration(
                                 color: twoWheelerScrutinyKartScrutinyCheckRow
                                             ?.passed ==
                                         true
-                                    ? Color(0xFF529C6D)
+                                    ? FlutterFlowTheme.of(context).success
                                     : FlutterFlowTheme.of(context)
                                         .secondaryBackground,
                                 borderRadius: BorderRadius.circular(12.0),
@@ -262,19 +345,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .error,
@@ -329,14 +399,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             FutureBuilder<List<AppUsersRow>>(
-                                              future: AppUsersTable()
-                                                  .querySingleRow(
-                                                queryFn: (q) => q.eqOrNull(
-                                                  'id',
-                                                  personalDetailsContainerEventRegistrationsRow
-                                                      ?.driverId,
-                                                ),
-                                              ),
+                                              future: _appUser(personalDetailsContainerEventRegistrationsRow?.driverId),
                                               builder: (context, snapshot) {
                                                 // Customize what your widget looks like when it's loading.
                                                 if (!snapshot.hasData) {
@@ -374,19 +437,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleMedium
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -443,19 +493,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                       context)
                                                   .titleMedium
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontStyle,
-                                                    ),
                                                     fontSize: 14.0,
                                                     letterSpacing: 0.0,
                                                     fontWeight:
@@ -510,19 +547,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                       context)
                                                   .titleMedium
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontStyle,
-                                                    ),
                                                     fontSize: 14.0,
                                                     letterSpacing: 0.0,
                                                     fontWeight:
@@ -558,7 +582,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                           borderRadius: BorderRadius.circular(12.0),
                         ),
                         child: Container(
-                          width: MediaQuery.sizeOf(context).width * 1.0,
+                          width: vehicleFormWidth(context) * 1.0,
                           decoration: BoxDecoration(
                             color: FlutterFlowTheme.of(context)
                                 .secondaryBackground,
@@ -646,19 +670,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                             context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -679,7 +690,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 FutureBuilder<
                                                     List<
                                                         RacingControlAppSupportRecord>>(
-                                                  future:
+                                                  future: _supportRecordFuture ??=
                                                       queryRacingControlAppSupportRecordOnce(
                                                     singleRecord: true,
                                                   ),
@@ -733,9 +744,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           safeSetState(() =>
                                                               _model.makeModelValue =
                                                                   val),
-                                                      width: MediaQuery.sizeOf(
-                                                                  context)
-                                                              .width *
+                                                      width: vehicleFormWidth(context) *
                                                           1.0,
                                                       height: 40.0,
                                                       textStyle:
@@ -743,18 +752,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -795,6 +792,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                                   0.0),
                                                       hidesUnderline: true,
                                                       isOverButton: false,
+                                                      disabled: driverLocked,
                                                       isSearchable: false,
                                                       isMultiSelect: false,
                                                     );
@@ -817,19 +815,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                             context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -848,6 +833,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  readOnly: driverLocked,
                                                   controller: _model
                                                           .cCNumberTextController ??=
                                                       TextEditingController(
@@ -891,7 +877,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -902,7 +888,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -926,18 +912,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -956,412 +930,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 ),
                                               ],
                                             ),
-                                            if (false)
-                                              Column(
-                                                mainAxisSize: MainAxisSize.max,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Padding(
-                                                    padding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(0.0, 0.0,
-                                                                0.0, 4.0),
-                                                    child: Text(
-                                                      'FMSCI Homologation No',
-                                                      style:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .labelMedium
-                                                              .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                                color: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .error,
-                                                                fontSize: 14.0,
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                              ),
-                                                    ),
-                                                  ),
-                                                  TextFormField(
-                                                    controller: _model
-                                                            .fMSCIHomologationNoTextController ??=
-                                                        TextEditingController(
-                                                      text: twoWheelerScrutinyKartScrutinyCheckRow
-                                                          ?.spareEngineSharedWith,
-                                                    ),
-                                                    focusNode: _model
-                                                        .fMSCIHomologationNoFocusNode,
-                                                    obscureText: false,
-                                                    decoration: InputDecoration(
-                                                      hintText:
-                                                          'Driver name / kart no.',
-                                                      enabledBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .alternate,
-                                                          width: 1.0,
-                                                        ),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8.0),
-                                                      ),
-                                                      focusedBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .primary,
-                                                          width: 1.0,
-                                                        ),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8.0),
-                                                      ),
-                                                      errorBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color:
-                                                              Color(0x00000000),
-                                                          width: 1.0,
-                                                        ),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8.0),
-                                                      ),
-                                                      focusedErrorBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color:
-                                                              Color(0x00000000),
-                                                          width: 1.0,
-                                                        ),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8.0),
-                                                      ),
-                                                      filled: true,
-                                                      fillColor:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primaryBackground,
-                                                      contentPadding:
-                                                          EdgeInsetsDirectional
-                                                              .fromSTEB(
-                                                                  12.0,
-                                                                  10.0,
-                                                                  12.0,
-                                                                  10.0),
-                                                    ),
-                                                    style: FlutterFlowTheme.of(
-                                                            context)
-                                                        .bodyMedium
-                                                        .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
-                                                    validator: _model
-                                                        .fMSCIHomologationNoTextControllerValidator
-                                                        .asValidator(context),
-                                                  ),
-                                                ],
-                                              ),
-                                            if (false)
-                                              Padding(
-                                                padding: EdgeInsetsDirectional
-                                                    .fromSTEB(
-                                                        0.0, 10.0, 0.0, 0.0),
-                                                child: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.max,
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.max,
-                                                      children: [
-                                                        Expanded(
-                                                          child: TextFormField(
-                                                            controller: _model
-                                                                    .cubicCapacityTextController ??=
-                                                                TextEditingController(
-                                                              text: twoWheelerScrutinyKartScrutinyCheckRow
-                                                                  ?.exhaustRotaxNo,
-                                                            ),
-                                                            focusNode: _model
-                                                                .cubicCapacityFocusNode,
-                                                            obscureText: false,
-                                                            decoration:
-                                                                InputDecoration(
-                                                              labelText:
-                                                                  'Cubic Capacity',
-                                                              hintText: 'CC',
-                                                              enabledBorder:
-                                                                  OutlineInputBorder(
-                                                                borderSide:
-                                                                    BorderSide(
-                                                                  color: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .alternate,
-                                                                  width: 1.0,
-                                                                ),
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            8.0),
-                                                              ),
-                                                              focusedBorder:
-                                                                  OutlineInputBorder(
-                                                                borderSide:
-                                                                    BorderSide(
-                                                                  color: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .primary,
-                                                                  width: 1.0,
-                                                                ),
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            8.0),
-                                                              ),
-                                                              errorBorder:
-                                                                  OutlineInputBorder(
-                                                                borderSide:
-                                                                    BorderSide(
-                                                                  color: Color(
-                                                                      0x00000000),
-                                                                  width: 1.0,
-                                                                ),
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            8.0),
-                                                              ),
-                                                              focusedErrorBorder:
-                                                                  OutlineInputBorder(
-                                                                borderSide:
-                                                                    BorderSide(
-                                                                  color: Color(
-                                                                      0x00000000),
-                                                                  width: 1.0,
-                                                                ),
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            8.0),
-                                                              ),
-                                                              filled: true,
-                                                              fillColor: FlutterFlowTheme
-                                                                      .of(context)
-                                                                  .primaryBackground,
-                                                              contentPadding:
-                                                                  EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          12.0,
-                                                                          10.0,
-                                                                          12.0,
-                                                                          10.0),
-                                                            ),
-                                                            style: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .bodyMedium
-                                                                .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
-                                                                  letterSpacing:
-                                                                      0.0,
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                            validator: _model
-                                                                .cubicCapacityTextControllerValidator
-                                                                .asValidator(
-                                                                    context),
-                                                          ),
-                                                        ),
-                                                        Expanded(
-                                                          child: TextFormField(
-                                                            controller: _model
-                                                                    .minimumweightTextController ??=
-                                                                TextEditingController(
-                                                              text: twoWheelerScrutinyKartScrutinyCheckRow
-                                                                  ?.exhaustOrgSeal,
-                                                            ),
-                                                            focusNode: _model
-                                                                .minimumweightFocusNode,
-                                                            obscureText: false,
-                                                            decoration:
-                                                                InputDecoration(
-                                                              labelText:
-                                                                  'Vehicle Min Weight',
-                                                              hintText:
-                                                                  'Minimum Weight',
-                                                              enabledBorder:
-                                                                  OutlineInputBorder(
-                                                                borderSide:
-                                                                    BorderSide(
-                                                                  color: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .alternate,
-                                                                  width: 1.0,
-                                                                ),
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            8.0),
-                                                              ),
-                                                              focusedBorder:
-                                                                  OutlineInputBorder(
-                                                                borderSide:
-                                                                    BorderSide(
-                                                                  color: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .primary,
-                                                                  width: 1.0,
-                                                                ),
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            8.0),
-                                                              ),
-                                                              errorBorder:
-                                                                  OutlineInputBorder(
-                                                                borderSide:
-                                                                    BorderSide(
-                                                                  color: Color(
-                                                                      0x00000000),
-                                                                  width: 1.0,
-                                                                ),
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            8.0),
-                                                              ),
-                                                              focusedErrorBorder:
-                                                                  OutlineInputBorder(
-                                                                borderSide:
-                                                                    BorderSide(
-                                                                  color: Color(
-                                                                      0x00000000),
-                                                                  width: 1.0,
-                                                                ),
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            8.0),
-                                                              ),
-                                                              filled: true,
-                                                              fillColor: FlutterFlowTheme
-                                                                      .of(context)
-                                                                  .primaryBackground,
-                                                              contentPadding:
-                                                                  EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          12.0,
-                                                                          10.0,
-                                                                          12.0,
-                                                                          10.0),
-                                                            ),
-                                                            style: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .bodyMedium
-                                                                .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
-                                                                  letterSpacing:
-                                                                      0.0,
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                            validator: _model
-                                                                .minimumweightTextControllerValidator
-                                                                .asValidator(
-                                                                    context),
-                                                          ),
-                                                        ),
-                                                      ].divide(
-                                                          SizedBox(width: 5.0)),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
                                           ].divide(SizedBox(height: 5.0)),
                                         ),
                                       ),
@@ -1395,19 +963,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                             context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -1426,6 +981,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  readOnly: driverLocked,
                                                   controller: _model
                                                           .engineNumberTextController ??=
                                                       TextEditingController(
@@ -1469,7 +1025,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1480,7 +1036,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1504,18 +1060,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -1549,19 +1093,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                             context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -1580,6 +1111,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  readOnly: driverLocked,
                                                   controller: _model
                                                           .engineSealNoTextController ??=
                                                       TextEditingController(
@@ -1622,7 +1154,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1633,7 +1165,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1657,18 +1189,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -1687,429 +1207,9 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 ),
                                               ],
                                             ),
-                                            if (false)
-                                              Column(
-                                                mainAxisSize: MainAxisSize.max,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Padding(
-                                                    padding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(0.0, 0.0,
-                                                                0.0, 4.0),
-                                                    child: Text(
-                                                      'Turbo/Restrictor Seal No',
-                                                      style:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .labelMedium
-                                                              .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                                color: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .error,
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                              ),
-                                                    ),
-                                                  ),
-                                                  TextFormField(
-                                                    controller: _model
-                                                            .turboSealNumberTextController ??=
-                                                        TextEditingController(
-                                                      text: twoWheelerScrutinyKartScrutinyCheckRow
-                                                          ?.spareEngineNumber,
-                                                    ),
-                                                    focusNode: _model
-                                                        .turboSealNumberFocusNode,
-                                                    obscureText: false,
-                                                    decoration: InputDecoration(
-                                                      hintText: 'Enter number',
-                                                      enabledBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .alternate,
-                                                          width: 1.0,
-                                                        ),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8.0),
-                                                      ),
-                                                      focusedBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .primary,
-                                                          width: 1.0,
-                                                        ),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8.0),
-                                                      ),
-                                                      errorBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color:
-                                                              Color(0x00000000),
-                                                          width: 1.0,
-                                                        ),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8.0),
-                                                      ),
-                                                      focusedErrorBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color:
-                                                              Color(0x00000000),
-                                                          width: 1.0,
-                                                        ),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8.0),
-                                                      ),
-                                                      filled: true,
-                                                      fillColor:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primaryBackground,
-                                                      contentPadding:
-                                                          EdgeInsetsDirectional
-                                                              .fromSTEB(
-                                                                  12.0,
-                                                                  10.0,
-                                                                  12.0,
-                                                                  10.0),
-                                                    ),
-                                                    style: FlutterFlowTheme.of(
-                                                            context)
-                                                        .bodyMedium
-                                                        .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
-                                                    validator: _model
-                                                        .turboSealNumberTextControllerValidator
-                                                        .asValidator(context),
-                                                  ),
-                                                ],
-                                              ),
-                                            if (false)
-                                              Padding(
-                                                padding: EdgeInsetsDirectional
-                                                    .fromSTEB(
-                                                        0.0, 0.0, 0.0, 5.0),
-                                                child: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.max,
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Padding(
-                                                      padding:
-                                                          EdgeInsetsDirectional
-                                                              .fromSTEB(
-                                                                  0.0,
-                                                                  0.0,
-                                                                  0.0,
-                                                                  4.0),
-                                                      child: Text(
-                                                        'Gear Box Seal No.',
-                                                        style:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
-                                                                  color: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .error,
-                                                                  letterSpacing:
-                                                                      0.0,
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                      ),
-                                                    ),
-                                                    TextFormField(
-                                                      controller: _model
-                                                              .geraBoxSealNoTextController ??=
-                                                          TextEditingController(
-                                                        text: twoWheelerScrutinyKartScrutinyCheckRow
-                                                            ?.spareEngineSealNumber,
-                                                      ),
-                                                      focusNode: _model
-                                                          .geraBoxSealNoFocusNode,
-                                                      obscureText: false,
-                                                      decoration:
-                                                          InputDecoration(
-                                                        hintText:
-                                                            'Enter seal no.',
-                                                        enabledBorder:
-                                                            OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .alternate,
-                                                            width: 1.0,
-                                                          ),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      8.0),
-                                                        ),
-                                                        focusedBorder:
-                                                            OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .primary,
-                                                            width: 1.0,
-                                                          ),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      8.0),
-                                                        ),
-                                                        errorBorder:
-                                                            OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
-                                                            width: 1.0,
-                                                          ),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      8.0),
-                                                        ),
-                                                        focusedErrorBorder:
-                                                            OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
-                                                            width: 1.0,
-                                                          ),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      8.0),
-                                                        ),
-                                                        filled: true,
-                                                        fillColor:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .primaryBackground,
-                                                        contentPadding:
-                                                            EdgeInsetsDirectional
-                                                                .fromSTEB(
-                                                                    12.0,
-                                                                    10.0,
-                                                                    12.0,
-                                                                    10.0),
-                                                      ),
-                                                      style:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .bodyMedium
-                                                              .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                              ),
-                                                      validator: _model
-                                                          .geraBoxSealNoTextControllerValidator
-                                                          .asValidator(context),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
                                           ].divide(SizedBox(height: 5.0)),
                                         ),
                                       ),
-                                      if (false)
-                                        Row(
-                                          mainAxisSize: MainAxisSize.max,
-                                          children: [
-                                            Expanded(
-                                              child: Material(
-                                                color: Colors.transparent,
-                                                child: Theme(
-                                                  data: ThemeData(
-                                                    checkboxTheme:
-                                                        CheckboxThemeData(
-                                                      visualDensity:
-                                                          VisualDensity.compact,
-                                                      materialTapTargetSize:
-                                                          MaterialTapTargetSize
-                                                              .shrinkWrap,
-                                                    ),
-                                                    unselectedWidgetColor:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .alternate,
-                                                  ),
-                                                  child: CheckboxListTile(
-                                                    value: _model
-                                                            .ballastValue ??=
-                                                        twoWheelerScrutinyKartScrutinyCheckRow!
-                                                            .ballastAvailable!,
-                                                    onChanged:
-                                                        (newValue) async {
-                                                      safeSetState(() =>
-                                                          _model.ballastValue =
-                                                              newValue!);
-                                                    },
-                                                    title: Text(
-                                                      'Do you have a Ballast ?',
-                                                      style:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleLarge
-                                                              .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleLarge
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleLarge
-                                                                      .fontStyle,
-                                                                ),
-                                                                color: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .error,
-                                                                fontSize: 18.0,
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleLarge
-                                                                    .fontWeight,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleLarge
-                                                                    .fontStyle,
-                                                              ),
-                                                    ),
-                                                    tileColor: FlutterFlowTheme
-                                                            .of(context)
-                                                        .secondaryBackground,
-                                                    activeColor:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .primary,
-                                                    checkColor:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .info,
-                                                    dense: false,
-                                                    controlAffinity:
-                                                        ListTileControlAffinity
-                                                            .trailing,
-                                                    contentPadding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(0.0, 0.0,
-                                                                12.0, 0.0),
-                                                    shape:
-                                                        RoundedRectangleBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              8.0),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
                                       if (_model.ballastValue ?? true)
                                         Container(
                                           width: 339.1,
@@ -2133,18 +1233,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -2164,6 +1252,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 ),
                                               ),
                                               TextFormField(
+                                                readOnly: driverLocked,
                                                 controller: _model
                                                         .ballastWeightTextController ??=
                                                     TextEditingController(
@@ -2205,7 +1294,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   errorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: Colors.transparent,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -2215,7 +1304,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   focusedErrorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: Colors.transparent,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -2236,19 +1325,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -2274,203 +1350,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                   ),
                                 ),
                               ),
-                              if (false)
-                                Container(
-                                  decoration: BoxDecoration(),
-                                  child: Padding(
-                                    padding: EdgeInsets.all(16.0),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.max,
-                                      crossAxisAlignment:
-                                          (FFCrossAxisAlignment.start)
-                                              .flutterValue,
-                                      textBaseline: TextBaseline.alphabetic,
-                                      children: [
-                                        Padding(
-                                          padding:
-                                              EdgeInsetsDirectional.fromSTEB(
-                                                  0.0, 0.0, 0.0, 4.0),
-                                          child: Text(
-                                            'Seat & Seat Belt',
-                                            style: FlutterFlowTheme.of(context)
-                                                .labelMedium
-                                                .override(
-                                                  font: GoogleFonts.inter(
-                                                    fontWeight: FontWeight.w600,
-                                                    fontStyle:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .labelMedium
-                                                            .fontStyle,
-                                                  ),
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .error,
-                                                  letterSpacing: 0.0,
-                                                  fontWeight: FontWeight.w600,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .labelMedium
-                                                          .fontStyle,
-                                                ),
-                                          ),
-                                        ),
-                                        FlutterFlowDropDown<String>(
-                                          controller: _model
-                                                  .seatbeltStandardValueController ??=
-                                              FormFieldController<String>(
-                                            _model.seatbeltStandardValue ??=
-                                                twoWheelerScrutinyKartScrutinyCheckRow
-                                                    ?.seatBeltStandard,
-                                          ),
-                                          options: ['FIA 8853-2016'],
-                                          onChanged: (val) => safeSetState(() =>
-                                              _model.seatbeltStandardValue =
-                                                  val),
-                                          width:
-                                              MediaQuery.sizeOf(context).width *
-                                                  1.0,
-                                          height: 40.0,
-                                          textStyle: FlutterFlowTheme.of(
-                                                  context)
-                                              .bodyMedium
-                                              .override(
-                                                font: GoogleFonts.inter(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodyMedium
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodyMedium
-                                                          .fontStyle,
-                                                ),
-                                                letterSpacing: 0.0,
-                                                fontWeight:
-                                                    FlutterFlowTheme.of(context)
-                                                        .bodyMedium
-                                                        .fontWeight,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .bodyMedium
-                                                        .fontStyle,
-                                              ),
-                                          hintText: 'Select...',
-                                          icon: Icon(
-                                            Icons.keyboard_arrow_down_rounded,
-                                            color: FlutterFlowTheme.of(context)
-                                                .secondaryText,
-                                            size: 24.0,
-                                          ),
-                                          fillColor:
-                                              FlutterFlowTheme.of(context)
-                                                  .primaryBackground,
-                                          elevation: 10.0,
-                                          borderColor: Colors.transparent,
-                                          borderWidth: 0.0,
-                                          borderRadius: 8.0,
-                                          margin:
-                                              EdgeInsetsDirectional.fromSTEB(
-                                                  12.0, 0.0, 12.0, 0.0),
-                                          hidesUnderline: true,
-                                          isOverButton: false,
-                                          isSearchable: false,
-                                          isMultiSelect: false,
-                                        ),
-                                        TextFormField(
-                                          controller: _model
-                                                  .seatbeltSerialNoTextController ??=
-                                              TextEditingController(
-                                            text:
-                                                twoWheelerScrutinyKartScrutinyCheckRow
-                                                    ?.exhaustSerialNum,
-                                          ),
-                                          focusNode:
-                                              _model.seatbeltSerialNoFocusNode,
-                                          obscureText: false,
-                                          decoration: InputDecoration(
-                                            hintText: 'Enter number',
-                                            enabledBorder: OutlineInputBorder(
-                                              borderSide: BorderSide(
-                                                color:
-                                                    FlutterFlowTheme.of(context)
-                                                        .alternate,
-                                                width: 1.0,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(8.0),
-                                            ),
-                                            focusedBorder: OutlineInputBorder(
-                                              borderSide: BorderSide(
-                                                color:
-                                                    FlutterFlowTheme.of(context)
-                                                        .primary,
-                                                width: 1.0,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(8.0),
-                                            ),
-                                            errorBorder: OutlineInputBorder(
-                                              borderSide: BorderSide(
-                                                color: Color(0x00000000),
-                                                width: 1.0,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(8.0),
-                                            ),
-                                            focusedErrorBorder:
-                                                OutlineInputBorder(
-                                              borderSide: BorderSide(
-                                                color: Color(0x00000000),
-                                                width: 1.0,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(8.0),
-                                            ),
-                                            filled: true,
-                                            fillColor:
-                                                FlutterFlowTheme.of(context)
-                                                    .primaryBackground,
-                                            contentPadding:
-                                                EdgeInsetsDirectional.fromSTEB(
-                                                    12.0, 10.0, 12.0, 10.0),
-                                          ),
-                                          style: FlutterFlowTheme.of(context)
-                                              .bodyMedium
-                                              .override(
-                                                font: GoogleFonts.inter(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodyMedium
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodyMedium
-                                                          .fontStyle,
-                                                ),
-                                                letterSpacing: 0.0,
-                                                fontWeight:
-                                                    FlutterFlowTheme.of(context)
-                                                        .bodyMedium
-                                                        .fontWeight,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .bodyMedium
-                                                        .fontStyle,
-                                              ),
-                                          validator: _model
-                                              .seatbeltSerialNoTextControllerValidator
-                                              .asValidator(context),
-                                        ),
-                                      ].divide(SizedBox(height: 5.0)),
-                                    ),
-                                  ),
-                                ),
                             ],
                           ),
                         ),
@@ -2482,14 +1361,16 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                             16.0, 8.0, 16.0, 8.0),
                         child: AuthUserStreamWidget(
                           builder: (context) => Container(
-                            width: MediaQuery.sizeOf(context).width * 1.0,
+                            width: vehicleFormWidth(context) * 1.0,
                             decoration: BoxDecoration(
                               color: FlutterFlowTheme.of(context)
                                   .secondaryBackground,
                               boxShadow: [
                                 BoxShadow(
                                   blurRadius: 8.0,
-                                  color: Color(0x1A000000),
+                                  color: FlutterFlowTheme.of(context)
+                                      .primaryText
+                                      .withValues(alpha: 0.1),
                                   offset: Offset(
                                     0.0,
                                     2.0,
@@ -2504,97 +1385,37 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (false)
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Expanded(
-                                          child: Material(
-                                            color: Colors.transparent,
-                                            child: Theme(
-                                              data: ThemeData(
-                                                checkboxTheme:
-                                                    CheckboxThemeData(
-                                                  visualDensity:
-                                                      VisualDensity.compact,
-                                                  materialTapTargetSize:
-                                                      MaterialTapTargetSize
-                                                          .shrinkWrap,
-                                                ),
-                                                unselectedWidgetColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .alternate,
-                                              ),
-                                              child: CheckboxListTile(
-                                                value: _model
-                                                        .checkboxListTileValue ??=
-                                                    false,
-                                                onChanged: (newValue) async {
-                                                  safeSetState(() => _model
-                                                          .checkboxListTileValue =
-                                                      newValue!);
-                                                },
-                                                title: Text(
-                                                  'Select All',
-                                                  style: FlutterFlowTheme.of(
-                                                          context)
-                                                      .titleLarge
-                                                      .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
-                                                        fontSize: 14.0,
-                                                        letterSpacing: 0.0,
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleLarge
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleLarge
-                                                                .fontStyle,
-                                                      ),
-                                                ),
-                                                tileColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryBackground,
-                                                activeColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .primary,
-                                                checkColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .info,
-                                                dense: false,
-                                                controlAffinity:
-                                                    ListTileControlAffinity
-                                                        .trailing,
-                                                contentPadding:
-                                                    EdgeInsetsDirectional
-                                                        .fromSTEB(12.0, 0.0,
-                                                            12.0, 0.0),
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          8.0),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                  Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: ScrutinyCheckAllButton(
+                                      // C2b: ticks every check item on screen; saved only by
+                                      // the scrutineer's Save.
+                                      onPressed: () => safeSetState(() {
+                                        _model.chkRearViewmirrorsValue = true;
+                                        _model.chkCompNosValue = true;
+                                        _model.chkNameAxlesValue = true;
+                                        _model.chkemgyStickWheelsValue = true;
+                                        _model.chkAdverStickSteerValue = true;
+                                        _model.chkSeatFitValue = true;
+                                        _model.chkSeatMountValue = true;
+                                        _model.chkRollbarBodyWorkValue = true;
+                                        _model.chk2clearBumperFrontValue = true;
+                                        _model.chkStarterExhaustValue = true;
+                                        _model.chkWindowlassCarburetorValue = true;
+                                        _model.chkBatteryValue = true;
+                                        _model.chkFuelLinesValue = true;
+                                        _model.chkOilcanChainGuardValue = true;
+                                        _model.chkBallastValue = true;
+                                        _model.chkKillSwitchValue = true;
+                                        _model.chkwindscreenwashValue = true;
+                                        _model.chkwindscreenlaminaValue = true;
+                                        _model.chktoweyeValue = true;
+                                        _model.chkdriverdoorValue = true;
+                                        _model.chkfirewallbulkheadValue = true;
+                                        _model.chkfireextfixValue = true;
+                                      }),
                                     ),
+                                  ),
                                   Padding(
                                     padding: EdgeInsetsDirectional.fromSTEB(
                                         0.0, 2.0, 0.0, 2.0),
@@ -2636,19 +1457,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -2739,19 +1547,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -2772,18 +1567,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 12.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -2874,19 +1657,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -2907,18 +1677,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 12.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3009,19 +1767,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3112,19 +1857,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3145,18 +1877,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 12.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3247,19 +1967,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3350,19 +2057,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 13.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3453,19 +2147,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3486,18 +2167,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 12.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3588,19 +2257,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3621,18 +2277,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 12.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3723,19 +2367,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3826,19 +2457,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3929,19 +2547,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4032,19 +2637,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4065,18 +2657,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 12.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4167,19 +2747,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4270,19 +2837,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4373,19 +2927,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4476,19 +3017,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4579,19 +3107,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4612,18 +3127,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 12.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4713,19 +3216,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4816,19 +3306,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4919,19 +3396,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -5022,19 +3486,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -5090,12 +3541,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                         child: AuthUserStreamWidget(
                           builder: (context) =>
                               FutureBuilder<List<DriverScrutinyRow>>(
-                            future: DriverScrutinyTable().querySingleRow(
-                              queryFn: (q) => q.eqOrNull(
-                                'id',
-                                widget.driverScrutinyID,
-                              ),
-                            ),
+                            future: _driverScrutiny(),
                             builder: (context, snapshot) {
                               // Customize what your widget looks like when it's loading.
                               if (!snapshot.hasData) {
@@ -5129,7 +3575,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                   borderRadius: BorderRadius.circular(16.0),
                                 ),
                                 child: Container(
-                                  width: MediaQuery.sizeOf(context).width * 1.0,
+                                  width: vehicleFormWidth(context) * 1.0,
                                   height: 250.0,
                                   decoration: BoxDecoration(
                                     color: FlutterFlowTheme.of(context)
@@ -5179,11 +3625,12 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                               driverSignatureContainerDriverScrutinyRow!
                                                   .driverSignature!,
                                             ),
-                                            width: MediaQuery.sizeOf(context)
-                                                    .width *
+                                            width: vehicleFormWidth(context) *
                                                 1.0,
                                             height: 200.0,
-                                            fit: BoxFit.cover,
+                                            fit: BoxFit.contain,
+                                                loadingBuilder: vehicleSignatureLoading,
+                                                errorBuilder: vehicleSignatureError,
                                           ),
                                         ),
                                     ],
@@ -5199,7 +3646,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                         padding: EdgeInsets.all(16.0),
                         child: AuthUserStreamWidget(
                           builder: (context) => Container(
-                            width: MediaQuery.sizeOf(context).width * 1.0,
+                            width: vehicleFormWidth(context) * 1.0,
                             decoration: BoxDecoration(
                               color: FlutterFlowTheme.of(context)
                                   .secondaryBackground,
@@ -5275,18 +3722,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                         context)
                                                     .labelMedium
                                                     .override(
-                                                      font: GoogleFonts.inter(
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontStyle,
-                                                      ),
                                                       color:
                                                           FlutterFlowTheme.of(
                                                                   context)
@@ -5350,7 +3785,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 ),
                                                 errorBorder: OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -5360,7 +3795,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 focusedErrorBorder:
                                                     OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -5380,18 +3815,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   FlutterFlowTheme.of(context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -5424,18 +3847,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                         context)
                                                     .labelMedium
                                                     .override(
-                                                      font: GoogleFonts.inter(
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontStyle,
-                                                      ),
                                                       color:
                                                           FlutterFlowTheme.of(
                                                                   context)
@@ -5462,15 +3873,16 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                             ?.scrutinisedAt !=
                                                         null
                                                     ? dateTimeFormat(
-                                                        "y-MMM-d h:MM a",
+                                                        kScrutinyCheckDateFormat,
                                                         twoWheelerScrutinyKartScrutinyCheckRow
                                                             ?.scrutinisedAt)
                                                     : dateTimeFormat(
-                                                        "y-MMM-d h:MM a",
+                                                        kScrutinyCheckDateFormat,
                                                         getCurrentTimestamp),
                                               ),
                                               focusNode:
                                                   _model.textFieldFocusNode2,
+                                              readOnly: true,
                                               obscureText: false,
                                               decoration: InputDecoration(
                                                 hintText: 'DD / MM / YYYY',
@@ -5500,7 +3912,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 ),
                                                 errorBorder: OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -5510,7 +3922,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 focusedErrorBorder:
                                                     OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -5530,18 +3942,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   FlutterFlowTheme.of(context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -5583,19 +3983,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                             context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -5639,7 +4026,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   },
                                                   text: 'All OK',
                                                   options: FFButtonOptions(
-                                                    height: 20.0,
+                                                    height: 44.0,
                                                     padding:
                                                         EdgeInsetsDirectional
                                                             .fromSTEB(16.0, 0.0,
@@ -5655,20 +4042,8 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                             .of(context)
                                                         .titleSmall
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                          ),
-                                                          color: Colors.white,
+                                                          color: FlutterFlowTheme.of(context)
+                                                              .secondaryBackground,
                                                           fontSize: 12.0,
                                                           letterSpacing: 0.0,
                                                           fontWeight:
@@ -5737,7 +4112,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 ),
                                                 errorBorder: OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -5747,7 +4122,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 focusedErrorBorder:
                                                     OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -5784,18 +4159,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   FlutterFlowTheme.of(context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -5839,7 +4202,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                         ),
                                         Container(
                                           width:
-                                              MediaQuery.sizeOf(context).width *
+                                              vehicleFormWidth(context) *
                                                   1.0,
                                           height: 80.0,
                                           decoration: BoxDecoration(),
@@ -5897,7 +4260,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           value: _model
                                                                   .scrutinyOKValue ??=
                                                               twoWheelerScrutinyKartScrutinyCheckRow!
-                                                                  .passed!,
+                                                                  .passed ?? false,
                                                           onChanged:
                                                               (newValue) async {
                                                             safeSetState(() =>
@@ -5910,17 +4273,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                                     .of(context)
                                                                 .titleLarge
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .interTight(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleLarge
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleLarge
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -5939,18 +4291,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                                     .of(context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -5992,10 +4332,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                                       0.0,
                                                                       0.0),
                                                           child: Container(
-                                                            width: MediaQuery
-                                                                        .sizeOf(
-                                                                            context)
-                                                                    .width *
+                                                            width: vehicleFormWidth(context) *
                                                                 1.0,
                                                             height: 100.0,
                                                             decoration:
@@ -6091,7 +4428,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                         padding: EdgeInsets.all(14.0),
                         child: AuthUserStreamWidget(
                           builder: (context) => Container(
-                            width: MediaQuery.sizeOf(context).width * 1.0,
+                            width: vehicleFormWidth(context) * 1.0,
                             height: 260.0,
                             decoration: BoxDecoration(
                               color: FlutterFlowTheme.of(context)
@@ -6170,9 +4507,12 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                             ),
                                           );
                                         },
-                                      ).then((value) => safeSetState(() =>
-                                          _model.returnedSignatureCopy =
-                                              value));
+                                      )
+                                          .then((value) => safeSetState(() =>
+                                              _model.returnedSignatureCopy =
+                                                  signatureAfterSheet(
+                                                      _model.returnedSignatureCopy,
+                                                      value)));
 
                                       _model.psScruitneerSignature =
                                           _model.returnedSignatureCopy;
@@ -6196,11 +4536,12 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   _model.psScruitneerSignature!,
                                                 ),
                                                 width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
+                                                    vehicleFormWidth(context) *
                                                         1.0,
                                                 height: 200.0,
-                                                fit: BoxFit.cover,
+                                                fit: BoxFit.contain,
+                                                loadingBuilder: vehicleSignatureLoading,
+                                                errorBuilder: vehicleSignatureError,
                                               ),
                                             );
                                           } else if (twoWheelerScrutinyKartScrutinyCheckRow
@@ -6218,11 +4559,12 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                       .scruitneerSign!,
                                                 ),
                                                 width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
+                                                    vehicleFormWidth(context) *
                                                         1.0,
                                                 height: 200.0,
-                                                fit: BoxFit.cover,
+                                                fit: BoxFit.contain,
+                                                loadingBuilder: vehicleSignatureLoading,
+                                                errorBuilder: vehicleSignatureError,
                                               ),
                                             );
                                           } else {
@@ -6232,8 +4574,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                               child: Image.asset(
                                                 'assets/images/Tap_here_to_Sign.png',
                                                 width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
+                                                    vehicleFormWidth(context) *
                                                         1.0,
                                                 height: 200.0,
                                                 fit: BoxFit.cover,
@@ -6256,6 +4597,12 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                           ),
                         ),
                       ),
+                    if (driverLocked)
+                      Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                            16.0, 0.0, 16.0, 0.0),
+                        child: ScrutinyApprovedNotice(),
+                      ),
                     if (twoWheelerScrutinyKartScrutinyCheckRow?.passed == true)
                       Material(
                         color: Colors.transparent,
@@ -6264,7 +4611,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                           borderRadius: BorderRadius.circular(16.0),
                         ),
                         child: Container(
-                          width: MediaQuery.sizeOf(context).width * 0.6,
+                          width: vehicleFormWidth(context) * 0.6,
                           height: 35.0,
                           decoration: BoxDecoration(
                             color: FlutterFlowTheme.of(context).success,
@@ -6273,7 +4620,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                           child: Align(
                             alignment: AlignmentDirectional(0.0, 0.0),
                             child: Text(
-                              'Kart Checks Passed',
+                              'Vehicle Checks Passed',
                               style: FlutterFlowTheme.of(context)
                                   .bodyMedium
                                   .override(
@@ -6307,7 +4654,21 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                     16.0, 0.0, 16.0, 0.0),
                                 child: FFButtonWidget(
                                   onPressed: () async {
-                                    await KartScrutinyCheckTable().update(
+                                    if (!_beginSave(context)) {
+                                      return;
+                                    }
+                                    // C2c: approving needs the scrutineer signature (drawn now or saved).
+                                    if (scrutineerSignatureMissingForApproval(
+                                      passed: _model.scrutinyOKValue,
+                                      drawnSignature: _model.psScruitneerSignature,
+                                      savedSignature: twoWheelerScrutinyKartScrutinyCheckRow?.scruitneerSign,
+                                    )) {
+                                      _saving = false;
+                                      showAppMessage(context, kScrutineerSignatureRequiredMessage);
+                                      return;
+                                    }
+                                    try {
+                                      await KartScrutinyCheckTable().update(
                                       data: {
                                         'chassis_make': _model.makeModelValue,
                                         'chassis_number':
@@ -6357,7 +4718,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                             .text,
                                         'scrutinised_at':
                                             supaSerialize<DateTime>(
-                                                getCurrentTimestamp),
+                                                getCurrentTimestamp.toUtc()),
                                         'scrutinised_by':
                                             _model.textController11.text,
                                         'scruitneerSign': _model
@@ -6427,30 +4788,26 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                         ),
                                       );
                                     }
-
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Saved !!',
-                                          style: TextStyle(
-                                            color: FlutterFlowTheme.of(context)
-                                                .primaryText,
-                                          ),
-                                        ),
-                                        duration: Duration(milliseconds: 1750),
-                                        backgroundColor:
-                                            FlutterFlowTheme.of(context)
-                                                .primary,
-                                      ),
-                                    );
-
-                                    safeSetState(() {});
+                                    } catch (_) {
+                                      if (context.mounted) {
+                                        showAppMessage(context, kVehicleScrutinySaveFailedMessage);
+                                      }
+                                      return;
+                                    } finally {
+                                      _saving = false;
+                                    }
+                                    if (!context.mounted) {
+                                      return;
+                                    }
+                                    showAppMessage(context, 'Scrutiny check saved.',
+                                        type: AppMessageType.success);
+                                    _reloadRows();
                                   },
                                   text: 'Save Scrutiny Check',
                                   options: FFButtonOptions(
                                     width:
-                                        MediaQuery.sizeOf(context).width * 0.5,
-                                    height: 38.0,
+                                        vehicleFormWidth(context) * 0.5,
+                                    height: 48.0,
                                     padding: EdgeInsets.all(8.0),
                                     iconPadding: EdgeInsetsDirectional.fromSTEB(
                                         0.0, 0.0, 0.0, 0.0),
@@ -6458,16 +4815,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                     textStyle: FlutterFlowTheme.of(context)
                                         .titleSmall
                                         .override(
-                                          font: GoogleFonts.interTight(
-                                            fontWeight:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontWeight,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
                                           color: FlutterFlowTheme.of(context)
                                               .secondaryText,
                                           letterSpacing: 0.0,
@@ -6493,15 +4840,19 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                               return Row(
                                 mainAxisSize: MainAxisSize.max,
                                 children: [
-                                  if (twoWheelerScrutinyKartScrutinyCheckRow
-                                          ?.isSubmited ==
-                                      false)
+                                  if (showDriverScrutinyActions(
+                                        isSubmited: twoWheelerScrutinyKartScrutinyCheckRow?.isSubmited,
+                                        locked: driverLocked))
                                     Padding(
                                       padding: EdgeInsetsDirectional.fromSTEB(
                                           16.0, 0.0, 16.0, 0.0),
                                       child: FFButtonWidget(
                                         onPressed: () async {
-                                          await KartScrutinyCheckTable().update(
+                                          if (!_beginSave(context)) {
+                                            return;
+                                          }
+                                          try {
+                                            await KartScrutinyCheckTable().update(
                                             data: {
                                               'chassis_make':
                                                   _model.makeModelValue,
@@ -6520,30 +4871,24 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                               widget.kartScrutinyID,
                                             ),
                                           );
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                'Saved !',
-                                                style: TextStyle(
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryText,
-                                                ),
-                                              ),
-                                              duration:
-                                                  Duration(milliseconds: 4000),
-                                              backgroundColor:
-                                                  FlutterFlowTheme.of(context)
-                                                      .secondary,
-                                            ),
-                                          );
-
-                                          safeSetState(() {});
+                                          } catch (_) {
+                                            if (context.mounted) {
+                                              showAppMessage(context, kVehicleScrutinySaveFailedMessage);
+                                            }
+                                            return;
+                                          } finally {
+                                            _saving = false;
+                                          }
+                                          if (!context.mounted) {
+                                            return;
+                                          }
+                                          showAppMessage(context, 'Draft saved.',
+                                              type: AppMessageType.success);
+                                          _reloadRows();
                                         },
                                         text: 'Save Draft',
                                         options: FFButtonOptions(
-                                          height: 38.0,
+                                          height: 48.0,
                                           padding:
                                               EdgeInsetsDirectional.fromSTEB(
                                                   16.0, 0.0, 16.0, 0.0),
@@ -6556,18 +4901,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   context)
                                               .titleSmall
                                               .override(
-                                                font: GoogleFonts.interTight(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontStyle,
-                                                ),
                                                 color:
                                                     FlutterFlowTheme.of(context)
                                                         .secondaryText,
@@ -6591,9 +4924,9 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                         ),
                                       ),
                                     ),
-                                  if (twoWheelerScrutinyKartScrutinyCheckRow
-                                          ?.isSubmited ==
-                                      false)
+                                  if (showDriverScrutinyActions(
+                                        isSubmited: twoWheelerScrutinyKartScrutinyCheckRow?.isSubmited,
+                                        locked: driverLocked))
                                     Padding(
                                       padding: EdgeInsetsDirectional.fromSTEB(
                                           16.0, 0.0, 16.0, 0.0),
@@ -6608,41 +4941,20 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                           }
                                           if (_model.kartFormValidate!) {
                                             var confirmDialogResponse =
-                                                await showDialog<bool>(
-                                                      context: context,
-                                                      builder:
-                                                          (alertDialogContext) {
-                                                        return WebViewAware(
-                                                          child: AlertDialog(
-                                                            title: Text(
-                                                                'Confirm !'),
-                                                            content: Text(
-                                                                'Do you wish to Submit for Scrutiny.'),
-                                                            actions: [
-                                                              TextButton(
-                                                                onPressed: () =>
-                                                                    Navigator.pop(
-                                                                        alertDialogContext,
-                                                                        false),
-                                                                child: Text(
-                                                                    'Cancel'),
-                                                              ),
-                                                              TextButton(
-                                                                onPressed: () =>
-                                                                    Navigator.pop(
-                                                                        alertDialogContext,
-                                                                        true),
-                                                                child: Text(
-                                                                    'Confirm'),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        );
-                                                      },
-                                                    ) ??
-                                                    false;
+                                                await showVehicleConfirmDialog(
+                                                  context,
+                                                  title: 'Confirm',
+                                                  message:
+                                                      'Do you wish to submit for scrutiny?',
+                                                  cancelText: 'Cancel',
+                                                  confirmText: 'Confirm',
+                                                );
                                             if (confirmDialogResponse) {
-                                              await KartScrutinyCheckTable()
+                                              if (!_beginSave(context)) {
+                                                return;
+                                              }
+                                              try {
+                                                await KartScrutinyCheckTable()
                                                   .update(
                                                 data: {
                                                   'chassis_make':
@@ -6656,9 +4968,8 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   'main_engine_seal_number': _model
                                                       .engineSealNoTextController
                                                       .text,
-                                                  'spare_engine_number': _model
-                                                      .turboSealNumberTextController
-                                                      .text,
+                                                  // V6: no spare_engine_number here (it came from a
+                                                  // hidden, always-empty field).
                                                   'isSubmited': true,
                                                 },
                                                 matchingRows: (rows) =>
@@ -6667,31 +4978,25 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   widget.kartScrutinyID,
                                                 ),
                                               );
-
-                                              context.goNamed(
-                                                  UserEventsListPageWidget
-                                                      .routeName);
+                                              } catch (_) {
+                                                if (context.mounted) {
+                                                  showAppMessage(
+                                                      context, kVehicleScrutinySaveFailedMessage);
+                                                }
+                                                return;
+                                              } finally {
+                                                _saving = false;
+                                              }
+                                              if (!context.mounted) {
+                                                return;
+                                              }
+                                              context.goNamed(UserEventsListPageWidget.routeName);
                                             }
                                           } else {
-                                            await showDialog(
-                                              context: context,
-                                              builder: (alertDialogContext) {
-                                                return WebViewAware(
-                                                  child: AlertDialog(
-                                                    title: Text('Missing !'),
-                                                    content: Text(
-                                                        'Some Details are Not Filled.'),
-                                                    actions: [
-                                                      TextButton(
-                                                        onPressed: () =>
-                                                            Navigator.pop(
-                                                                alertDialogContext),
-                                                        child: Text('OK'),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                );
-                                              },
+                                            await showVehicleInfoDialog(
+                                              context,
+                                              title: 'Missing details',
+                                              message: 'Some details are not filled.',
                                             );
                                           }
 
@@ -6699,7 +5004,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                         },
                                         text: 'Submit for Scrutiny',
                                         options: FFButtonOptions(
-                                          height: 38.0,
+                                          height: 48.0,
                                           padding:
                                               EdgeInsetsDirectional.fromSTEB(
                                                   16.0, 0.0, 16.0, 0.0),
@@ -6712,18 +5017,6 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   context)
                                               .titleSmall
                                               .override(
-                                                font: GoogleFonts.interTight(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontStyle,
-                                                ),
                                                 color:
                                                     FlutterFlowTheme.of(context)
                                                         .secondaryText,
@@ -6755,7 +5048,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                       ],
                     ),
                     Container(
-                      width: MediaQuery.sizeOf(context).width * 1.0,
+                      width: vehicleFormWidth(context) * 1.0,
                       height: 100.0,
                       decoration: BoxDecoration(),
                     ),
@@ -6784,6 +5077,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                       .divide(SizedBox(height: 12.0))
                       .addToStart(SizedBox(height: 16.0))
                       .addToEnd(SizedBox(height: 24.0)),
+                ),
                 ),
               ),
             ),

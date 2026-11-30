@@ -46,3 +46,6 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 ## Open
 - Field matrix (S0): `field-matrix.md` built 2026-11-27 (draft, 43 rows) — awaiting user sign-off and answers to
   its §9 open questions.
+
+## PG/DS8 kart driver scrutiny verdict (2026-11-29, uncommitted)
+- Helmet U15 rule now from `app_users.age` only (null -> normal list). Winter Cup data: 8 regs, 0 NULL age, 0 missing app_users, 4 under 15 (Mini/Junior). Rule age<15 is fine for IAME (Mini U10/Mini always U15; Junior/Senior mixed by actual age).

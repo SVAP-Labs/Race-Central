@@ -1,0 +1,47 @@
+---
+name: review-patterns
+description: Recurring regression patterns found in Race Central code reviews (FF refactors, caching, routing, fonts, forms) and diff tricks to spot them
+metadata:
+  type: feedback
+---
+
+Recurring problems seen in reviews; check for them on every similar change.
+**Why:** each one slipped into a real diff at least once (dates in brackets).
+**How to apply:** use as a checklist when the diff touches the named area.
+
+## Futures / caching
+- Future moved from build() to initState/model cache: grep the page for `safeSetState` (sheet `.then`, taps) that previously re-ran the query; check whether a refetch was needed.
+- Caching `x ??= query()` removes retry-on-rebuild: a failed `queryRows` then spins forever. `querySingleRow` swallows errors -> [] (row-missing page instead; also after a failed reload post-save) (2026-11-29).
+- "Cached futures" changes often cover only the outer query: grep every `Table().query` inside `future:` (JK 2026-11-29).
+- FutureBuilder given a NEW future keeps old `data` -> refreshing after save doesn't flash a spinner.
+- `setState(() => x = someFuture)` trips the "callback returned a Future" assert; a `catch (_)` hides it (2026-11-28).
+- `eqOrNull('id', val)` with null val drops the filter (unfiltered query / update of every row). Check dropdown onChanged and route-param ids.
+
+## Routing (go_router 12)
+- `go` back to a page under a pushed page REUSES its State -> model caches not reloaded. pageBuilder re-runs for every stack match on each delegate notify -> didUpdateWidget reload hook works and can't loop.
+- REAL web browser back is not a pop: pushed route future never completes -> `await pushNamed(); reload()` never reloads, awaiting FFButton stays spinning. Fix pattern: `HubFormLauncher` (push not awaited) + didUpdateWidget.
+- Cross-role pages embedding the other role's nav bar (user-events-list reached by scrutineers). Scrutiny form submit -> `/user-events-list` sits in the non-Scrutineer branch: verify by indentation of the role `if`.
+
+## Auth
+- `prepareAuthEvent()` only right before a real auth call (else it swallows the next auth change).
+- Email trimming consistent across Login/Create/Forgot.
+- Firebase `user.delete()` signs out itself -> router redirects before code after `await` runs: guard with `context.mounted`.
+
+## Layout / look
+- FF `Row(min) > Builder` children get unbounded width: return `Flexible` from the Builder.
+- `SingleChildScrollView` non-positioned in a `Stack` shrinks to content (RefreshIndicator area too small).
+- FF entry pages `Column > SingleChildScrollView > [0.1h banner, 0.9h container]` overflow; insert new things INSIDE the 0.9h container.
+- PageView `onPageChanged` fires for every page crossed by animateToPage.
+- `ScaffoldMessenger` wrapper in build() is useless for `showAppMessage(stateContext)`; use a Builder context / key.
+- Checkbox `onChanged: null` ignores activeColor (grey fill, theme tick).
+- Font cleanup: removing `font: GoogleFonts.x(fontWeight: W)` is a no-op only if W/family equal the base style (title/headline/display = InterTight w600; body/label = Inter normal). Removed overrides inside FF `if (false)` dead blocks are fine.
+- "No visual change" claims: check the hunk list ends before `build()`.
+- Adding a fixed-width child to an FF row with `0.4*MediaQuery.width` boxes: sum the fixed widths vs width minus paddings; a `Spacer` doesn't help (gets 0). 2026-11-30 hub card header + 40px menu overflowed below ~397px. Verify with a throwaway replica test (SizedBox placeholders) in test/tmp_*, then delete it.
+
+## Diff tricks (python scratch scripts)
+- Strip `//` lines, then whitespace; extract `onPressed|onChanged|validator|onTap|if(` bodies with bracket matching; Counter-diff HEAD vs now.
+- Write maps: extract every `.update(data:{...})` HEAD vs now, zip by order, diff per key (PG(8) 2026-11-29).
+- Lock-a-form inventory: grep `TextFormField\(|FlutterFlowDropDown|RadioButton\(|Checkbox\(|IconButton\(|selectMedia|showDatePicker|onTap:|onPressed:|onChanged:`.
+- Lock reviews: a guard `if (locked) return;` in onChanged/onTap keeps the control looking enabled (checkbox, Switch, clear 'x'); acceptable but note it. JK forms gate with `_beginSave` then a manual `_saving = false` on early return before `try` (2026-11-30).
+- Check-all reviews: compare fields set to true vs Checkbox `value: _model.X` vs keys in the scrutineer save map; JK `ballastValue` is a driver field, not a check item (2026-11-30).
+- Known leftover (2026-11-29): JK vehicle forms keep `scrutinyOKValue ??= row!.passed!` (crash if passed NULL; kart form fixed).

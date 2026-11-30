@@ -12,6 +12,8 @@ import '/pages/scruitneer_pages/sealing_pages/components/signature_component/sig
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/index.dart';
+import '/components/app_message.dart';
+import '/pages/user_pages/01_vehicle_scrutiny_pages/vehicle_scrutiny_helpers.dart';
 import 'package:styled_divider/styled_divider.dart';
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/material.dart';
@@ -53,6 +55,80 @@ class _TouringVehicleScrutinyWidgetState
   late TouringVehicleScrutinyModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
+
+  /// Both ids are set, so the form may load and save (PG 8b / V1).
+  /// `eqOrNull('id', null)` drops the filter: never query or update without.
+  bool get _idsOk => vehicleScrutinyIdsOk(
+        kartScrutinyId: widget.kartScrutinyID,
+        eventRegistrationId: widget.eventRegistrationID,
+      );
+
+  // Futures are cached here instead of being created in build() (every
+  // rebuild re-ran each query); the rows are reloaded after a save.
+  Future<List<KartScrutinyCheckRow>>? _kartRowFuture;
+  Future<List<EventRegistrationsRow>>? _registrationFuture;
+  Future<List<DriverScrutinyRow>>? _driverScrutinyFuture;
+  Future<List<AppUsersRow>>? _appUserFuture;
+  String? _appUserKey;
+  Future<List<RacingControlAppSupportRecord>>? _supportRecordFuture;
+
+  /// Single-flight guard shared by the save buttons.
+  bool _saving = false;
+
+  Future<List<KartScrutinyCheckRow>> _kartRow() =>
+      _kartRowFuture ??= KartScrutinyCheckTable().querySingleRow(
+        queryFn: (q) => q.eqOrNull('id', widget.kartScrutinyID),
+      );
+
+  Future<List<EventRegistrationsRow>> _registration() =>
+      _registrationFuture ??= EventRegistrationsTable().querySingleRow(
+        queryFn: (q) => q.eqOrNull('id', widget.eventRegistrationID),
+      );
+
+  /// No driver scrutiny id → no query (unfiltered, it showed another
+  /// driver's signature).
+  Future<List<DriverScrutinyRow>> _driverScrutiny() =>
+      _driverScrutinyFuture ??= hasMatchId(widget.driverScrutinyID)
+          ? DriverScrutinyTable().querySingleRow(
+              queryFn: (q) => q.eqOrNull('id', widget.driverScrutinyID),
+            )
+          : Future.value(const <DriverScrutinyRow>[]);
+
+  /// Driver name lookup, cached per driver id; no id → no query.
+  Future<List<AppUsersRow>> _appUser(String? driverId) {
+    if (_appUserFuture == null || _appUserKey != driverId) {
+      _appUserKey = driverId;
+      _appUserFuture = hasMatchId(driverId)
+          ? AppUsersTable().querySingleRow(
+              queryFn: (q) => q.eqOrNull('id', driverId),
+            )
+          : Future.value(const <AppUsersRow>[]);
+    }
+    return _appUserFuture!;
+  }
+
+  /// After a save: reload the scrutiny row and the registration (the old
+  /// rebuild re-queried them), keeping the shown data until they arrive.
+  void _reloadRows() {
+    safeSetState(() {
+      _kartRowFuture = null;
+      _registrationFuture = null;
+    });
+  }
+
+  /// Starts a save: false when another save is running or an id is missing
+  /// (then a message is shown and nothing is written).
+  bool _beginSave(BuildContext context) {
+    if (_saving) {
+      return false;
+    }
+    if (!_idsOk) {
+      showAppMessage(context, kVehicleScrutinyMissingIdsMessage);
+      return false;
+    }
+    _saving = true;
+    return true;
+  }
 
   @override
   void initState() {
@@ -99,13 +175,15 @@ class _TouringVehicleScrutinyWidgetState
   Widget build(BuildContext context) {
     context.watch<FFAppState>();
 
+    if (!_idsOk) {
+      return VehicleScrutinyMessagePage(
+        message: kVehicleScrutinyMissingIdsMessage,
+        onBack: () => context.safePop(),
+      );
+    }
+
     return FutureBuilder<List<KartScrutinyCheckRow>>(
-      future: KartScrutinyCheckTable().querySingleRow(
-        queryFn: (q) => q.eqOrNull(
-          'id',
-          widget.kartScrutinyID,
-        ),
-      ),
+      future: _kartRow(),
       builder: (context, snapshot) {
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
@@ -125,11 +203,27 @@ class _TouringVehicleScrutinyWidgetState
         }
         List<KartScrutinyCheckRow>
             touringVehicleScrutinyKartScrutinyCheckRowList = snapshot.data!;
+        // V9: no scrutiny row → message instead of the form.
+        if (touringVehicleScrutinyKartScrutinyCheckRowList.isEmpty) {
+          return VehicleScrutinyMessagePage(
+            message: kVehicleScrutinyRowMissingMessage,
+            onBack: () => context.safePop(),
+          );
+        }
 
         final touringVehicleScrutinyKartScrutinyCheckRow =
             touringVehicleScrutinyKartScrutinyCheckRowList.isNotEmpty
                 ? touringVehicleScrutinyKartScrutinyCheckRowList.first
                 : null;
+        // V8: seed "Scrutiny OK" from the saved row when it loads.
+        _model.scrutinyOKValue =
+            seedScrutinyOk(_model.scrutinyOKValue, touringVehicleScrutinyKartScrutinyCheckRow?.passed);
+        // C4: once the scrutineer has approved the row (as loaded),
+        // the driver can no longer change the form; the scrutineer can.
+        final driverLocked = scrutinyLockedForDriver(
+          isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
+          savedPassed: touringVehicleScrutinyKartScrutinyCheckRow?.passed,
+        );
 
         return GestureDetector(
           onTap: () {
@@ -159,12 +253,6 @@ class _TouringVehicleScrutinyWidgetState
               title: Text(
                 'PRE - Event Scrutiny Check Sheet',
                 style: FlutterFlowTheme.of(context).headlineMedium.override(
-                      font: GoogleFonts.interTight(
-                        fontWeight: FontWeight.w600,
-                        fontStyle: FlutterFlowTheme.of(context)
-                            .headlineMedium
-                            .fontStyle,
-                      ),
                       fontSize: 18.0,
                       letterSpacing: 0.0,
                       fontWeight: FontWeight.w600,
@@ -179,18 +267,14 @@ class _TouringVehicleScrutinyWidgetState
             body: SafeArea(
               top: true,
               child: SingleChildScrollView(
+                child: VehicleFormWidthCap(
                 child: Column(
                   mainAxisSize: MainAxisSize.max,
                   children: [
                     Padding(
                       padding: EdgeInsets.all(14.0),
                       child: FutureBuilder<List<EventRegistrationsRow>>(
-                        future: EventRegistrationsTable().querySingleRow(
-                          queryFn: (q) => q.eqOrNull(
-                            'id',
-                            widget.eventRegistrationID,
-                          ),
-                        ),
+                        future: _registration(),
                         builder: (context, snapshot) {
                           // Customize what your widget looks like when it's loading.
                           if (!snapshot.hasData) {
@@ -223,13 +307,13 @@ class _TouringVehicleScrutinyWidgetState
                               borderRadius: BorderRadius.circular(12.0),
                             ),
                             child: Container(
-                              width: MediaQuery.sizeOf(context).width * 1.0,
+                              width: vehicleFormWidth(context) * 1.0,
                               decoration: BoxDecoration(
                                 color:
                                     touringVehicleScrutinyKartScrutinyCheckRow
                                                 ?.passed ==
                                             true
-                                        ? Color(0xFF529C6D)
+                                        ? FlutterFlowTheme.of(context).success
                                         : FlutterFlowTheme.of(context)
                                             .secondaryBackground,
                                 borderRadius: BorderRadius.circular(12.0),
@@ -267,19 +351,6 @@ class _TouringVehicleScrutinyWidgetState
                                                     FlutterFlowTheme.of(context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .error,
@@ -334,14 +405,7 @@ class _TouringVehicleScrutinyWidgetState
                                               CrossAxisAlignment.start,
                                           children: [
                                             FutureBuilder<List<AppUsersRow>>(
-                                              future: AppUsersTable()
-                                                  .querySingleRow(
-                                                queryFn: (q) => q.eqOrNull(
-                                                  'id',
-                                                  personalDetailsContainerEventRegistrationsRow
-                                                      ?.driverId,
-                                                ),
-                                              ),
+                                              future: _appUser(personalDetailsContainerEventRegistrationsRow?.driverId),
                                               builder: (context, snapshot) {
                                                 // Customize what your widget looks like when it's loading.
                                                 if (!snapshot.hasData) {
@@ -379,19 +443,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleMedium
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -448,19 +499,6 @@ class _TouringVehicleScrutinyWidgetState
                                                       context)
                                                   .titleMedium
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontStyle,
-                                                    ),
                                                     fontSize: 14.0,
                                                     letterSpacing: 0.0,
                                                     fontWeight:
@@ -515,19 +553,6 @@ class _TouringVehicleScrutinyWidgetState
                                                       context)
                                                   .titleMedium
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontStyle,
-                                                    ),
                                                     fontSize: 14.0,
                                                     letterSpacing: 0.0,
                                                     fontWeight:
@@ -563,7 +588,7 @@ class _TouringVehicleScrutinyWidgetState
                           borderRadius: BorderRadius.circular(12.0),
                         ),
                         child: Container(
-                          width: MediaQuery.sizeOf(context).width * 1.0,
+                          width: vehicleFormWidth(context) * 1.0,
                           decoration: BoxDecoration(
                             color: FlutterFlowTheme.of(context)
                                 .secondaryBackground,
@@ -639,10 +664,10 @@ class _TouringVehicleScrutinyWidgetState
                                             FutureBuilder<
                                                 List<
                                                     RacingControlAppSupportRecord>>(
-                                              future:
-                                                  queryRacingControlAppSupportRecordOnce(
-                                                singleRecord: true,
-                                              ),
+                                              future: _supportRecordFuture ??=
+                                                      queryRacingControlAppSupportRecordOnce(
+                                                    singleRecord: true,
+                                                  ),
                                               builder: (context, snapshot) {
                                                 // Customize what your widget looks like when it's loading.
                                                 if (!snapshot.hasData) {
@@ -743,10 +768,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                 safeSetState(() =>
                                                                     _model.makeModelValue =
                                                                         val),
-                                                            width: MediaQuery
-                                                                        .sizeOf(
-                                                                            context)
-                                                                    .width *
+                                                            width: vehicleFormWidth(context) *
                                                                 1.0,
                                                             height: 40.0,
                                                             textStyle:
@@ -754,15 +776,6 @@ class _TouringVehicleScrutinyWidgetState
                                                                         context)
                                                                     .bodyMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -802,6 +815,7 @@ class _TouringVehicleScrutinyWidgetState
                                                             hidesUnderline:
                                                                 true,
                                                             isOverButton: false,
+                                                            disabled: driverLocked,
                                                             isSearchable: false,
                                                             isMultiSelect:
                                                                 false,
@@ -883,8 +897,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                         safeSetState(() =>
                                                                             _model.fMSCIHomologationNoValue =
                                                                                 val),
-                                                                    width: MediaQuery.sizeOf(context)
-                                                                            .width *
+                                                                    width: vehicleFormWidth(context) *
                                                                         1.0,
                                                                     height:
                                                                         40.0,
@@ -892,13 +905,6 @@ class _TouringVehicleScrutinyWidgetState
                                                                             context)
                                                                         .bodyMedium
                                                                         .override(
-                                                                          font:
-                                                                              GoogleFonts.inter(
-                                                                            fontWeight:
-                                                                                FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                          ),
                                                                           letterSpacing:
                                                                               0.0,
                                                                           fontWeight: FlutterFlowTheme.of(context)
@@ -941,6 +947,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                         true,
                                                                     isOverButton:
                                                                         false,
+                                                                    disabled: driverLocked,
                                                                     isSearchable:
                                                                         false,
                                                                     isMultiSelect:
@@ -960,6 +967,9 @@ class _TouringVehicleScrutinyWidgetState
                                                                           .transparent,
                                                                   onTap:
                                                                       () async {
+                                                                    if (driverLocked) {
+                                                                      return;
+                                                                    }
                                                                     safeSetState(
                                                                         () {
                                                                       _model
@@ -1028,6 +1038,7 @@ class _TouringVehicleScrutinyWidgetState
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  readOnly: driverLocked,
                                                   controller: _model
                                                           .cCNumberTextController ??=
                                                       TextEditingController(
@@ -1074,7 +1085,7 @@ class _TouringVehicleScrutinyWidgetState
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1085,7 +1096,7 @@ class _TouringVehicleScrutinyWidgetState
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1109,18 +1120,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -1214,6 +1213,7 @@ class _TouringVehicleScrutinyWidgetState
                                                       ),
                                                       Expanded(
                                                         child: TextFormField(
+                                                          readOnly: driverLocked,
                                                           controller: _model
                                                                   .cubicCapacityTextController ??=
                                                               TextEditingController(
@@ -1240,7 +1240,7 @@ class _TouringVehicleScrutinyWidgetState
                                                               _model.psMinimumVehicleWeight = functions
                                                                   .calculateMinimumWeight(
                                                                       widget
-                                                                          .category!,
+                                                                          .category ?? '',
                                                                       _model
                                                                           .cubicCapacityTextController
                                                                           .text,
@@ -1255,8 +1255,7 @@ class _TouringVehicleScrutinyWidgetState
                                                               safeSetState(() {
                                                                 _model.minimumweightTextController
                                                                         ?.text =
-                                                                    _model
-                                                                        .psMinimumVehicleWeight!;
+                                                                    _model.psMinimumVehicleWeight ?? '';
                                                               });
                                                             },
                                                           ),
@@ -1299,8 +1298,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -1312,8 +1310,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -1337,18 +1334,6 @@ class _TouringVehicleScrutinyWidgetState
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -1477,10 +1462,6 @@ class _TouringVehicleScrutinyWidgetState
                                                                         style: FlutterFlowTheme.of(context)
                                                                             .bodyMedium
                                                                             .override(
-                                                                              font: GoogleFonts.inter(
-                                                                                fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                                fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                              ),
                                                                               letterSpacing: 0.0,
                                                                               fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                               fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
@@ -1493,9 +1474,12 @@ class _TouringVehicleScrutinyWidgetState
                                                                   value: _model
                                                                           .turboValue ??=
                                                                       touringVehicleScrutinyKartScrutinyCheckRow!
-                                                                          .spareEngineShared!,
+                                                                          .spareEngineShared ?? false,
                                                                   onChanged:
                                                                       (newValue) async {
+                                                                    if (driverLocked) {
+                                                                      return;
+                                                                    }
                                                                     safeSetState(() =>
                                                                         _model.turboValue =
                                                                             newValue);
@@ -1508,7 +1492,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                         ),
                                                                       );
                                                                       _model.psMinimumVehicleWeight = functions.calculateMinimumWeight(
-                                                                          widget.category!,
+                                                                          widget.category ?? '',
                                                                           _model.cubicCapacityTextController.text,
                                                                           valueOrDefault<bool>(
                                                                             _model.turboValue,
@@ -1520,7 +1504,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                           () {
                                                                         _model
                                                                             .minimumweightTextController
-                                                                            ?.text = _model.psMinimumVehicleWeight!;
+                                                                            ?.text = _model.psMinimumVehicleWeight ?? '';
                                                                       });
                                                                     } else {
                                                                       await Future
@@ -1531,7 +1515,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                         ),
                                                                       );
                                                                       _model.psMinimumVehicleWeight = functions.calculateMinimumWeight(
-                                                                          widget.category!,
+                                                                          widget.category ?? '',
                                                                           _model.cubicCapacityTextController.text,
                                                                           valueOrDefault<bool>(
                                                                             _model.turboValue,
@@ -1543,7 +1527,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                           () {
                                                                         _model
                                                                             .minimumweightTextController
-                                                                            ?.text = _model.psMinimumVehicleWeight!;
+                                                                            ?.text = _model.psMinimumVehicleWeight ?? '';
                                                                       });
                                                                     }
                                                                   },
@@ -1590,10 +1574,6 @@ class _TouringVehicleScrutinyWidgetState
                                                                         style: FlutterFlowTheme.of(context)
                                                                             .bodyMedium
                                                                             .override(
-                                                                              font: GoogleFonts.inter(
-                                                                                fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                                fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                              ),
                                                                               letterSpacing: 0.0,
                                                                               fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                               fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
@@ -1718,8 +1698,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                   OutlineInputBorder(
                                                                 borderSide:
                                                                     BorderSide(
-                                                                  color: Color(
-                                                                      0x00000000),
+                                                                  color: Colors.transparent,
                                                                   width: 1.0,
                                                                 ),
                                                                 borderRadius:
@@ -1731,8 +1710,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                   OutlineInputBorder(
                                                                 borderSide:
                                                                     BorderSide(
-                                                                  color: Color(
-                                                                      0x00000000),
+                                                                  color: Colors.transparent,
                                                                   width: 1.0,
                                                                 ),
                                                                 borderRadius:
@@ -1756,18 +1734,6 @@ class _TouringVehicleScrutinyWidgetState
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -1867,6 +1833,7 @@ class _TouringVehicleScrutinyWidgetState
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  readOnly: driverLocked,
                                                   controller: _model
                                                           .engineNumberTextController ??=
                                                       TextEditingController(
@@ -1913,7 +1880,7 @@ class _TouringVehicleScrutinyWidgetState
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1924,7 +1891,7 @@ class _TouringVehicleScrutinyWidgetState
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -1948,18 +1915,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -2034,6 +1989,7 @@ class _TouringVehicleScrutinyWidgetState
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  readOnly: driverLocked,
                                                   controller: _model
                                                           .engineSealNoTextController ??=
                                                       TextEditingController(
@@ -2079,7 +2035,7 @@ class _TouringVehicleScrutinyWidgetState
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -2090,7 +2046,7 @@ class _TouringVehicleScrutinyWidgetState
                                                         OutlineInputBorder(
                                                       borderSide: BorderSide(
                                                         color:
-                                                            Color(0x00000000),
+                                                            Colors.transparent,
                                                         width: 1.0,
                                                       ),
                                                       borderRadius:
@@ -2114,18 +2070,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -2206,6 +2150,7 @@ class _TouringVehicleScrutinyWidgetState
                                                     ),
                                                   ),
                                                   TextFormField(
+                                                    readOnly: driverLocked,
                                                     controller: _model
                                                             .turboSealNumberTextController ??=
                                                         TextEditingController(
@@ -2249,7 +2194,7 @@ class _TouringVehicleScrutinyWidgetState
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              Colors.transparent,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -2260,7 +2205,7 @@ class _TouringVehicleScrutinyWidgetState
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              Colors.transparent,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -2284,19 +2229,6 @@ class _TouringVehicleScrutinyWidgetState
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -2379,6 +2311,7 @@ class _TouringVehicleScrutinyWidgetState
                                                     ),
                                                   ),
                                                   TextFormField(
+                                                    readOnly: driverLocked,
                                                     controller: _model
                                                             .geraBoxSealNoTextController ??=
                                                         TextEditingController(
@@ -2422,7 +2355,7 @@ class _TouringVehicleScrutinyWidgetState
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              Colors.transparent,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -2433,7 +2366,7 @@ class _TouringVehicleScrutinyWidgetState
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              Colors.transparent,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -2457,19 +2390,6 @@ class _TouringVehicleScrutinyWidgetState
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -2544,8 +2464,11 @@ class _TouringVehicleScrutinyWidgetState
                                                 child: CheckboxListTile(
                                                   value: _model.ballastValue ??=
                                                       touringVehicleScrutinyKartScrutinyCheckRow!
-                                                          .ballastAvailable!,
+                                                          .ballastAvailable ?? false,
                                                   onChanged: (newValue) async {
+                                                    if (driverLocked) {
+                                                      return;
+                                                    }
                                                     safeSetState(() =>
                                                         _model.ballastValue =
                                                             newValue!);
@@ -2556,19 +2479,6 @@ class _TouringVehicleScrutinyWidgetState
                                                             context)
                                                         .titleLarge
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleLarge
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleLarge
-                                                                    .fontStyle,
-                                                          ),
                                                           fontSize: 18.0,
                                                           letterSpacing: 0.0,
                                                           fontWeight:
@@ -2637,18 +2547,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .labelMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -2668,6 +2566,7 @@ class _TouringVehicleScrutinyWidgetState
                                                 ),
                                               ),
                                               TextFormField(
+                                                readOnly: driverLocked,
                                                 controller: _model
                                                         .ballastWeightTextController ??=
                                                     TextEditingController(
@@ -2709,7 +2608,7 @@ class _TouringVehicleScrutinyWidgetState
                                                   errorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: Colors.transparent,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -2719,7 +2618,7 @@ class _TouringVehicleScrutinyWidgetState
                                                   focusedErrorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: Colors.transparent,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -2740,19 +2639,6 @@ class _TouringVehicleScrutinyWidgetState
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -2849,27 +2735,13 @@ class _TouringVehicleScrutinyWidgetState
                                                             .seatStandardValue =
                                                         val),
                                                 width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
+                                                    vehicleFormWidth(context) *
                                                         1.0,
                                                 height: 40.0,
                                                 textStyle:
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -2904,10 +2776,12 @@ class _TouringVehicleScrutinyWidgetState
                                                         12.0, 0.0, 12.0, 0.0),
                                                 hidesUnderline: true,
                                                 isOverButton: false,
+                                                disabled: driverLocked,
                                                 isSearchable: false,
                                                 isMultiSelect: false,
                                               ),
                                               TextFormField(
+                                                readOnly: driverLocked,
                                                 controller: _model
                                                         .seatSerialNoTextController ??=
                                                     TextEditingController(
@@ -2953,7 +2827,7 @@ class _TouringVehicleScrutinyWidgetState
                                                   errorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: Colors.transparent,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -2963,7 +2837,7 @@ class _TouringVehicleScrutinyWidgetState
                                                   focusedErrorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: Colors.transparent,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -2984,19 +2858,6 @@ class _TouringVehicleScrutinyWidgetState
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -3080,27 +2941,13 @@ class _TouringVehicleScrutinyWidgetState
                                                             .seatbeltStandardValue =
                                                         val),
                                                 width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
+                                                    vehicleFormWidth(context) *
                                                         1.0,
                                                 height: 40.0,
                                                 textStyle:
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -3135,10 +2982,12 @@ class _TouringVehicleScrutinyWidgetState
                                                         12.0, 0.0, 12.0, 0.0),
                                                 hidesUnderline: true,
                                                 isOverButton: false,
+                                                disabled: driverLocked,
                                                 isSearchable: false,
                                                 isMultiSelect: false,
                                               ),
                                               TextFormField(
+                                                readOnly: driverLocked,
                                                 controller: _model
                                                         .seatbeltSerialNoTextController ??=
                                                     TextEditingController(
@@ -3184,7 +3033,7 @@ class _TouringVehicleScrutinyWidgetState
                                                   errorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: Colors.transparent,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -3194,7 +3043,7 @@ class _TouringVehicleScrutinyWidgetState
                                                   focusedErrorBorder:
                                                       OutlineInputBorder(
                                                     borderSide: BorderSide(
-                                                      color: Color(0x00000000),
+                                                      color: Colors.transparent,
                                                       width: 1.0,
                                                     ),
                                                     borderRadius:
@@ -3215,19 +3064,6 @@ class _TouringVehicleScrutinyWidgetState
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -3278,14 +3114,16 @@ class _TouringVehicleScrutinyWidgetState
                             16.0, 8.0, 16.0, 8.0),
                         child: AuthUserStreamWidget(
                           builder: (context) => Container(
-                            width: MediaQuery.sizeOf(context).width * 1.0,
+                            width: vehicleFormWidth(context) * 1.0,
                             decoration: BoxDecoration(
                               color: FlutterFlowTheme.of(context)
                                   .secondaryBackground,
                               boxShadow: [
                                 BoxShadow(
                                   blurRadius: 8.0,
-                                  color: Color(0x1A000000),
+                                  color: FlutterFlowTheme.of(context)
+                                      .primaryText
+                                      .withValues(alpha: 0.1),
                                   offset: Offset(
                                     0.0,
                                     2.0,
@@ -3300,97 +3138,37 @@ class _TouringVehicleScrutinyWidgetState
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (false)
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Expanded(
-                                          child: Material(
-                                            color: Colors.transparent,
-                                            child: Theme(
-                                              data: ThemeData(
-                                                checkboxTheme:
-                                                    CheckboxThemeData(
-                                                  visualDensity:
-                                                      VisualDensity.compact,
-                                                  materialTapTargetSize:
-                                                      MaterialTapTargetSize
-                                                          .shrinkWrap,
-                                                ),
-                                                unselectedWidgetColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .alternate,
-                                              ),
-                                              child: CheckboxListTile(
-                                                value: _model
-                                                        .checkboxListTileValue ??=
-                                                    false,
-                                                onChanged: (newValue) async {
-                                                  safeSetState(() => _model
-                                                          .checkboxListTileValue =
-                                                      newValue!);
-                                                },
-                                                title: Text(
-                                                  'Select All',
-                                                  style: FlutterFlowTheme.of(
-                                                          context)
-                                                      .titleLarge
-                                                      .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
-                                                        fontSize: 14.0,
-                                                        letterSpacing: 0.0,
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleLarge
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleLarge
-                                                                .fontStyle,
-                                                      ),
-                                                ),
-                                                tileColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryBackground,
-                                                activeColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .primary,
-                                                checkColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .info,
-                                                dense: false,
-                                                controlAffinity:
-                                                    ListTileControlAffinity
-                                                        .trailing,
-                                                contentPadding:
-                                                    EdgeInsetsDirectional
-                                                        .fromSTEB(12.0, 0.0,
-                                                            12.0, 0.0),
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          8.0),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                  Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: ScrutinyCheckAllButton(
+                                      // C2b: ticks every check item on screen; saved only by
+                                      // the scrutineer's Save.
+                                      onPressed: () => safeSetState(() {
+                                        _model.chkRearViewmirrorsValue = true;
+                                        _model.chkCompNosValue = true;
+                                        _model.chkNameAxlesValue = true;
+                                        _model.chkemgyStickWheelsValue = true;
+                                        _model.chkAdverStickSteerValue = true;
+                                        _model.chkSeatFitValue = true;
+                                        _model.chkSeatMountValue = true;
+                                        _model.chkRollbarBodyWorkValue = true;
+                                        _model.chk2clearBumperFrontValue = true;
+                                        _model.chkStarterExhaustValue = true;
+                                        _model.chkWindowlassCarburetorValue = true;
+                                        _model.chkBatteryValue = true;
+                                        _model.chkFuelLinesValue = true;
+                                        _model.chkOilcanChainGuardValue = true;
+                                        _model.chkBallastValue = true;
+                                        _model.chkKillSwitchValue = true;
+                                        _model.chkwindscreenwashValue = true;
+                                        _model.chkwindscreenlaminaValue = true;
+                                        _model.chktoweyeValue = true;
+                                        _model.chkdriverdoorValue = true;
+                                        _model.chkfirewallbulkheadValue = true;
+                                        _model.chkfireextfixValue = true;
+                                      }),
                                     ),
+                                  ),
                                   Padding(
                                     padding: EdgeInsetsDirectional.fromSTEB(
                                         0.0, 2.0, 0.0, 2.0),
@@ -3432,19 +3210,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3535,19 +3300,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3638,19 +3390,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3741,19 +3480,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3844,19 +3570,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -3947,19 +3660,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4050,19 +3750,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 13.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4153,19 +3840,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4256,19 +3930,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4359,19 +4020,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4462,19 +4110,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4565,19 +4200,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4668,19 +4290,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4771,19 +4380,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4874,19 +4470,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -4977,19 +4560,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -5080,19 +4650,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -5183,19 +4740,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -5285,19 +4829,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -5388,19 +4919,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -5491,19 +5009,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -5594,19 +5099,6 @@ class _TouringVehicleScrutinyWidgetState
                                                           context)
                                                       .titleLarge
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                        ),
                                                         fontSize: 14.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
@@ -5662,12 +5154,7 @@ class _TouringVehicleScrutinyWidgetState
                         child: AuthUserStreamWidget(
                           builder: (context) =>
                               FutureBuilder<List<DriverScrutinyRow>>(
-                            future: DriverScrutinyTable().querySingleRow(
-                              queryFn: (q) => q.eqOrNull(
-                                'id',
-                                widget.driverScrutinyID,
-                              ),
-                            ),
+                            future: _driverScrutiny(),
                             builder: (context, snapshot) {
                               // Customize what your widget looks like when it's loading.
                               if (!snapshot.hasData) {
@@ -5701,7 +5188,7 @@ class _TouringVehicleScrutinyWidgetState
                                   borderRadius: BorderRadius.circular(16.0),
                                 ),
                                 child: Container(
-                                  width: MediaQuery.sizeOf(context).width * 1.0,
+                                  width: vehicleFormWidth(context) * 1.0,
                                   height: 250.0,
                                   decoration: BoxDecoration(
                                     color: FlutterFlowTheme.of(context)
@@ -5751,11 +5238,12 @@ class _TouringVehicleScrutinyWidgetState
                                               driverSignatureContainerDriverScrutinyRow!
                                                   .driverSignature!,
                                             ),
-                                            width: MediaQuery.sizeOf(context)
-                                                    .width *
+                                            width: vehicleFormWidth(context) *
                                                 1.0,
                                             height: 200.0,
-                                            fit: BoxFit.cover,
+                                            fit: BoxFit.contain,
+                                                loadingBuilder: vehicleSignatureLoading,
+                                                errorBuilder: vehicleSignatureError,
                                           ),
                                         ),
                                     ],
@@ -5771,7 +5259,7 @@ class _TouringVehicleScrutinyWidgetState
                         padding: EdgeInsets.all(16.0),
                         child: AuthUserStreamWidget(
                           builder: (context) => Container(
-                            width: MediaQuery.sizeOf(context).width * 1.0,
+                            width: vehicleFormWidth(context) * 1.0,
                             decoration: BoxDecoration(
                               color: FlutterFlowTheme.of(context)
                                   .secondaryBackground,
@@ -5847,18 +5335,6 @@ class _TouringVehicleScrutinyWidgetState
                                                         context)
                                                     .labelMedium
                                                     .override(
-                                                      font: GoogleFonts.inter(
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontStyle,
-                                                      ),
                                                       color:
                                                           FlutterFlowTheme.of(
                                                                   context)
@@ -5922,7 +5398,7 @@ class _TouringVehicleScrutinyWidgetState
                                                 ),
                                                 errorBorder: OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -5932,7 +5408,7 @@ class _TouringVehicleScrutinyWidgetState
                                                 focusedErrorBorder:
                                                     OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -5952,18 +5428,6 @@ class _TouringVehicleScrutinyWidgetState
                                                   FlutterFlowTheme.of(context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -5996,18 +5460,6 @@ class _TouringVehicleScrutinyWidgetState
                                                         context)
                                                     .labelMedium
                                                     .override(
-                                                      font: GoogleFonts.inter(
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontStyle,
-                                                      ),
                                                       color:
                                                           FlutterFlowTheme.of(
                                                                   context)
@@ -6034,15 +5486,16 @@ class _TouringVehicleScrutinyWidgetState
                                                             ?.scrutinisedAt !=
                                                         null
                                                     ? dateTimeFormat(
-                                                        "y-MMM-d h:MM a",
+                                                        kScrutinyCheckDateFormat,
                                                         touringVehicleScrutinyKartScrutinyCheckRow
                                                             ?.scrutinisedAt)
                                                     : dateTimeFormat(
-                                                        "y-MMM-d h:MM a",
+                                                        kScrutinyCheckDateFormat,
                                                         getCurrentTimestamp),
                                               ),
                                               focusNode:
                                                   _model.textFieldFocusNode2,
+                                              readOnly: true,
                                               obscureText: false,
                                               decoration: InputDecoration(
                                                 hintText: 'DD / MM / YYYY',
@@ -6072,7 +5525,7 @@ class _TouringVehicleScrutinyWidgetState
                                                 ),
                                                 errorBorder: OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -6082,7 +5535,7 @@ class _TouringVehicleScrutinyWidgetState
                                                 focusedErrorBorder:
                                                     OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -6102,18 +5555,6 @@ class _TouringVehicleScrutinyWidgetState
                                                   FlutterFlowTheme.of(context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -6155,19 +5596,6 @@ class _TouringVehicleScrutinyWidgetState
                                                             context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -6211,7 +5639,7 @@ class _TouringVehicleScrutinyWidgetState
                                                   },
                                                   text: 'All OK',
                                                   options: FFButtonOptions(
-                                                    height: 20.0,
+                                                    height: 44.0,
                                                     padding:
                                                         EdgeInsetsDirectional
                                                             .fromSTEB(16.0, 0.0,
@@ -6227,20 +5655,8 @@ class _TouringVehicleScrutinyWidgetState
                                                             .of(context)
                                                         .titleSmall
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                          ),
-                                                          color: Colors.white,
+                                                          color: FlutterFlowTheme.of(context)
+                                                              .secondaryBackground,
                                                           fontSize: 12.0,
                                                           letterSpacing: 0.0,
                                                           fontWeight:
@@ -6309,7 +5725,7 @@ class _TouringVehicleScrutinyWidgetState
                                                 ),
                                                 errorBorder: OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -6319,7 +5735,7 @@ class _TouringVehicleScrutinyWidgetState
                                                 focusedErrorBorder:
                                                     OutlineInputBorder(
                                                   borderSide: BorderSide(
-                                                    color: Color(0x00000000),
+                                                    color: Colors.transparent,
                                                     width: 1.0,
                                                   ),
                                                   borderRadius:
@@ -6356,18 +5772,6 @@ class _TouringVehicleScrutinyWidgetState
                                                   FlutterFlowTheme.of(context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -6411,7 +5815,7 @@ class _TouringVehicleScrutinyWidgetState
                                         ),
                                         Container(
                                           width:
-                                              MediaQuery.sizeOf(context).width *
+                                              vehicleFormWidth(context) *
                                                   1.0,
                                           height: 80.0,
                                           decoration: BoxDecoration(),
@@ -6469,7 +5873,7 @@ class _TouringVehicleScrutinyWidgetState
                                                           value: _model
                                                                   .scrutinyOKValue ??=
                                                               touringVehicleScrutinyKartScrutinyCheckRow!
-                                                                  .passed!,
+                                                                  .passed ?? false,
                                                           onChanged:
                                                               (newValue) async {
                                                             safeSetState(() =>
@@ -6482,17 +5886,6 @@ class _TouringVehicleScrutinyWidgetState
                                                                     .of(context)
                                                                 .titleLarge
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .interTight(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleLarge
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleLarge
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -6511,18 +5904,6 @@ class _TouringVehicleScrutinyWidgetState
                                                                     .of(context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -6564,10 +5945,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                       0.0,
                                                                       0.0),
                                                           child: Container(
-                                                            width: MediaQuery
-                                                                        .sizeOf(
-                                                                            context)
-                                                                    .width *
+                                                            width: vehicleFormWidth(context) *
                                                                 1.0,
                                                             height: 100.0,
                                                             decoration:
@@ -6663,7 +6041,7 @@ class _TouringVehicleScrutinyWidgetState
                         padding: EdgeInsets.all(14.0),
                         child: AuthUserStreamWidget(
                           builder: (context) => Container(
-                            width: MediaQuery.sizeOf(context).width * 1.0,
+                            width: vehicleFormWidth(context) * 1.0,
                             height: 260.0,
                             decoration: BoxDecoration(
                               color: FlutterFlowTheme.of(context)
@@ -6742,9 +6120,12 @@ class _TouringVehicleScrutinyWidgetState
                                             ),
                                           );
                                         },
-                                      ).then((value) => safeSetState(() =>
-                                          _model.returnedSignatureCopy =
-                                              value));
+                                      )
+                                          .then((value) => safeSetState(() =>
+                                              _model.returnedSignatureCopy =
+                                                  signatureAfterSheet(
+                                                      _model.returnedSignatureCopy,
+                                                      value)));
 
                                       _model.psScruitneerSignature =
                                           _model.returnedSignatureCopy;
@@ -6768,11 +6149,12 @@ class _TouringVehicleScrutinyWidgetState
                                                   _model.psScruitneerSignature!,
                                                 ),
                                                 width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
+                                                    vehicleFormWidth(context) *
                                                         1.0,
                                                 height: 200.0,
-                                                fit: BoxFit.cover,
+                                                fit: BoxFit.contain,
+                                                loadingBuilder: vehicleSignatureLoading,
+                                                errorBuilder: vehicleSignatureError,
                                               ),
                                             );
                                           } else if (touringVehicleScrutinyKartScrutinyCheckRow
@@ -6790,11 +6172,12 @@ class _TouringVehicleScrutinyWidgetState
                                                       .scruitneerSign!,
                                                 ),
                                                 width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
+                                                    vehicleFormWidth(context) *
                                                         1.0,
                                                 height: 200.0,
-                                                fit: BoxFit.cover,
+                                                fit: BoxFit.contain,
+                                                loadingBuilder: vehicleSignatureLoading,
+                                                errorBuilder: vehicleSignatureError,
                                               ),
                                             );
                                           } else {
@@ -6804,8 +6187,7 @@ class _TouringVehicleScrutinyWidgetState
                                               child: Image.asset(
                                                 'assets/images/Tap_here_to_Sign.png',
                                                 width:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width *
+                                                    vehicleFormWidth(context) *
                                                         1.0,
                                                 height: 200.0,
                                                 fit: BoxFit.cover,
@@ -6828,6 +6210,12 @@ class _TouringVehicleScrutinyWidgetState
                           ),
                         ),
                       ),
+                    if (driverLocked)
+                      Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                            16.0, 0.0, 16.0, 0.0),
+                        child: ScrutinyApprovedNotice(),
+                      ),
                     if (touringVehicleScrutinyKartScrutinyCheckRow?.passed ==
                         true)
                       Material(
@@ -6837,7 +6225,7 @@ class _TouringVehicleScrutinyWidgetState
                           borderRadius: BorderRadius.circular(16.0),
                         ),
                         child: Container(
-                          width: MediaQuery.sizeOf(context).width * 0.6,
+                          width: vehicleFormWidth(context) * 0.6,
                           height: 35.0,
                           decoration: BoxDecoration(
                             color: FlutterFlowTheme.of(context).success,
@@ -6846,7 +6234,7 @@ class _TouringVehicleScrutinyWidgetState
                           child: Align(
                             alignment: AlignmentDirectional(0.0, 0.0),
                             child: Text(
-                              'Kart Checks Passed',
+                              'Vehicle Checks Passed',
                               style: FlutterFlowTheme.of(context)
                                   .bodyMedium
                                   .override(
@@ -6880,7 +6268,21 @@ class _TouringVehicleScrutinyWidgetState
                                     16.0, 0.0, 16.0, 0.0),
                                 child: FFButtonWidget(
                                   onPressed: () async {
-                                    await KartScrutinyCheckTable().update(
+                                    if (!_beginSave(context)) {
+                                      return;
+                                    }
+                                    // C2c: approving needs the scrutineer signature (drawn now or saved).
+                                    if (scrutineerSignatureMissingForApproval(
+                                      passed: _model.scrutinyOKValue,
+                                      drawnSignature: _model.psScruitneerSignature,
+                                      savedSignature: touringVehicleScrutinyKartScrutinyCheckRow?.scruitneerSign,
+                                    )) {
+                                      _saving = false;
+                                      showAppMessage(context, kScrutineerSignatureRequiredMessage);
+                                      return;
+                                    }
+                                    try {
+                                      await KartScrutinyCheckTable().update(
                                       data: {
                                         'chassis_make': _model.makeModelValue,
                                         'chassis_number':
@@ -6940,7 +6342,7 @@ class _TouringVehicleScrutinyWidgetState
                                             .text,
                                         'scrutinised_at':
                                             supaSerialize<DateTime>(
-                                                getCurrentTimestamp),
+                                                getCurrentTimestamp.toUtc()),
                                         'scrutinised_by':
                                             _model.textController11.text,
                                         'scruitneerSign': _model
@@ -7028,30 +6430,26 @@ class _TouringVehicleScrutinyWidgetState
                                         ),
                                       );
                                     }
-
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Saved !!',
-                                          style: TextStyle(
-                                            color: FlutterFlowTheme.of(context)
-                                                .primaryText,
-                                          ),
-                                        ),
-                                        duration: Duration(milliseconds: 1750),
-                                        backgroundColor:
-                                            FlutterFlowTheme.of(context)
-                                                .primary,
-                                      ),
-                                    );
-
-                                    safeSetState(() {});
+                                    } catch (_) {
+                                      if (context.mounted) {
+                                        showAppMessage(context, kVehicleScrutinySaveFailedMessage);
+                                      }
+                                      return;
+                                    } finally {
+                                      _saving = false;
+                                    }
+                                    if (!context.mounted) {
+                                      return;
+                                    }
+                                    showAppMessage(context, 'Scrutiny check saved.',
+                                        type: AppMessageType.success);
+                                    _reloadRows();
                                   },
                                   text: 'Save Scrutiny Check',
                                   options: FFButtonOptions(
                                     width:
-                                        MediaQuery.sizeOf(context).width * 0.5,
-                                    height: 38.0,
+                                        vehicleFormWidth(context) * 0.5,
+                                    height: 48.0,
                                     padding: EdgeInsets.all(8.0),
                                     iconPadding: EdgeInsetsDirectional.fromSTEB(
                                         0.0, 0.0, 0.0, 0.0),
@@ -7059,16 +6457,6 @@ class _TouringVehicleScrutinyWidgetState
                                     textStyle: FlutterFlowTheme.of(context)
                                         .titleSmall
                                         .override(
-                                          font: GoogleFonts.interTight(
-                                            fontWeight:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontWeight,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
                                           color: FlutterFlowTheme.of(context)
                                               .secondaryText,
                                           letterSpacing: 0.0,
@@ -7094,15 +6482,19 @@ class _TouringVehicleScrutinyWidgetState
                               return Row(
                                 mainAxisSize: MainAxisSize.max,
                                 children: [
-                                  if (touringVehicleScrutinyKartScrutinyCheckRow
-                                          ?.isSubmited ==
-                                      false)
+                                  if (showDriverScrutinyActions(
+                                        isSubmited: touringVehicleScrutinyKartScrutinyCheckRow?.isSubmited,
+                                        locked: driverLocked))
                                     Padding(
                                       padding: EdgeInsetsDirectional.fromSTEB(
                                           16.0, 0.0, 16.0, 0.0),
                                       child: FFButtonWidget(
                                         onPressed: () async {
-                                          await KartScrutinyCheckTable().update(
+                                          if (!_beginSave(context)) {
+                                            return;
+                                          }
+                                          try {
+                                            await KartScrutinyCheckTable().update(
                                             data: {
                                               'chassis_make':
                                                   _model.makeModelValue,
@@ -7155,30 +6547,24 @@ class _TouringVehicleScrutinyWidgetState
                                               widget.kartScrutinyID,
                                             ),
                                           );
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                'Saved !',
-                                                style: TextStyle(
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryText,
-                                                ),
-                                              ),
-                                              duration:
-                                                  Duration(milliseconds: 4000),
-                                              backgroundColor:
-                                                  FlutterFlowTheme.of(context)
-                                                      .primary,
-                                            ),
-                                          );
-
-                                          safeSetState(() {});
+                                          } catch (_) {
+                                            if (context.mounted) {
+                                              showAppMessage(context, kVehicleScrutinySaveFailedMessage);
+                                            }
+                                            return;
+                                          } finally {
+                                            _saving = false;
+                                          }
+                                          if (!context.mounted) {
+                                            return;
+                                          }
+                                          showAppMessage(context, 'Draft saved.',
+                                              type: AppMessageType.success);
+                                          _reloadRows();
                                         },
                                         text: 'Save Draft',
                                         options: FFButtonOptions(
-                                          height: 38.0,
+                                          height: 48.0,
                                           padding:
                                               EdgeInsetsDirectional.fromSTEB(
                                                   16.0, 0.0, 16.0, 0.0),
@@ -7191,18 +6577,6 @@ class _TouringVehicleScrutinyWidgetState
                                                   context)
                                               .titleSmall
                                               .override(
-                                                font: GoogleFonts.interTight(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontStyle,
-                                                ),
                                                 color:
                                                     FlutterFlowTheme.of(context)
                                                         .secondaryText,
@@ -7226,9 +6600,9 @@ class _TouringVehicleScrutinyWidgetState
                                         ),
                                       ),
                                     ),
-                                  if (touringVehicleScrutinyKartScrutinyCheckRow
-                                          ?.isSubmited ==
-                                      false)
+                                  if (showDriverScrutinyActions(
+                                        isSubmited: touringVehicleScrutinyKartScrutinyCheckRow?.isSubmited,
+                                        locked: driverLocked))
                                     Padding(
                                       padding: EdgeInsetsDirectional.fromSTEB(
                                           16.0, 0.0, 16.0, 0.0),
@@ -7242,107 +6616,35 @@ class _TouringVehicleScrutinyWidgetState
                                             _model.kartFormValidate = false;
                                           }
                                           if (_model.makeModelValue == null) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  'Choose FMSCI Homologation Number',
-                                                  style: TextStyle(
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .primaryBackground,
-                                                  ),
-                                                ),
-                                                duration: Duration(
-                                                    milliseconds: 4000),
-                                                backgroundColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .error,
-                                              ),
-                                            );
+                                            showAppMessage(context, 'Choose FMSCI Homologation Number');
                                             _model.kartFormValidate = false;
                                           }
                                           if (_model.seatStandardValue ==
                                               null) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  'Seat Standard is required.',
-                                                  style: TextStyle(
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .primaryBackground,
-                                                  ),
-                                                ),
-                                                duration: Duration(
-                                                    milliseconds: 4000),
-                                                backgroundColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .error,
-                                              ),
-                                            );
+                                            showAppMessage(context, 'Seat Standard is required.');
                                             _model.kartFormValidate = false;
                                           }
                                           if (_model.seatbeltStandardValue ==
                                               null) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  'Seat belt standard is required.',
-                                                  style: TextStyle(
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .primaryBackground,
-                                                  ),
-                                                ),
-                                                duration: Duration(
-                                                    milliseconds: 4000),
-                                                backgroundColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .error,
-                                              ),
-                                            );
+                                            showAppMessage(context, 'Seat belt standard is required.');
                                             _model.kartFormValidate = false;
                                           }
                                           if (_model.kartFormValidate!) {
                                             var confirmDialogResponse =
-                                                await showDialog<bool>(
-                                                      context: context,
-                                                      builder:
-                                                          (alertDialogContext) {
-                                                        return WebViewAware(
-                                                          child: AlertDialog(
-                                                            title: Text(
-                                                                'Confirm !'),
-                                                            content: Text(
-                                                                'Do you wish to Submit for Scrutiny.'),
-                                                            actions: [
-                                                              TextButton(
-                                                                onPressed: () =>
-                                                                    Navigator.pop(
-                                                                        alertDialogContext,
-                                                                        false),
-                                                                child: Text(
-                                                                    'Cancel'),
-                                                              ),
-                                                              TextButton(
-                                                                onPressed: () =>
-                                                                    Navigator.pop(
-                                                                        alertDialogContext,
-                                                                        true),
-                                                                child: Text(
-                                                                    'Confirm'),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        );
-                                                      },
-                                                    ) ??
-                                                    false;
+                                                await showVehicleConfirmDialog(
+                                                  context,
+                                                  title: 'Confirm',
+                                                  message:
+                                                      'Do you wish to submit for scrutiny?',
+                                                  cancelText: 'Cancel',
+                                                  confirmText: 'Confirm',
+                                                );
                                             if (confirmDialogResponse) {
-                                              await KartScrutinyCheckTable()
+                                              if (!_beginSave(context)) {
+                                                return;
+                                              }
+                                              try {
+                                                await KartScrutinyCheckTable()
                                                   .update(
                                                 data: {
                                                   'chassis_make':
@@ -7398,31 +6700,25 @@ class _TouringVehicleScrutinyWidgetState
                                                   widget.kartScrutinyID,
                                                 ),
                                               );
-
-                                              context.goNamed(
-                                                  UserEventsListPageWidget
-                                                      .routeName);
+                                              } catch (_) {
+                                                if (context.mounted) {
+                                                  showAppMessage(
+                                                      context, kVehicleScrutinySaveFailedMessage);
+                                                }
+                                                return;
+                                              } finally {
+                                                _saving = false;
+                                              }
+                                              if (!context.mounted) {
+                                                return;
+                                              }
+                                              context.goNamed(UserEventsListPageWidget.routeName);
                                             }
                                           } else {
-                                            await showDialog(
-                                              context: context,
-                                              builder: (alertDialogContext) {
-                                                return WebViewAware(
-                                                  child: AlertDialog(
-                                                    title: Text('Missing !'),
-                                                    content: Text(
-                                                        'Some Details are Not Filled.'),
-                                                    actions: [
-                                                      TextButton(
-                                                        onPressed: () =>
-                                                            Navigator.pop(
-                                                                alertDialogContext),
-                                                        child: Text('OK'),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                );
-                                              },
+                                            await showVehicleInfoDialog(
+                                              context,
+                                              title: 'Missing details',
+                                              message: 'Some details are not filled.',
                                             );
                                           }
 
@@ -7430,7 +6726,7 @@ class _TouringVehicleScrutinyWidgetState
                                         },
                                         text: 'Submit for Scrutiny',
                                         options: FFButtonOptions(
-                                          height: 38.0,
+                                          height: 48.0,
                                           padding:
                                               EdgeInsetsDirectional.fromSTEB(
                                                   16.0, 0.0, 16.0, 0.0),
@@ -7443,18 +6739,6 @@ class _TouringVehicleScrutinyWidgetState
                                                   context)
                                               .titleSmall
                                               .override(
-                                                font: GoogleFonts.interTight(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontStyle,
-                                                ),
                                                 color:
                                                     FlutterFlowTheme.of(context)
                                                         .secondaryText,
@@ -7486,7 +6770,7 @@ class _TouringVehicleScrutinyWidgetState
                       ],
                     ),
                     Container(
-                      width: MediaQuery.sizeOf(context).width * 1.0,
+                      width: vehicleFormWidth(context) * 1.0,
                       height: 100.0,
                       decoration: BoxDecoration(),
                     ),
@@ -7515,6 +6799,7 @@ class _TouringVehicleScrutinyWidgetState
                       .divide(SizedBox(height: 12.0))
                       .addToStart(SizedBox(height: 16.0))
                       .addToEnd(SizedBox(height: 24.0)),
+                ),
                 ),
               ),
             ),

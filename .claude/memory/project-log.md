@@ -2,6 +2,124 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-30 — Scrutiny list (WithADropPage) compact layout (uncommitted)
+- User: per-card "Download Xls / Download PDF" row wasted space; wants more drivers per screen.
+- Orchestrator: downloads → download icon menu in the card header ("Scrutiny sheet (PDF)/(Excel)",
+  same actions + `_runSheet`, spinner on that card); filters in ONE row pinned above the list (Team
+  only when the championship has teams, Category, Status; 44 px; 'ALL' labelled All teams / All
+  categories / Any status, values unchanged); body = filter bar + Expanded(PullToRefresh(ListView));
+  "N entries" line on top. Card body unchanged otherwise. Helpers in scrutiny_hub_helpers.dart.
+- QA: header overflowed <~400 px (fixed 0.4*width name + menu) → fixed: name/team in Expanded with
+  ellipsis, no Spacer; replica check fits 320/360/412 px. 510 tests, analyze 0/39/6. QA PASS after fix.
+
+## 2026-11-30 — Scrutiny form rules on all 8 scrutiny forms (uncommitted; QA PASS)
+- flutter-dev; rules + widgets in `lib/pages/user_pages/scrutiny_form_helpers.dart`
+  (`ScrutinyCheckAllButton`, `ScrutinyApprovedNotice`, `scrutineerSignatureMissingForApproval`,
+  `scrutinyLockedForDriver`, `showDriverScrutinyActions`); test `scrutiny_form_rules_test.dart`.
+- C2b "Check all" (scrutineer only, ticks boxes, no save): kart 17, touring/1M4W/2W 22, F4 16, driver
+  forms 5 gear boxes. C2c vehicle forms: Save with Scrutiny OK on needs a drawn or saved
+  `scruitneerSign`, else "Scrutineer signature is required to approve." and no write; OK off → no
+  signature. C4: row `passed` (as loaded) = true → driver: Save Draft/Submit hidden, fields read-only,
+  notice; scrutineer never locked. DS20 not done (user: 2W stays not mandatory). No update map changed.
+- Orchestrator (user follow-up): 3 driver forms — scrutineer Save with OK on needs the driver
+  signature (drawn or saved `driverSignature`) → else "Driver signature is required to approve.", no
+  write. 505 tests, analyze 0/39/6.
+- Orchestrator: 1M4W CC field `isSubmited!` → `?? false` (NULL crash).
+- scrutineer OK, QA PASS with notes (504 tests, analyze 0/39/6). Notes: old approved vehicle rows
+  without signature need a signature to re-save with OK on; some locked checkboxes/switches look
+  enabled but ignore taps; locked dropdowns look faded.
+- User check: driver on an approved row (submitted and not submitted) → locked + notice, back works;
+  scrutineer: Check all → Save on each form type; OK on without signature refused; with new or saved
+  signature saves; OK off saves without signature; un-approve works; scrutineer can edit approved.
+
+## 2026-11-30 — Kart U15 helmet age from dob; PG (9) QA PASS (uncommitted)
+- User: derive kart U15 age from `app_users.dob` (today); stored `age` only without dob, 0 = unknown.
+  `ageOnDate`/`kartDriverAge` in driver_scrutiny_helpers.dart; kart form `_ageOf` for shown age, list,
+  3 saves. PG (9) visuals kept; no reject state (decisions.md).
+- qa-reviewer: PG (9) + this fix PASS with notes (save maps vs HEAD match except intended DS10/11/12/14
+  + helmet age; 490 tests; analyze 0/39/6). Notes: dob is parsed as local date (no day shift).
+- Waiting: user answers on C2–C5, DS20.
+
+## 2026-11-29 — PG (9) driver scrutiny forms: A+B+D implemented (uncommitted; VERIFICATION PENDING)
+- flutter-dev. New `lib/pages/user_pages/scrutiny_form_helpers.dart` (generic helpers moved from
+  `vehicle_scrutiny_helpers.dart`, which now forwards the old names), new
+  `02_driver_scruitny_pages/driver_scrutiny_helpers.dart` (id guard, scrutineer result data UTC,
+  isScrutineerOK rule, adult missing-standards list, kart U15 rule, 2W gear map, wording), the 3
+  forms (adult / kart / 2W widget+model), test `test/unit/pages/driver_scrutiny_helpers_test.dart`.
+- A: busy guard + try/catch + showAppMessage on Draft / Submit / Save Approvals; null-safe rows
+  and flags; cached futures, reload keeps last row if reload empty (also fixes PG 8 N1 for these
+  forms only); unused page-load queries removed; Check Date h:mm read-only; dismissed signature kept.
+- B: DS8 kart age = app_users.age everywhere (unknown age → normal list, saved helmet kept); DS9 id
+  guard; DS10 scrutinised_at UTC; DS11 no created_at on Submit (adult/2W); DS12 passed seeded; DS14 2W
+  each field → own column. isScrutineerOK now one update (same value). DS13/C unchanged.
+- D: one message "Please select: …" instead of up to 8 SnackBars (adult); themed dialogs, one wording
+  set ("Submit for scrutiny?", "Details missing", "Duplicate gear entry", "Draft saved.", "Driver
+  scrutiny saved."); 700 px cap; tokens; 48 px buttons/checkboxes; 80 font overrides dropped.
+- Unasked visuals (user to OK): focused input border teal → brand blue; bigger checkboxes/buttons.
+- Developer proof: 484 tests pass, analyze 0 errors / 39 warnings / 6 infos.
+- Verified: scrutineer OK with notes, jk OK with notes, iame OK, meco OK with notes (app_users.age
+  stored + often stale — user decision on dob). qa-reviewer NOT received before session end — re-run.
+
+## 2026-11-29 — PG (9) driver scrutiny forms: review list (no code changed)
+- scrutineer agent; forms adult (JK 4W), kart (MECO/IAME), 2W (RE). Same groups as PG 8.
+- A: DS1/DS2 saves no try/catch/busy/non-atomic chain · DS3 kart `appUserAge!.firstOrNull!.age!` crash
+  · DS4 row `!` unwraps · DS5 futures in build() · DS6 unused queries (adult/2W) · DS7 date `h:MM` ·
+  DS7b dismissed signature sheet.
+- B: DS8 kart age source mismatch (Firestore DOB vs app_users.age; null DOB → U15 helmet value can wipe
+  helmet_standard) · DS9 null ids → eqOrNull drops filter · DS10 scrutinised_at UTC · DS11 adult/2W
+  Submit overwrites created_at · DS12 passed resets on save with empty remarks · DS13 duplicate gear
+  check only adult scrutineer save · DS14 **2W column misuse (verified)**: serial columns get the
+  standard text, gloves_standard gets shoes text; serial/gloves fields never saved → added to VC1.
+- C (same open questions as vehicle): DS16 reject, DS17 pass gate (5 boxes + remarks), DS18 editable
+  after submit/pass, DS19 pass before submit, DS20 submit validations differ (2W none), DS21 wording.
+- D: DS22 SnackBars/dialogs (adult up to 8 stacked), DS23 no width cap, DS24 colours/tap targets,
+  DS25 wording, DS26 dead fields.
+- Waiting: user picks (and VC1 report).
+
+## 2026-11-29 — PG (8) vehicle + kart scrutiny forms: A+B+D implemented (uncommitted; QA PASS)
+- flutter-dev x2 (kart / JK in parallel). New: `01_vehicle_scrutiny_pages/vehicle_scrutiny_helpers.dart`
+  (JK: id guard, seedScrutinyOk, prefillIfEmpty, signatureAfterSheet, themed dialogs, 700 px cap,
+  messages), `kart_scrutinycheck/kart_scrutiny_helpers.dart` (kart: id guard, exhaust rule, write maps,
+  isScrutineerOK rule); hub `vehicleScrutinyRouteParams` (1M4W now gets driverScrutinyID). Tests
+  `vehicle_scrutiny_helpers_test.dart`, `kart_scrutiny_helpers_test.dart` (30 new).
+- A: busy guard + try/catch + showAppMessage on scrutineer Save / driver Save Draft / Submit; navigate
+  only on success; cached futures; null-row message page; Check Date `h:mm`, read-only; dismissed
+  signature sheet keeps new signature; touring min-weight crash fixed.
+- B: missing kartScrutinyID/eventRegistrationID → message page, no query/save; no driver
+  signature/name lookup without id; passed seeded from row; F4/1M4W prefill only empty fields, no
+  "null", no delay; 2W Submit drops spare_engine_number; scrutinised_at UTC (column timestamptz,
+  verified; read only by the forms' Check Date — old rows show 5h30 late, not corrected).
+- D: 700 px cap; buttons 48 / All OK 44; signature BoxFit.contain + error; colours → tokens; 239 (JK) +
+  52 (kart) redundant font overrides removed; all `if (false)` dead blocks removed; wording "Vehicle
+  Checks Passed" (JK), "SCRUTINEER SIGNATURE" (kart), dialogs "Submit for scrutiny?"/"Details missing"
+  (kart), "Confirm"/"Missing details" (JK).
+- Unasked visual changes (user to OK): kart field error borders now red (were transparent); kart Save
+  Draft outlined, buttons in a Wrap, Save Scrutiny full width; button text primaryText.
+- Verified: scrutineer OK, jk-championship OK (payloads identical except approved), QA PASS with notes:
+  N2 JK `scrutinyOKValue ??= row.passed!` crash on NULL passed → fixed by orchestrator (`?? false`, 4
+  forms); N1 open: reload after save failing shows "record not found" page (low).
+- Proof: 460 tests pass; analyze 0 errors / 56 warnings / 6 infos (baseline 69 warnings).
+- jk note for later (C5): F4 check list has no fire extinguisher item — ask organiser.
+
+## 2026-11-29 — PG (8) vehicle + kart scrutiny forms: review lists (no code changed)
+- scrutineer agent; durable facts in its MEMORY.md. Each form serves BOTH roles (driver Save Draft /
+  Submit sets isSubmited; scrutineer Save writes kart_scrutiny_check + event_registrations.kartOK +
+  isScrutineerOK). Scrutineer never writes status/isSubmited.
+- Kart (K1–K26): K1/K2 save no try/catch, no busy guard, 3 non-atomic writes · K3 passed resets to false
+  when remarks empty (scrutinyOKValue only seeded when switch built) · K4 switch needs remarks, 2 s
+  debounce · K5 date format MM=month · K7 dismissed signature sheet drops new signature · K9 futures in
+  build() · K12 fields editable after submit · K13 pass before driver submit · K14 no reject state ·
+  K15 pass with unchecked items · K16 MicroMAX/MiniMAX string gating; Rotax events NULL type · K20 no
+  max width · K23 raw SnackBars/AlertDialogs.
+- JK car/2W (V1–V24): V1 one-make 4W gets no driverScrutinyID → eqOrNull drops filter → arbitrary
+  driver signature (verified orchestrator; hub keeps "as before") · V2 = K1/K2 · V3 touring
+  `psMinimumVehicleWeight!` crash on empty/out-of-range CC · V4 F4/1M4W RPC overwrites make/CC/weight
+  every open (first allowed car, "null" text, 650 ms delay) · V5 = K5 · V6 2W dead `if(false)` blocks,
+  writes spare_engine_number from hidden field · V7 columns reused for other meanings (sheets read them)
+  · V8 = K3 · V9 null unwraps · V12/V13 kart leftovers in labels · V14 = K13–K15 · V15 = K12 · V17 check
+  lists (F4 16, Levitas = touring) · V20 signature BoxFit.cover crops · V22 = K23.
+- Waiting: user picks + decisions (reject state, pass gates, read-only, V4 prefill rule).
+
 ## 2026-11-29 — SH2 + PR1 implemented (uncommitted)
 - SH2 (flutter-dev; scrutineer OK; QA not received): hub list `status='approved'` (only Meritus R2
   changes: +41 visible); `scrutiny_hub_helpers.dart` type→form (unknown/NULL → message, no form);

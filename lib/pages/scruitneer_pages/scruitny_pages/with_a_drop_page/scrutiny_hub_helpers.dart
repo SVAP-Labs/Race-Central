@@ -40,6 +40,41 @@ VehicleScrutinyForm? vehicleScrutinyFormFor(String? categoryType) =>
       _ => null,
     };
 
+/// Route query parameters for the vehicle form (names as in nav.dart; values
+/// already serialized, null ones are dropped by the caller). Every form gets
+/// `driverScrutinyID` — the one-make 4W form used to get none, so its
+/// `eqOrNull('id', null)` lookup showed an arbitrary driver's signature
+/// (V1, user 2026-11-29). `isTurboAllowed` only for touring + one-make 4W.
+Map<String, String?> vehicleScrutinyRouteParams(
+  VehicleScrutinyForm form, {
+  required String? kartScrutinyID,
+  required String? eventRegistrationID,
+  required String? category,
+  required String? driverScrutinyID,
+  required String? isTurboAllowed,
+}) =>
+    switch (form) {
+      VehicleScrutinyForm.touring || VehicleScrutinyForm.onemake4w => {
+          'kartScrutinyID': kartScrutinyID,
+          'eventRegistrationID': eventRegistrationID,
+          'category': category,
+          'driverScrutinyID': driverScrutinyID,
+          'isTurboAllowed': isTurboAllowed,
+        },
+      VehicleScrutinyForm.kart => {
+          'kartScrutinyID': kartScrutinyID,
+          'eventRegistrationID': eventRegistrationID,
+          'driverScrutinyID': driverScrutinyID,
+          'category': category,
+        },
+      VehicleScrutinyForm.openWheel || VehicleScrutinyForm.twoWheeler => {
+          'kartScrutinyID': kartScrutinyID,
+          'eventRegistrationID': eventRegistrationID,
+          'category': category,
+          'driverScrutinyID': driverScrutinyID,
+        },
+    };
+
 /// Shown on a card when a value is missing (same as the old per-card
 /// `valueOrDefault(x, '-')`).
 const String kHubMissingText = '-';
@@ -116,3 +151,32 @@ List<List<T>> chunked<T>(List<T> items, int size) {
       items.sublist(i, i + size > items.length ? items.length : i + size),
   ];
 }
+
+// ---------------------------------------------------------------------------
+// Compact list layout (2026-11-30): one-row pinned filters, sheet downloads
+// in a card menu.
+// ---------------------------------------------------------------------------
+
+/// Scrutiny sheet made from a card's download menu.
+enum ScrutinySheetKind { pdf, excel }
+
+const kScrutinySheetMenuTooltip = 'Download scrutiny sheet';
+const kScrutinySheetPdfLabel = 'Scrutiny sheet (PDF)';
+const kScrutinySheetExcelLabel = 'Scrutiny sheet (Excel)';
+
+/// Labels shown for the 'ALL' option of each filter (the value stays 'ALL').
+const kAllTeamsLabel = 'All teams';
+const kAllCategoriesLabel = 'All categories';
+const kAnyStatusLabel = 'Any status';
+
+/// Labels for a filter's options: 'ALL' shown as [allLabel], others as is.
+List<String> hubFilterLabels(List<String> options, String allLabel) =>
+    [for (final o in options) o == 'ALL' ? allLabel : o];
+
+/// Count line above the list ("1 entry", "41 entries", "Entries: -" when
+/// the list could not be loaded).
+String entryCountLabel(int? count) => switch (count) {
+      null => 'Entries: -',
+      1 => '1 entry',
+      _ => '$count entries',
+    };

@@ -37,6 +37,10 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 - Team mandatory in the category sheet. Remarks optional. Payment to two hard-coded accounts (keep).
 - Meritus Cup closed for this year (revisit next year); OK-Junior tyre text: next year.
 
+## Driver scrutiny age (PG/DS8 check, 2026-11-29)
+- Kart driver scrutiny U15 helmet rule = `app_users.age` < 15 (`kartDriverUsesU15Helmet`, driver_scrutiny_helpers.dart:129). App never writes `age`; stored int, `dob` also exists.
+- Data: 370 app_users, 35 no age, 8 age=0; 93/333 stored ages differ from dob-derived (stale); 15 cross the 15 line (14 stored U15 but now 15+). Age rule itself fits MECO (Micro/Mini are U15, Junior ~12-16 mixed).
+
 ## Open
 - Field matrix (S0): `field-matrix.md` built 2026-11-27 from 0b4ee9a — draft, awaiting user sign-off
   (39 rows, 9 open questions). Re-verify line numbers if FW/SH change before sign-off.

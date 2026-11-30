@@ -1,0 +1,39 @@
+---
+name: test-setup
+description: How to write backend-free Flutter tests in Race Central - what can be pumped, fakes for router/auth, layout/keyboard test recipes, existing pinned test files
+metadata:
+  type: reference
+---
+
+**Why:** agents never call Supabase/Firebase; these recipes were verified by running them.
+**How to apply:** reuse before inventing a new setup; check the file still exists.
+
+## Running
+- PowerShell: `$env:Path = "C:\Installation\flutter\bin;" + $env:Path`. Full `flutter test` ~1 min.
+- Analyze counting: line-based `($o -split "`n" | Select-String "warning -").Count`; concurrent agent edits can cause transient counts - re-run.
+
+## What can / can't be pumped
+- Never pump `MyApp` (needs Firebase/Supabase/FFAppState).
+- Importing lib files that import Firebase/Supabase is fine on the VM if no client is touched; rows can be built in memory (`XxxRow({...})`). Functions that early-return before `SupaFlow.client` are testable.
+- `XxxTable().queryRows` throws SYNCHRONOUSLY in build (SupaFlow.client) -> pages with cached table futures can't be pumped (scrutiny hub, JK page, IAME). Wait for S2 seam.
+- Pages calling `UserRoleSource.firestore()` (splash, Edit Profile) touch FirebaseAuth.instance -> need a source seam.
+- Pumpable: ScruitneerLandingWidget (uid '' -> []), Login/Create/Forgot (plain MaterialApp, 1200x2400), WeighmentPrintSheetWidget, vehicle/kart forms with missing ids (message page). Set `GoogleFonts.config.allowRuntimeFetching=false` and filter GoogleFonts errors.
+- Custom actions: helpers private; only `upDatePageStatesAction` pure.
+
+## Router / auth fakes
+- `createRouter(AppStateNotifier.instance)` builds if never mounted; call `route.redirect!` / `route.pageBuilder!` with a hand-made `GoRouterState`. Mounted mechanics: own `FFRoute(...).toRoute(notifier)` list with dummy builders. `FakeAuthUser extends BaseAuthUser`; role via `debugRoleSourceOverride`.
+- Nav bar tests: dummy GoRoutes under real names/paths, check `routerDelegate.currentConfiguration.matches`.
+- Web browser back: simulate via SystemChannels.navigation 'pushRouteInformation' with the recorded entry (scrutiny_hub_await_push_test.dart).
+- Broadcast-stream events arrive after the frame of `pump()`: pump twice.
+
+## Layout / keyboard
+- `tester.view.physicalSize`, `devicePixelRatio = 1`, `addTearDown(tester.view.reset)`; insets via `MediaQuery.copyWith`; `tester.takeException()` isNull = no overflow.
+- Keyboard: `tester.showKeyboard(field)` + `tester.view.viewInsets = FakeViewPadding(bottom: k)`; submit actions via `testTextInput.receiveAction`. Find FF fields by `decoration.labelText`. Check phone landscape 800x360 kbd 180.
+- Ahem font ~1 em/glyph: measured heights are upper bounds.
+
+## Pinned behaviour files (update deliberately)
+- `nav_route_table_test.dart` (requireAuth/allowedRoles per path, route count).
+- custom_functions `// BUG?:` pins (getEntryNumbers, formatRacePosition, isUrlPDF(null), weightStatus 9000, calculateAge future dob).
+- Serialization: empty list -> null; bool only `== 'true'`; DateTime ms + UTC flag.
+- Rows from maps: `AppUsersRow({'dob': '2011-11-30', 'age': 14})` (import backend/supabase/database/database.dart) - getters deserialize like prod.
+- Form helpers: driver_scrutiny_helpers (age/U15, 2W gear map, result data), iame_form_helpers/lock, registration_form_helpers (JK), vehicle_scrutiny_helpers + kart_scrutiny_helpers (written data maps, route params), hub_form_launcher, weighment sheet.

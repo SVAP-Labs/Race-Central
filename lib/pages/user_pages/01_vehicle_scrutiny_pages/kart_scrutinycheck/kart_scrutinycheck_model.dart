@@ -9,6 +9,17 @@ class KartScrutinycheckModel extends FlutterFlowModel<KartScrutinycheckWidget> {
 
   String? psScruitneerSignature;
 
+  /// Cached queries (K9): created once, replaced only by an explicit reload
+  /// after a save (they used to be re-created on every rebuild).
+  Future<List<KartScrutinyCheckRow>>? kartRowFuture;
+  Future<List<EventRegistrationsRow>>? registrationRowFuture;
+  Future<List<AppUsersRow>>? driverNameFuture;
+  String? driverNameFutureId;
+  Future<List<DriverScrutinyRow>>? driverSignatureFuture;
+
+  /// A save is running (double-tap guard, K1).
+  bool isBusy = false;
+
   ///  State fields for stateful widgets in this page.
 
   final formKey2 = GlobalKey<FormState>();
@@ -98,8 +109,6 @@ class KartScrutinycheckModel extends FlutterFlowModel<KartScrutinycheckWidget> {
   TextEditingController? exhaustOrgSealNoTextController;
   String? Function(BuildContext, String?)?
       exhaustOrgSealNoTextControllerValidator;
-  // State field(s) for CheckboxListTile widget.
-  bool? checkboxListTileValue;
   // State field(s) for chkChassis widget.
   bool? chkChassisValue;
   // State field(s) for chkAxles widget.
@@ -151,26 +160,6 @@ class KartScrutinycheckModel extends FlutterFlowModel<KartScrutinycheckWidget> {
   bool? scrutinyOKValue;
   // Stores action output result for [Bottom Sheet - signatureComponent] action in Container widget.
   String? returnedSignatureCopy;
-  // Stores action output result for [Backend Call - Update Row(s)] action in SaveScrutinyCheck widget.
-  List<KartScrutinyCheckRow>? aOVScruitneerUpdateExhaust;
-  // Stores action output result for [Backend Call - Update Row(s)] action in SaveScrutinyCheck widget.
-  List<KartScrutinyCheckRow>? aOVScruitneerUpdate;
-  // Stores action output result for [Backend Call - Query Rows] action in SaveScrutinyCheck widget.
-  List<EventRegistrationsRow>? queriedKartScrutineerOKNOK;
-  // Stores action output result for [Backend Call - Update Row(s)] action in SaveScrutinyCheck widget.
-  List<EventRegistrationsRow>? aOFinalOK;
-  // Stores action output result for [Backend Call - Update Row(s)] action in SaveScrutinyCheck widget.
-  List<EventRegistrationsRow>? aOFinalNOK;
-  // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
-  List<KartScrutinyCheckRow>? aOVDriverUpdateExhaust;
-  // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
-  List<KartScrutinyCheckRow>? aOVDriverUpdate;
-  // Stores action output result for [Validate Form] action in Button widget.
-  bool? kartFormValidate;
-  // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
-  List<KartScrutinyCheckRow>? aOVDriverUpdateSaveExhaust;
-  // Stores action output result for [Backend Call - Update Row(s)] action in Button widget.
-  List<KartScrutinyCheckRow>? aOVDriverUpdateSave;
 
   @override
   void initState(BuildContext context) {

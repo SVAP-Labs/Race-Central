@@ -69,7 +69,7 @@ The app needs an account. Demo accounts:
   account on the Create Account screen and delete that one. Deletion is permanent.
 
 Driver:
-1. Log in → **Events** → open "[TEST EVENT NAME]" → **Register** → fill the form (any test data;
+1. Log in → **Events** → open "Weekend Race 2026 - Test Event" → **Register** → fill the form (any test data;
    upload any photo when a document is asked) → Submit.
 2. From the event, open Driver Scrutiny / Vehicle Scrutiny to fill the scrutiny details.
 3. Event information (schedule, regulations, notice board, entry list, results, live timing) is on
@@ -77,7 +77,7 @@ Driver:
 4. Account deletion: **Profile → Delete Account → confirm** (enter the password if asked).
 
 Scrutineer:
-1. Log in → open "[TEST EVENT NAME]" → **Scrutiny** list of approved entries.
+1. Log in → open "Weekend Race 2026 - Test Event" → **Scrutiny** list of approved entries.
 2. Open **Driver Scrutiny** or **Vehicle Scrutiny** for the demo entry, tick checks (or "Check all"),
    sign, switch on "Scrutiny OK", Save.
 3. The download icon on an entry creates the scrutiny sheet (PDF/Excel).

@@ -22,6 +22,13 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   in scrutineer/printable-sheets.md; PARKED until the user's team decides the homologation box (HIGH
   PRIO); Levitas: no turbo row. Still open: Q3 NULL type→touring, Q4 2W labels, Q5 headers, touring
   ticks fix.
+- **NEXT (user plan 2026-11-30): TestFlight first, from the Mac.** Continue the App Store work in a
+  session on the Mac: bump build number in pubspec (above the rejected iOS build and live Play
+  versionCode), pod install, Archive + Privacy Report, upload, TestFlight on iPhone (camera/photo
+  prompts, no location prompt, tester sees demo event, account delete). Submission steps after that
+  (privacy policy URL, App Privacy, screenshots, review notes, recording) in `release-checklist.md` /
+  `docs/store/app-review-notes.md`. Demo data still to finish: category types, approved demo entry,
+  delete-test login (RL3).
 - **DOING 2026-11-30 (TOP): App Store fixes** A1/A2/A7/A8 (release-platform), A3 delete account
   (flutter-dev). Open for user: iPad (A9), keystore + versionCode, privacy policy, demo logins.
 - **Later:** MECO entry form, event info pages.

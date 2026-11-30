@@ -222,3 +222,7 @@ Only things the user has confirmed. Newest first. Format: date — decision — 
 - 2026-11-11 — Delete Account removes the Firebase Auth user (and Firestore user doc) but keeps the
   Supabase `app_users` row. Intentional: organisers need participant data. If anything, suggest
   soft-delete/anonymisation, never row deletion.
+- 2026-11-30 — Demo/test events: an event is shown to tester accounts only when it is non-public AND
+  belongs to the demo organiser (`app_version.demo_organiser_id`); testers are flagged by hand with
+  Firestore `users.is_tester = true`. Never widen this to all non-public events (would leak real
+  organisers' drafts to Apple's reviewer). User agreed 2026-11-30 (also for prod testing, E5).

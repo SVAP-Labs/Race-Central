@@ -458,8 +458,8 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
     );
   }
 
-  /// Filters in one row, pinned above the list: Team (only when the
-  /// championship has teams), Category, Status. Same filter values as
+  /// Filters in one row, pinned above the list: Team (always shown, as
+  /// before), Category, Status. Same filter values as
   /// before ('ALL' = no filter).
   Widget _filterBar(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
@@ -496,29 +496,28 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                   'ALL')!;
               return Row(
                 children: [
-                  if (teamNames.isNotEmpty)
-                    Expanded(
-                      flex: 3,
-                      child: _filterDropdown(
-                        controller: _model.teamDropdownValueController ??=
-                            FormFieldController<String>(
-                          _model.teamDropdownValue ??= 'ALL',
-                        ),
-                        options: teamOptions,
-                        optionLabels:
-                            hubFilterLabels(teamOptions, kAllTeamsLabel),
-                        hint: 'Team',
-                        onChanged: (val) async {
-                          safeSetState(() => _model.teamDropdownValue = val);
-                          _model.psSelectedTeam = _model.teamDropdownValue;
-                          safeSetState(() {});
-                          if (_model.psSelectedTeam == 'ALL') {
-                            _model.psSelectedTeam = null;
-                            safeSetState(() {});
-                          }
-                        },
+                  Expanded(
+                    flex: 3,
+                    child: _filterDropdown(
+                      controller: _model.teamDropdownValueController ??=
+                          FormFieldController<String>(
+                        _model.teamDropdownValue ??= 'ALL',
                       ),
+                      options: teamOptions,
+                      optionLabels:
+                          hubFilterLabels(teamOptions, kAllTeamsLabel),
+                      hint: 'Team',
+                      onChanged: (val) async {
+                        safeSetState(() => _model.teamDropdownValue = val);
+                        _model.psSelectedTeam = _model.teamDropdownValue;
+                        safeSetState(() {});
+                        if (_model.psSelectedTeam == 'ALL') {
+                          _model.psSelectedTeam = null;
+                          safeSetState(() {});
+                        }
+                      },
                     ),
+                  ),
                   Expanded(
                     flex: 4,
                     child: _filterDropdown(

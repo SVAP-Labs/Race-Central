@@ -15,6 +15,7 @@ so future submissions have it. Fill every `[ ]` first.
       Driver `[email] / [password]`, Scrutineer `[email] / [password]`.
 - [ ] A **test event** visible to the demo Driver, open for registration, and a demo entry already
       **approved** so the Scrutineer sees it in the scrutiny list. Don't use a live event or real drivers.
+      Setup and pre-submission check: `review-demo-setup.md` (non-public demo event, tester logins).
 - [ ] A spare demo Driver ("delete-test") for Apple to delete, so deleting doesn't break the main
       demo logins. Before EVERY resubmission check all three logins still work; recreate the spare
       one if Apple deleted it. If a main demo account was deleted: create a new login, set the

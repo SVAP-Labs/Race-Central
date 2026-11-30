@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-11-30 — Scrutiny list: Team filter always shown again
+- The compact redesign had hidden the Team dropdown when the championship has no teams (unasked
+  behaviour change); the user noticed it on the demo championship. Restored: always shown, as before.
+
+## 2026-11-30 — RL3 permanent App Review / testing demo setup (uncommitted)
+- Apple reviews every update, so demo logins + a demo event stay in prod permanently.
+- `lib/backend/review_demo.dart`: tester = Firestore `users.is_tester == true`; demo organiser =
+  `app_version.demo_organiser_id`. Testers also see that organiser's NON-public events (driver events
+  stream via asyncMap merge; `scrutineerEvents` only if linked to the demo organiser). Other organisers'
+  drafts never shown. Missing flag/setting = old behaviour. App never writes either field.
+- Tests `test/unit/backend/review_demo_test.dart` (540 pass, analyze 45 unchanged).
+- Runbook for the user: `docs/store/review-demo-setup.md`.
+
 ## 2026-11-30 — App Store fixes A1/A2/A3/A7/A8 (uncommitted)
 - release-platform: Info.plist camera/photo texts with reasons; 3 NSLocation keys + Podfile
   PERMISSION_LOCATION + unused locationPermission removed; ITSAppUsesNonExemptEncryption=false;

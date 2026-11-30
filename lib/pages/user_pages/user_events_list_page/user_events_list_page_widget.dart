@@ -1,6 +1,7 @@
 import '/components/app_empty_state.dart';
 import '/components/status_chip.dart';
 import '/backend/supabase/driver_entries.dart';
+import '/backend/review_demo.dart';
 import '/components/app_message.dart';
 import '/components/pull_to_refresh.dart';
 import '/auth/firebase_auth/auth_util.dart';
@@ -41,6 +42,10 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
+  /// Demo organiser id for a tester account (null for everyone else); read
+  /// once per stream, re-read on pull-to-refresh.
+  Future<String?>? _demoOrganiserId;
+
   @override
   void initState() {
     super.initState();
@@ -76,7 +81,10 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
     try {
       await _model.entries.refresh();
       if (mounted) {
-        safeSetState(() => _model.userEventsListPageSupabaseStream = null);
+        safeSetState(() {
+          _demoOrganiserId = null;
+          _model.userEventsListPageSupabaseStream = null;
+        });
       }
     } on Exception {
       if (mounted) {
@@ -108,7 +116,21 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
             true,
           )
           .order('eventStartDate', ascending: true)
-          .map((list) => list.map((item) => EventsRow(item)).toList()),
+          .map((list) => list.map((item) => EventsRow(item)).toList())
+          // Tester accounts also see the demo organiser's non-public events
+          // (App Review / testing, task RL3). Unchanged for everyone else.
+          .asyncMap((events) async {
+            final demoId = await (_demoOrganiserId ??=
+                reviewDemoOrganiserId(currentUserUid));
+            if (demoId == null) {
+              return events;
+            }
+            return mergeDemoEvents(
+              events,
+              await reviewDemoEvents(currentUserUid, demoOrganiserId: demoId),
+              demoOrganiserId: demoId,
+            );
+          }),
       builder: (context, snapshot) {
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {

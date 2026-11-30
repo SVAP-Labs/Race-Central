@@ -1,3 +1,4 @@
+import '/backend/review_demo.dart';
 import '/backend/supabase/supabase.dart';
 
 /// Scrutineer access (task OA1 — user decision 2026-11-27).
@@ -34,9 +35,20 @@ Future<List<EventsRow>> scrutineerEvents(String firebaseUid) async {
   if (organiserIds.isEmpty) {
     return [];
   }
-  return EventsTable().queryRows(
+  final events = await EventsTable().queryRows(
     queryFn: (q) => q
         .eqOrNull('is_public', true)
         .inFilter('organiser_id', organiserIds.toList()),
+  );
+  // Tester accounts linked to the demo organiser also see its non-public
+  // events (App Review / testing, task RL3). Unchanged for everyone else.
+  final demoId = await reviewDemoOrganiserId(firebaseUid);
+  if (demoId == null || !organiserIds.contains(demoId)) {
+    return events;
+  }
+  return mergeDemoEvents(
+    events,
+    await reviewDemoEvents(firebaseUid, demoOrganiserId: demoId),
+    demoOrganiserId: demoId,
   );
 }

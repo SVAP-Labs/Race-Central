@@ -9,6 +9,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'event_details_model.dart';
 export 'event_details_model.dart';
 
+/// The Championship button has no page behind it yet (it only logged a
+/// message), so it is hidden. Set to true once a championship page exists.
+const bool kShowChampionshipButton = false;
+
 /// Create a component which gets the data from user like Entry Category
 /// dropDown , Entry Competition Number .
 ///
@@ -506,64 +510,66 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Padding(
-                                padding: EdgeInsets.all(4.0),
-                                child: FFButtonWidget(
-                                  onPressed: () {
-                                    print('championship pressed ...');
-                                  },
-                                  text: 'Championship',
-                                  icon: Icon(
-                                    Icons.leaderboard_rounded,
-                                    size: 18.0,
-                                  ),
-                                  options: FFButtonOptions(
-                                    width:
-                                        MediaQuery.sizeOf(context).width * 1.0,
-                                    height: 30.0,
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        16.0, 0.0, 16.0, 0.0),
-                                    iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                        0.0, 0.0, 0.0, 0.0),
-                                    iconColor: FlutterFlowTheme.of(context)
-                                        .primaryText,
-                                    color: FlutterFlowTheme.of(context)
-                                        .secondaryBackground,
-                                    textStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .override(
-                                          font: GoogleFonts.interTight(
+                              if (kShowChampionshipButton)
+                                Padding(
+                                  padding: EdgeInsets.all(4.0),
+                                  child: FFButtonWidget(
+                                    onPressed: () {
+                                      print('championship pressed ...');
+                                    },
+                                    text: 'Championship',
+                                    icon: Icon(
+                                      Icons.leaderboard_rounded,
+                                      size: 18.0,
+                                    ),
+                                    options: FFButtonOptions(
+                                      width: MediaQuery.sizeOf(context).width *
+                                          1.0,
+                                      height: 30.0,
+                                      padding: EdgeInsetsDirectional.fromSTEB(
+                                          16.0, 0.0, 16.0, 0.0),
+                                      iconPadding:
+                                          EdgeInsetsDirectional.fromSTEB(
+                                              0.0, 0.0, 0.0, 0.0),
+                                      iconColor: FlutterFlowTheme.of(context)
+                                          .primaryText,
+                                      color: FlutterFlowTheme.of(context)
+                                          .secondaryBackground,
+                                      textStyle: FlutterFlowTheme.of(context)
+                                          .titleSmall
+                                          .override(
+                                            font: GoogleFonts.interTight(
+                                              fontWeight: FontWeight.normal,
+                                              fontStyle:
+                                                  FlutterFlowTheme.of(context)
+                                                      .titleSmall
+                                                      .fontStyle,
+                                            ),
+                                            color: FlutterFlowTheme.of(context)
+                                                .primaryText,
+                                            fontSize: 14.0,
+                                            letterSpacing: 0.0,
                                             fontWeight: FontWeight.normal,
                                             fontStyle:
                                                 FlutterFlowTheme.of(context)
                                                     .titleSmall
                                                     .fontStyle,
                                           ),
-                                          color: FlutterFlowTheme.of(context)
-                                              .primaryText,
-                                          fontSize: 14.0,
-                                          letterSpacing: 0.0,
-                                          fontWeight: FontWeight.normal,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontStyle,
-                                        ),
-                                    elevation: 10.0,
-                                    borderSide: BorderSide(
-                                      color: FlutterFlowTheme.of(context)
+                                      elevation: 10.0,
+                                      borderSide: BorderSide(
+                                        color: FlutterFlowTheme.of(context)
+                                            .alternate,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8.0),
+                                      hoverColor: FlutterFlowTheme.of(context)
                                           .alternate,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8.0),
-                                    hoverColor:
-                                        FlutterFlowTheme.of(context).alternate,
-                                    hoverBorderSide: BorderSide(
-                                      color:
-                                          FlutterFlowTheme.of(context).success,
+                                      hoverBorderSide: BorderSide(
+                                        color: FlutterFlowTheme.of(context)
+                                            .success,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
                               Padding(
                                 padding: EdgeInsets.all(4.0),
                                 child: FFButtonWidget(

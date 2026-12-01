@@ -74,6 +74,8 @@ class _LiveTimingViewWidgetState extends State<LiveTimingViewWidget> {
         final liveTimingViewEventsRow = liveTimingViewEventsRowList.isNotEmpty
             ? liveTimingViewEventsRowList.first
             : null;
+        final liveTimingLink =
+            liveTimingViewEventsRow?.eventLiveTimingLink?.trim() ?? '';
 
         return GestureDetector(
           onTap: () {
@@ -123,32 +125,33 @@ class _LiveTimingViewWidgetState extends State<LiveTimingViewWidget> {
             ),
             body: SafeArea(
               top: true,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Align(
-                    alignment: AlignmentDirectional(0.0, 0.0),
-                    child: Padding(
+              child: liveTimingLink.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24.0),
+                        child: Text(
+                          'Live timing is not available for this event yet.',
+                          textAlign: TextAlign.center,
+                          style: FlutterFlowTheme.of(context).bodyMedium,
+                        ),
+                      ),
+                    )
+                  // The web view fills the space below the app bar. It used to be
+                  // sized from the full screen height (plus padding and an empty
+                  // box), which overflowed the page.
+                  : Padding(
                       padding:
-                          EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 50.0),
-                      child: FlutterFlowWebView(
-                        content: liveTimingViewEventsRow!.eventLiveTimingLink!,
-                        width: MediaQuery.sizeOf(context).width * 0.95,
-                        height: MediaQuery.sizeOf(context).height * 0.9,
-                        verticalScroll: true,
-                        horizontalScroll: false,
+                          EdgeInsetsDirectional.fromSTEB(8.0, 10.0, 8.0, 10.0),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => FlutterFlowWebView(
+                          content: liveTimingLink,
+                          width: constraints.maxWidth,
+                          height: constraints.maxHeight,
+                          verticalScroll: true,
+                          horizontalScroll: false,
+                        ),
                       ),
                     ),
-                  ),
-                  Container(
-                    width: 100.0,
-                    height: 100.0,
-                    decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).secondaryBackground,
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         );

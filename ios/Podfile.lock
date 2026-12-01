@@ -1,0 +1,34 @@
+PODS:
+  - file_saver (0.0.1):
+    - Flutter
+  - Flutter (1.0.0)
+  - printing (1.0.0):
+    - Flutter
+  - sign_in_with_apple (0.0.1):
+    - Flutter
+
+DEPENDENCIES:
+  - file_saver (from `.symlinks/plugins/file_saver/ios`)
+  - Flutter (from `Flutter`)
+  - printing (from `.symlinks/plugins/printing/ios`)
+  - sign_in_with_apple (from `.symlinks/plugins/sign_in_with_apple/ios`)
+
+EXTERNAL SOURCES:
+  file_saver:
+    :path: ".symlinks/plugins/file_saver/ios"
+  Flutter:
+    :path: Flutter
+  printing:
+    :path: ".symlinks/plugins/printing/ios"
+  sign_in_with_apple:
+    :path: ".symlinks/plugins/sign_in_with_apple/ios"
+
+SPEC CHECKSUMS:
+  file_saver: 503e386464dbe118f630e17b4c2e1190fa0cf808
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+  printing: 233e1b73bd1f4a05615548e9b5a324c98588640b
+  sign_in_with_apple: f3bf75217ea4c2c8b91823f225d70230119b8440
+
+PODFILE CHECKSUM: 4794f12b8587cc9224b4622e026825be0dce71aa
+
+COCOAPODS: 1.15.2

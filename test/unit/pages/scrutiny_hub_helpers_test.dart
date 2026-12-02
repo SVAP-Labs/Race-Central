@@ -232,6 +232,12 @@ void main() {
       expect(hubFilterLabels(const [], kAllTeamsLabel), isEmpty);
     });
 
+    test('team filter: each team once, no blanks, A-Z', () {
+      expect(hubTeamNames(['Team B', 'team a', 'Team B', '', ' ']),
+          ['team a', 'Team B']);
+      expect(hubTeamNames(const []), isEmpty);
+    });
+
     test('entry count line', () {
       expect(entryCountLabel(null), 'Entries: -');
       expect(entryCountLabel(0), '0 entries');

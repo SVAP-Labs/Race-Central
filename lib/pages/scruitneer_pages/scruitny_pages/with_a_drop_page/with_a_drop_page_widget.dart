@@ -458,6 +458,17 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
     );
   }
 
+  /// The event's categories, loaded once (category filter + team lookup).
+  Future<List<EventCategoriesRow>> _categories() =>
+      _model.categoriesFuture ??= EventCategoriesTable().queryRows(
+        queryFn: (q) => q
+            .eqOrNull(
+              'event_id',
+              widget.eventID,
+            )
+            .order('category_order', ascending: true),
+      );
+
   /// Filters in one row, pinned above the list: Team (always shown, as
   /// before), Category, Status. Same filter values as
   /// before ('ALL' = no filter).
@@ -467,27 +478,13 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
       color: theme.secondaryBackground,
       padding: const EdgeInsets.fromLTRB(10.0, 8.0, 10.0, 8.0),
       child: FutureBuilder<List<ChampionshipTeamsRow>>(
-        future: _model.teamsFuture ??= ChampionshipTeamsTable().queryRows(
-          queryFn: (q) => q.eqOrNull(
-            'chship_id',
-            widget.champshipID,
-          ),
-        ),
+        future: _model.teamsFuture ??= loadHubTeams(_categories()),
         builder: (context, teamsSnapshot) {
-          final teamNames = (teamsSnapshot.data ?? const [])
-              .map((e) => e.teamName)
-              .toList();
+          final teamNames = hubTeamNames(
+              (teamsSnapshot.data ?? const []).map((e) => e.teamName));
           final teamOptions = functions.addAllToDropdown(teamNames, 'ALL')!;
           return FutureBuilder<List<EventCategoriesRow>>(
-            future: _model.categoriesFuture ??= EventCategoriesTable()
-                .queryRows(
-                  queryFn: (q) => q
-                      .eqOrNull(
-                        'event_id',
-                        widget.eventID,
-                      )
-                      .order('category_order', ascending: true),
-                ),
+            future: _categories(),
             builder: (context, categoriesSnapshot) {
               final categoryOptions = functions.addAllToDropdown(
                   (categoriesSnapshot.data ?? const [])
@@ -712,6 +709,9 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                   child: custom_widgets.BackButtonOverrider(
                     width: 1.0,
                     height: 1.0,
+                    // Back / iOS swipe-back pops like the arrow; onBack runs
+                    // only when there is no page below (opened by URL).
+                    canPop: Navigator.of(context).canPop(),
                     onBack: () async {
                       context.goNamed(ScruitneerLandingWidget.routeName);
                     },

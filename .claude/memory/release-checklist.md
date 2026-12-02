@@ -15,7 +15,8 @@ with the DEBUG key (not uploadable). iOS not built (Mac).
 | A9 | iPhone-only (user 2026-11-30): TARGETED_DEVICE_FAMILY=1 (3 configs), ~ipad orientations removed | DONE 2026-11-30 (verify on Mac) |
 | B1 | android/app/build.gradle release uses `signingConfigs.debug` → `signingConfigs.release` + guard (needs key.properties + upload keystore from user) | BLOCKED on user |
 | B2 | pubspec version `1.0.3+1` → build number above the live Play versionCode | BLOCKED on user |
-| B4 | AndroidManifest: drop WRITE_EXTERNAL_STORAGE + requestLegacyExternalStorage; camera `required=false`; check 16 KB page size; upload an .aab | TODO |
+| B4 | AndroidManifest: WRITE_EXTERNAL_STORAGE + requestLegacyExternalStorage dropped; camera + autofocus `required=false`; 16 KB page size OK (all 6 64-bit libs) | DONE 2026-12-02 (user checks uploads/sheets on a phone); .aab upload waits for B1/B2 |
+| B5 | Android launcher icon was the Flutter default → Race Central legacy + adaptive icons (made with Pillow from app_launcher_icon.png; don't run flutter_launcher_icons, it overwrites the iOS set). Gemini watermark still in the source art | DONE 2026-12-02 (user checks on a phone) |
 | N | Nice: remove unused sign_in_with_apple / google_sign_in / webviewx_plus; KGP warning | later |
 
 Facts: Sign in with Apple NOT required (only email/password login is shown; Google sign-in code

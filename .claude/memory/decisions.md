@@ -226,3 +226,6 @@ Only things the user has confirmed. Newest first. Format: date — decision — 
   belongs to the demo organiser (`app_version.demo_organiser_id`); testers are flagged by hand with
   Firestore `users.is_tester = true`. Never widen this to all non-public events (would leak real
   organisers' drafts to Apple's reviewer). User agreed 2026-11-30 (also for prod testing, E5).
+- 2026-12-02 — Scrutiny list Team filter: teams come from the event's championship categories through
+  `championship_teams` (not from the event's entries). Scrutineers see public events of linked
+  organisers, no date rule (unchanged).

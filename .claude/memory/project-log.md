@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-02 — Scrutiny forms: swipe-back; hub Team filter source (uncommitted)
+- 8 scrutiny forms: `BackButtonOverrider` always used PopScope canPop false, which turns iOS swipe-back
+  off (and for a Scrutineer back did nothing). New `canPop` option (default false = other pages
+  unchanged); forms and the hub (Scrutiny Summary, user
+  2026-12-02) pass `Navigator.canPop`. No page below (forms): Driver -> event home, others `safePop`.
+- Hub Team filter (user decision): event_categories.championship_category_id -> championship_teams,
+  each name once, A-Z (was all rows of the championship, repeated). Hub no longer reads `champshipID`.
+- Data 2026-12-02: only JK has championship_teams rows. RA has 10 `teams`, none mapped; MECO + demo have
+  no teams and no linked categories -> only "All teams". IAME entry form takes teams from Firestore
+  `iameKartingTeams`; mapped names must match it exactly. No two-day event rule exists anywhere.
+- 545 tests pass, analyze 45 (unchanged). qa-reviewer not run. Swipe not yet tried on an iPhone.
+
+## 2026-12-02 — Android icon + manifest clean-up for Play (uncommitted)
+- Icons: `mipmap-*/ic_launcher.png`, `ic_launcher_foreground.png`, `mipmap-anydpi-v26/ic_launcher.xml`,
+  black background colour. Manifest: see release-checklist B4.
+- `flutter build appbundle --release` OK (still debug-signed, versionCode 1: not uploadable); 540 tests
+  pass; not run on a device. User: on a phone check icon, photo/document upload, camera, PDF/Excel sheets.
+
 ## 2026-11-30 — Scrutiny list: Team filter always shown again
 - The compact redesign had hidden the Team dropdown when the championship has no teams (unasked
   behaviour change); the user noticed it on the demo championship. Restored: always shown, as before.

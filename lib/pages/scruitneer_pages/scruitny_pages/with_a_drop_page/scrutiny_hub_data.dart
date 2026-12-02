@@ -102,6 +102,20 @@ Future<ScrutinyHubData> loadScrutinyHub(ScrutinyHubFilter filter) async {
   return ScrutinyHubData(entries, details);
 }
 
+/// Teams mapped (`championship_teams`) to the championship categories of the
+/// event's categories. Empty when no category is linked or no team is mapped.
+Future<List<ChampionshipTeamsRow>> loadHubTeams(
+    Future<List<EventCategoriesRow>> eventCategories) async {
+  final ids = uniqueIds(
+      (await eventCategories).map((c) => c.championshipCategoryId));
+  if (ids.isEmpty) {
+    return [];
+  }
+  return ChampionshipTeamsTable().queryRows(
+    queryFn: (q) => q.inFilter('championship_category_id', ids),
+  );
+}
+
 /// `column in ids` on [table] → key → value. Errors give an empty map for
 /// that chunk (the cards then show '-').
 Future<Map<String, String?>> _lookup<T extends SupabaseDataRow>(

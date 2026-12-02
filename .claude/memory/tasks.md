@@ -29,6 +29,8 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   (privacy policy URL, App Privacy, screenshots, review notes, recording) in `release-checklist.md` /
   `docs/store/app-review-notes.md`. Demo data still to finish: category types, approved demo entry,
   delete-test login (RL3).
+- **Play Store (2026-12-02):** Android icon + manifest clean-up DONE (B4/B5); blocked on user for B1/B2
+  (keystore, live versionCode + package name). Plan: Internal testing first, Production after TestFlight.
 - **DOING 2026-11-30 (TOP): App Store fixes** A1/A2/A7/A8 (release-platform), A3 delete account
   (flutter-dev). Open for user: iPad (A9), keystore + versionCode, privacy policy, demo logins.
 - **Later:** MECO entry form, event info pages.

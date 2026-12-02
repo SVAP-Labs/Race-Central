@@ -19,11 +19,17 @@ class BackButtonOverrider extends StatefulWidget {
     this.width,
     this.height,
     required this.onBack,
+    this.canPop = false,
   });
 
   final double? width;
   final double? height;
   final Future Function() onBack;
+
+  /// True = system back / iOS swipe-back pops the page normally and [onBack]
+  /// is not called. False (default) = back is blocked and [onBack] runs
+  /// instead; this also turns the iOS swipe-back gesture off.
+  final bool canPop;
 
   @override
   State<BackButtonOverrider> createState() => _BackButtonOverriderState();
@@ -33,8 +39,11 @@ class _BackButtonOverriderState extends State<BackButtonOverrider> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: false,
+      canPop: widget.canPop,
       onPopInvokedWithResult: (bool popAllowed, dynamic result) async {
+        if (popAllowed && widget.canPop) {
+          return;
+        }
         await widget.onBack.call();
       },
       child: SizedBox(

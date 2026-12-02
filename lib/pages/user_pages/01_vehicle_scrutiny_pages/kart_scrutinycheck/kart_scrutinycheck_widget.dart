@@ -5492,6 +5492,9 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                       child: custom_widgets.BackButtonOverrider(
                         width: 1.0,
                         height: 1.0,
+                        // Back / iOS swipe-back pops like the arrow; onBack runs
+                        // only when there is no page below (opened by URL).
+                        canPop: Navigator.of(context).canPop(),
                         onBack: () async {
                           if (currentUserDocument?.role == UserRole.Driver) {
                             context.goNamed(
@@ -5503,6 +5506,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                 ),
                               }.withoutNulls,
                             );
+                          } else {
+                            context.safePop();
                           }
                         },
                       ),

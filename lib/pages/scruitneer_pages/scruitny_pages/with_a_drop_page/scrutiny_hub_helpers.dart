@@ -169,6 +169,12 @@ const kAllTeamsLabel = 'All teams';
 const kAllCategoriesLabel = 'All categories';
 const kAnyStatusLabel = 'Any status';
 
+/// Team filter names: each team once (`championship_teams` has one row per
+/// championship category), no blanks, A-Z.
+List<String> hubTeamNames(Iterable<String> teamNames) =>
+    teamNames.where((n) => n.trim().isNotEmpty).toSet().toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
 /// Labels for a filter's options: 'ALL' shown as [allLabel], others as is.
 List<String> hubFilterLabels(List<String> options, String allLabel) =>
     [for (final o in options) o == 'ALL' ? allLabel : o];

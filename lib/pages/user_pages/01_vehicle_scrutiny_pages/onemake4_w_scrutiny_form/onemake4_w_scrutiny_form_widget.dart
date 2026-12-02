@@ -12,6 +12,7 @@ import '/pages/scruitneer_pages/sealing_pages/components/signature_component/sig
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
 import '/components/app_message.dart';
+import '/pages/user_pages/unsaved_changes.dart';
 import '/pages/user_pages/01_vehicle_scrutiny_pages/vehicle_scrutiny_helpers.dart';
 import 'package:styled_divider/styled_divider.dart';
 import 'package:easy_debounce/easy_debounce.dart';
@@ -50,7 +51,7 @@ class Onemake4WScrutinyFormWidget extends StatefulWidget {
 }
 
 class _Onemake4WScrutinyFormWidgetState
-    extends State<Onemake4WScrutinyFormWidget> {
+    extends State<Onemake4WScrutinyFormWidget> with UnsavedChangesMixin {
   late Onemake4WScrutinyFormModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
@@ -108,6 +109,7 @@ class _Onemake4WScrutinyFormWidgetState
   /// After a save: reload the scrutiny row and the registration (the old
   /// rebuild re-queried them), keeping the shown data until they arrive.
   void _reloadRows() {
+    markSaved();
     safeSetState(() {
       _kartRowFuture = null;
       _registrationFuture = null;
@@ -125,6 +127,7 @@ class _Onemake4WScrutinyFormWidgetState
       return false;
     }
     _saving = true;
+    markSaveStarted();
     return true;
   }
 
@@ -282,9 +285,17 @@ class _Onemake4WScrutinyFormWidgetState
           isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
           savedPassed: onemake4WScrutinyFormKartScrutinyCheckRow?.passed,
         );
+        nothingToSave = scrutinyNothingToSave(
+          isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
+          isSubmited: onemake4WScrutinyFormKartScrutinyCheckRow?.isSubmited,
+          locked: driverLocked,
+        );
         _schedulePrefill();
 
-        return GestureDetector(
+        return UnsavedSwipeGuard(
+          enabled: hasUnsavedChanges && hasPageBelow(context),
+          onSwipe: leavePage,
+          child: GestureDetector(
           onTap: () {
             FocusScope.of(context).unfocus();
             FocusManager.instance.primaryFocus?.unfocus();
@@ -301,7 +312,7 @@ class _Onemake4WScrutinyFormWidgetState
                 hoverColor: Colors.transparent,
                 highlightColor: Colors.transparent,
                 onTap: () async {
-                  context.safePop();
+                  await leavePage();
                 },
                 child: Icon(
                   Icons.arrow_back,
@@ -772,6 +783,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                         ),
                                                       ),
                                                       TextFormField(
+                                                        onChanged: (_) => markEdited(),
                                                         controller: _model
                                                                 .makeModelTextController ??=
                                                             TextEditingController(
@@ -938,6 +950,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   controller: _model
                                                           .cCNumberTextController ??=
                                                       TextEditingController(
@@ -1076,6 +1089,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     children: [
                                                       Expanded(
                                                         child: TextFormField(
+                                                          onChanged: (_) => markEdited(),
                                                           controller: _model
                                                                   .cubicCapacityTextController ??=
                                                               TextEditingController(
@@ -1183,6 +1197,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                       ),
                                                       Expanded(
                                                         child: TextFormField(
+                                                          onChanged: (_) => markEdited(),
                                                           controller: _model
                                                                   .minimumweightTextController ??=
                                                               TextEditingController(
@@ -1360,7 +1375,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                                       if (driverLocked) {
                                                                         return;
                                                                       }
-                                                                      safeSetState(() =>
+                                                                      editState(() =>
                                                                           _model.turboValue =
                                                                               newValue);
                                                                     },
@@ -1445,6 +1460,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .engineNumberTextController ??=
@@ -1601,6 +1617,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .engineSealNoTextController ??=
@@ -1762,6 +1779,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     ),
                                                   ),
                                                   TextFormField(
+                                                    onChanged: (_) => markEdited(),
                                                     readOnly: driverLocked,
                                                     controller: _model
                                                             .turboSealNumberTextController ??=
@@ -1923,6 +1941,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     ),
                                                   ),
                                                   TextFormField(
+                                                    onChanged: (_) => markEdited(),
                                                     readOnly: driverLocked,
                                                     controller: _model
                                                             .geraBoxSealNoTextController ??=
@@ -2078,7 +2097,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     if (driverLocked) {
                                                       return;
                                                     }
-                                                    safeSetState(() =>
+                                                    editState(() =>
                                                         _model.ballastValue =
                                                             newValue!);
                                                   },
@@ -2175,6 +2194,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                 ),
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 readOnly: driverLocked,
                                                 controller: _model
                                                         .ballastWeightTextController ??=
@@ -2340,7 +2360,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                   'FIA 8855-2021'
                                                 ],
                                                 onChanged: (val) =>
-                                                    safeSetState(() => _model
+                                                    editState(() => _model
                                                             .seatStandardValue =
                                                         val),
                                                 width:
@@ -2390,6 +2410,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                 isMultiSelect: false,
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 readOnly: driverLocked,
                                                 controller: _model
                                                         .seatSerialNoTextController ??=
@@ -2546,7 +2567,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                   'FIA 8853-2016'
                                                 ],
                                                 onChanged: (val) =>
-                                                    safeSetState(() => _model
+                                                    editState(() => _model
                                                             .seatbeltStandardValue =
                                                         val),
                                                 width:
@@ -2596,6 +2617,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                 isMultiSelect: false,
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 readOnly: driverLocked,
                                                 controller: _model
                                                         .seatbeltSerialNoTextController ??=
@@ -2752,7 +2774,7 @@ class _Onemake4WScrutinyFormWidgetState
                                     child: ScrutinyCheckAllButton(
                                       // C2b: ticks every check item on screen; saved only by
                                       // the scrutineer's Save.
-                                      onPressed: () => safeSetState(() {
+                                      onPressed: () => editState(() {
                                         _model.chkRearViewmirrorsValue = true;
                                         _model.chkCompNosValue = true;
                                         _model.chkNameAxlesValue = true;
@@ -2809,7 +2831,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkChassis!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkRearViewmirrorsValue =
                                                       newValue!);
                                                 },
@@ -2899,7 +2921,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkRacingNos!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkCompNosValue =
                                                           newValue!);
                                                 },
@@ -2989,7 +3011,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkAxle!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkNameAxlesValue =
                                                           newValue!);
                                                 },
@@ -3079,7 +3101,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkWheels!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkemgyStickWheelsValue =
                                                       newValue!);
                                                 },
@@ -3169,7 +3191,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkSteering!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkAdverStickSteerValue =
                                                       newValue!);
                                                 },
@@ -3259,7 +3281,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkSeatFitment!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkSeatFitValue =
                                                           newValue!);
                                                 },
@@ -3349,7 +3371,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkSeatMount!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkSeatMountValue =
                                                           newValue!);
                                                 },
@@ -3439,7 +3461,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkBodyworks!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkRollbarBodyWorkValue =
                                                       newValue!);
                                                 },
@@ -3529,7 +3551,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkBumperFrontFairing!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chk2clearBumperFrontValue =
                                                       newValue!);
                                                 },
@@ -3619,7 +3641,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkExhaust!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkStarterExhaustValue =
                                                       newValue!);
                                                 },
@@ -3709,7 +3731,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkCarburetor!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkWindowlassCarburetorValue =
                                                       newValue!);
                                                 },
@@ -3799,7 +3821,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkBattery!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkBatteryValue =
                                                           newValue!);
                                                 },
@@ -3889,7 +3911,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkFuelLines!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkFuelLinesValue =
                                                           newValue!);
                                                 },
@@ -3979,7 +4001,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkChainGuard!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkOilcanChainGuardValue =
                                                       newValue!);
                                                 },
@@ -4069,7 +4091,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkBallastFix!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkBallastValue =
                                                           newValue!);
                                                 },
@@ -4159,7 +4181,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkKillSwitch!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkKillSwitchValue =
                                                       newValue!);
                                                 },
@@ -4249,7 +4271,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chkTransponder!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkwindscreenwashValue =
                                                       newValue!);
                                                 },
@@ -4339,7 +4361,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chk18!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkwindscreenlaminaValue =
                                                       newValue!);
                                                 },
@@ -4428,7 +4450,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chk19!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chktoweyeValue =
                                                           newValue!);
                                                 },
@@ -4518,7 +4540,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chk20!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkdriverdoorValue =
                                                       newValue!);
                                                 },
@@ -4608,7 +4630,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chk21!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkfirewallbulkheadValue =
                                                       newValue!);
                                                 },
@@ -4698,7 +4720,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                     onemake4WScrutinyFormKartScrutinyCheckRow
                                                         .chk22!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkfireextfixValue =
                                                       newValue!);
                                                 },
@@ -4963,6 +4985,7 @@ class _Onemake4WScrutinyFormWidgetState
                                               ),
                                             ),
                                             TextFormField(
+                                              onChanged: (_) => markEdited(),
                                               controller:
                                                   _model.textController12 ??=
                                                       TextEditingController(
@@ -5088,6 +5111,7 @@ class _Onemake4WScrutinyFormWidgetState
                                               ),
                                             ),
                                             TextFormField(
+                                              onChanged: (_) => markEdited(),
                                               controller:
                                                   _model.textController13 ??=
                                                       TextEditingController(
@@ -5224,7 +5248,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                 ),
                                                 FFButtonWidget(
                                                   onPressed: () async {
-                                                    safeSetState(() {
+                                                    editState(() {
                                                       _model
                                                           .commentsTextFieldTextController
                                                           ?.text = 'All OK';
@@ -5297,12 +5321,14 @@ class _Onemake4WScrutinyFormWidgetState
                                               ),
                                               focusNode: _model
                                                   .commentsTextFieldFocusNode,
-                                              onChanged: (_) =>
-                                                  EasyDebounce.debounce(
+                                              onChanged: (_) {
+                                                markEdited();
+                                                EasyDebounce.debounce(
                                                 '_model.commentsTextFieldTextController',
                                                 Duration(milliseconds: 2000),
                                                 () => safeSetState(() {}),
-                                              ),
+                                              );
+                                              },
                                               textCapitalization:
                                                   TextCapitalization.words,
                                               obscureText: false,
@@ -5368,7 +5394,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                           _model
                                                               .commentsTextFieldTextController
                                                               ?.clear();
-                                                          safeSetState(() {});
+                                                          editState(() {});
                                                         },
                                                         child: Icon(
                                                           Icons.clear,
@@ -5485,7 +5511,7 @@ class _Onemake4WScrutinyFormWidgetState
                                                                   .passed ?? false,
                                                           onChanged:
                                                               (newValue) async {
-                                                            safeSetState(() =>
+                                                            editState(() =>
                                                                 _model.scrutinyOKValue =
                                                                     newValue);
                                                           },
@@ -5736,6 +5762,9 @@ class _Onemake4WScrutinyFormWidgetState
                                                       _model.returnedSignatureCopy,
                                                       value)));
 
+                                      if (_model.psScruitneerSignature != _model.returnedSignatureCopy) {
+                                        markEdited();
+                                      }
                                       _model.psScruitneerSignature =
                                           _model.returnedSignatureCopy;
                                       safeSetState(() {});
@@ -6369,10 +6398,10 @@ class _Onemake4WScrutinyFormWidgetState
                       child: custom_widgets.BackButtonOverrider(
                         width: 1.0,
                         height: 1.0,
-                        // Back / iOS swipe-back pops like the arrow; onBack runs
-                        // only when there is no page below (opened by URL).
-                        canPop: Navigator.of(context).canPop(),
-                        onBack: () async {
+                        // Back / iOS swipe-back pops like the arrow; onBack runs when
+                        // there are unsaved changes (asks) or no page below (URL).
+                        canPop: canLeaveFreely,
+                        onBack: () => leavePage(ifNoPageBelow: () {
                           if (currentUserDocument?.role == UserRole.Driver) {
                             context.goNamed(
                               UserHomePageWidget.routeName,
@@ -6386,7 +6415,7 @@ class _Onemake4WScrutinyFormWidgetState
                           } else {
                             context.safePop();
                           }
-                        },
+                        }),
                       ),
                     ),
                   ]
@@ -6398,6 +6427,7 @@ class _Onemake4WScrutinyFormWidgetState
               ),
             ),
           ),
+        ),
         );
       },
     );

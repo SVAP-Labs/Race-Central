@@ -13,6 +13,7 @@ import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
 import '/components/app_message.dart';
+import '/pages/user_pages/unsaved_changes.dart';
 import '/pages/user_pages/02_driver_scruitny_pages/driver_scrutiny_helpers.dart';
 import 'package:styled_divider/styled_divider.dart';
 import 'package:easy_debounce/easy_debounce.dart';
@@ -53,7 +54,7 @@ class AdultDriverScrutinycheckWidget extends StatefulWidget {
 }
 
 class _AdultDriverScrutinycheckWidgetState
-    extends State<AdultDriverScrutinycheckWidget> {
+    extends State<AdultDriverScrutinycheckWidget> with UnsavedChangesMixin {
   late AdultDriverScrutinycheckModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
@@ -123,6 +124,7 @@ class _AdultDriverScrutinycheckWidgetState
   /// After a save: reload the scrutiny row and the registration (the old
   /// rebuild re-queried them), keeping the shown data until they arrive.
   void _reloadRows() {
+    markSaved();
     safeSetState(() {
       _driverRowFuture = null;
       _registrationFuture = null;
@@ -140,6 +142,7 @@ class _AdultDriverScrutinycheckWidgetState
       return false;
     }
     _saving = true;
+    markSaveStarted();
     return true;
   }
 
@@ -226,8 +229,16 @@ class _AdultDriverScrutinycheckWidgetState
           isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
           savedPassed: adultDriverScrutinycheckDriverScrutinyRow?.passed,
         );
+        nothingToSave = scrutinyNothingToSave(
+          isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
+          isSubmited: adultDriverScrutinycheckDriverScrutinyRow?.isSubmited,
+          locked: driverLocked,
+        );
 
-        return GestureDetector(
+        return UnsavedSwipeGuard(
+          enabled: hasUnsavedChanges && hasPageBelow(context),
+          onSwipe: leavePage,
+          child: GestureDetector(
           onTap: () {
             FocusScope.of(context).unfocus();
             FocusManager.instance.primaryFocus?.unfocus();
@@ -249,7 +260,7 @@ class _AdultDriverScrutinycheckWidgetState
                     size: 24.0,
                   ),
                   onPressed: () async {
-                    context.safePop();
+                    await leavePage();
                   },
                 ),
               ),
@@ -678,7 +689,7 @@ class _AdultDriverScrutinycheckWidgetState
                             child: ScrutinyCheckAllButton(
                               // C2b: ticks every check item on screen; saved only by
                               // the scrutineer's Save.
-                              onPressed: () => safeSetState(() {
+                              onPressed: () => editState(() {
                                 _model.helmetCheckboxValue = true;
                                 _model.overallsCheckboxValue = true;
                                 _model.glovesCheckboxValue = true;
@@ -816,7 +827,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                         adultDriverScrutinycheckDriverScrutinyRow?.isHelmetChecked ?? false,
                                                     onChanged:
                                                         (newValue) async {
-                                                      safeSetState(() => _model
+                                                      editState(() => _model
                                                               .helmetCheckboxValue =
                                                           newValue!);
                                                     },
@@ -868,7 +879,7 @@ class _AdultDriverScrutinycheckWidgetState
                                           'FIA 8859-2024 ABP',
                                           'FIA 8859-2015'
                                         ],
-                                        onChanged: (val) => safeSetState(() =>
+                                        onChanged: (val) => editState(() =>
                                             _model.helmetStandardValue = val),
                                         width: double.infinity,
                                         height: 40.0,
@@ -970,12 +981,14 @@ class _AdultDriverScrutinycheckWidgetState
                                                 ),
                                                 focusNode: _model
                                                     .helmetSerialNumberFocusNode,
-                                                onChanged: (_) =>
-                                                    EasyDebounce.debounce(
+                                                onChanged: (_) {
+                                                  markEdited();
+                                                  EasyDebounce.debounce(
                                                   '_model.helmetSerialNumberTextController',
                                                   Duration(milliseconds: 2000),
                                                   () => safeSetState(() {}),
-                                                ),
+                                                );
+                                                },
                                                 autofocus: false,
                                                 textInputAction:
                                                     TextInputAction.next,
@@ -1050,7 +1063,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                             _model
                                                                 .helmetSerialNumberTextController
                                                                 ?.clear();
-                                                            safeSetState(() {});
+                                                            editState(() {});
                                                           },
                                                           child: Icon(
                                                             Icons.clear,
@@ -1165,7 +1178,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                         .fhrbodyProtectCheckboxValue ??=
                                                     adultDriverScrutinycheckDriverScrutinyRow?.isBodyProtChecked ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .fhrbodyProtectCheckboxValue =
                                                       newValue!);
                                                 },
@@ -1207,7 +1220,7 @@ class _AdultDriverScrutinycheckWidgetState
                                               ?.bodyProtectionStandard,
                                     ),
                                     options: ['FIA 8858-2002', 'FIA 8858-2010'],
-                                    onChanged: (val) => safeSetState(
+                                    onChanged: (val) => editState(
                                         () => _model.fhrStandardValue = val),
                                     width: double.infinity,
                                     height: 40.0,
@@ -1291,11 +1304,14 @@ class _AdultDriverScrutinycheckWidgetState
                                       ),
                                       focusNode:
                                           _model.fhrSerialNumberFocusNode,
-                                      onChanged: (_) => EasyDebounce.debounce(
+                                      onChanged: (_) {
+                                        markEdited();
+                                        EasyDebounce.debounce(
                                         '_model.fhrSerialNumberTextController',
                                         Duration(milliseconds: 2000),
                                         () => safeSetState(() {}),
-                                      ),
+                                      );
+                                      },
                                       textInputAction: TextInputAction.next,
                                       obscureText: false,
                                       decoration: InputDecoration(
@@ -1355,7 +1371,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                   _model
                                                       .fhrSerialNumberTextController
                                                       ?.clear();
-                                                  safeSetState(() {});
+                                                  editState(() {});
                                                 },
                                                 child: Icon(
                                                   Icons.clear,
@@ -1456,7 +1472,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                         .overallsCheckboxValue ??=
                                                     adultDriverScrutinycheckDriverScrutinyRow?.isOverallsChecked ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .overallsCheckboxValue =
                                                       newValue!);
                                                 },
@@ -1497,7 +1513,7 @@ class _AdultDriverScrutinycheckWidgetState
                                               ?.overallsStandard,
                                     ),
                                     options: ['FIA 8856-2000', 'FIA 8856-2018'],
-                                    onChanged: (val) => safeSetState(() =>
+                                    onChanged: (val) => editState(() =>
                                         _model.overallProtStandardValue = val),
                                     width:
                                         scrutinyFormWidth(context) * 1.0,
@@ -1604,12 +1620,14 @@ class _AdultDriverScrutinycheckWidgetState
                                           ),
                                           focusNode: _model
                                               .overallProtSerialNumberFocusNode,
-                                          onChanged: (_) =>
-                                              EasyDebounce.debounce(
+                                          onChanged: (_) {
+                                            markEdited();
+                                            EasyDebounce.debounce(
                                             '_model.overallProtSerialNumberTextController',
                                             Duration(milliseconds: 2000),
                                             () => safeSetState(() {}),
-                                          ),
+                                          );
+                                          },
                                           autofocus: false,
                                           textInputAction: TextInputAction.next,
                                           obscureText: false,
@@ -1675,7 +1693,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                       _model
                                                           .overallProtSerialNumberTextController
                                                           ?.clear();
-                                                      safeSetState(() {});
+                                                      editState(() {});
                                                     },
                                                     child: Icon(
                                                       Icons.clear,
@@ -1800,7 +1818,7 @@ class _AdultDriverScrutinycheckWidgetState
                                               ?.balaclavaStandard,
                                     ),
                                     options: ['FIA 8856-2000', 'FIA 8856-2018'],
-                                    onChanged: (val) => safeSetState(() =>
+                                    onChanged: (val) => editState(() =>
                                         _model.balaclavaStandardValue = val),
                                     width:
                                         scrutinyFormWidth(context) * 1.0,
@@ -1881,7 +1899,7 @@ class _AdultDriverScrutinycheckWidgetState
                                               ?.undergarmentsStandard,
                                     ),
                                     options: ['FIA 8856-2000', 'FIA 8856-2018'],
-                                    onChanged: (val) => safeSetState(() =>
+                                    onChanged: (val) => editState(() =>
                                         _model.undergarmentsStandardValue =
                                             val),
                                     width:
@@ -1992,7 +2010,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                         .glovesCheckboxValue ??=
                                                     adultDriverScrutinycheckDriverScrutinyRow?.isGlovesChecked ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .glovesCheckboxValue =
                                                       newValue!);
                                                 },
@@ -2024,7 +2042,7 @@ class _AdultDriverScrutinycheckWidgetState
                                               ?.glovesStandard,
                                     ),
                                     options: ['FIA 8856-2000', 'FIA 8856-2018'],
-                                    onChanged: (val) => safeSetState(
+                                    onChanged: (val) => editState(
                                         () => _model.glovesStandardValue = val),
                                     width: double.infinity,
                                     height: 40.0,
@@ -2125,7 +2143,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                         .shoesCheckboxValue ??=
                                                     adultDriverScrutinycheckDriverScrutinyRow?.isShoesChecked ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .shoesCheckboxValue =
                                                       newValue!);
                                                 },
@@ -2157,7 +2175,7 @@ class _AdultDriverScrutinycheckWidgetState
                                               ?.shoesStandard,
                                     ),
                                     options: ['FIA 8856-2000', 'FIA 8856-2018'],
-                                    onChanged: (val) => safeSetState(
+                                    onChanged: (val) => editState(
                                         () => _model.shoesStandardValue = val),
                                     width:
                                         scrutinyFormWidth(context) * 1.0,
@@ -2237,7 +2255,7 @@ class _AdultDriverScrutinycheckWidgetState
                                               ?.socksStandard,
                                     ),
                                     options: ['FIA 8856-2000', 'FIA 8856-2018'],
-                                    onChanged: (val) => safeSetState(
+                                    onChanged: (val) => editState(
                                         () => _model.socksStandardValue = val),
                                     width:
                                         scrutinyFormWidth(context) * 1.0,
@@ -2363,6 +2381,9 @@ class _AdultDriverScrutinycheckWidgetState
                                                       _model.returnedSignatureCopy,
                                                       value)));
 
+                                      if (_model.psSignature != _model.returnedSignatureCopy) {
+                                        markEdited();
+                                      }
                                       _model.psSignature =
                                           _model.returnedSignatureCopy;
                                       safeSetState(() {});
@@ -2545,6 +2566,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                 ),
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 controller: _model
                                                         .scrutineerNameTextController ??=
                                                     TextEditingController(
@@ -2675,6 +2697,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                 ),
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 controller:
                                                     _model.textController5 ??=
                                                         TextEditingController(
@@ -2818,12 +2841,14 @@ class _AdultDriverScrutinycheckWidgetState
                                                 ),
                                                 focusNode: _model
                                                     .remarksTextFieldFocusNode,
-                                                onChanged: (_) =>
-                                                    EasyDebounce.debounce(
+                                                onChanged: (_) {
+                                                  markEdited();
+                                                  EasyDebounce.debounce(
                                                   '_model.remarksTextFieldTextController',
                                                   Duration(milliseconds: 2000),
                                                   () => safeSetState(() {}),
-                                                ),
+                                                );
+                                                },
                                                 obscureText: false,
                                                 decoration: InputDecoration(
                                                   hintText: 'Any remarks...',
@@ -2891,7 +2916,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                             _model
                                                                 .remarksTextFieldTextController
                                                                 ?.clear();
-                                                            safeSetState(() {});
+                                                            editState(() {});
                                                           },
                                                           child: Icon(
                                                             Icons.clear,
@@ -3007,7 +3032,7 @@ class _AdultDriverScrutinycheckWidgetState
                                                               adultDriverScrutinycheckDriverScrutinyRow?.passed ?? false,
                                                           onChanged:
                                                               (newValue) async {
-                                                            safeSetState(() =>
+                                                            editState(() =>
                                                                 _model.workSwitchListTileValue =
                                                                     newValue);
                                                           },
@@ -3631,10 +3656,10 @@ class _AdultDriverScrutinycheckWidgetState
                         child: custom_widgets.BackButtonOverrider(
                           width: 1.0,
                           height: 1.0,
-                          // Back / iOS swipe-back pops like the arrow; onBack runs
-                          // only when there is no page below (opened by URL).
-                          canPop: Navigator.of(context).canPop(),
-                          onBack: () async {
+                          // Back / iOS swipe-back pops like the arrow; onBack runs when
+                          // there are unsaved changes (asks) or no page below (URL).
+                          canPop: canLeaveFreely,
+                          onBack: () => leavePage(ifNoPageBelow: () {
                             if (currentUserDocument?.role == UserRole.Driver) {
                               context.goNamed(
                                 UserHomePageWidget.routeName,
@@ -3648,7 +3673,7 @@ class _AdultDriverScrutinycheckWidgetState
                             } else {
                               context.safePop();
                             }
-                          },
+                          }),
                         ),
                       ),
                     ]
@@ -3661,6 +3686,7 @@ class _AdultDriverScrutinycheckWidgetState
               ),
             ),
           ),
+        ),
         );
       },
     );

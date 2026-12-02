@@ -11,6 +11,7 @@ import '/pages/scruitneer_pages/sealing_pages/components/signature_component/sig
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
 import '/components/app_message.dart';
+import '/pages/user_pages/unsaved_changes.dart';
 import '/pages/user_pages/01_vehicle_scrutiny_pages/vehicle_scrutiny_helpers.dart';
 import 'package:styled_divider/styled_divider.dart';
 import 'package:easy_debounce/easy_debounce.dart';
@@ -46,7 +47,7 @@ class TwoWheelerScrutinyWidget extends StatefulWidget {
       _TwoWheelerScrutinyWidgetState();
 }
 
-class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
+class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> with UnsavedChangesMixin {
   late TwoWheelerScrutinyModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
@@ -105,6 +106,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
   /// After a save: reload the scrutiny row and the registration (the old
   /// rebuild re-queried them), keeping the shown data until they arrive.
   void _reloadRows() {
+    markSaved();
     safeSetState(() {
       _kartRowFuture = null;
       _registrationFuture = null;
@@ -122,6 +124,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
       return false;
     }
     _saving = true;
+    markSaveStarted();
     return true;
   }
 
@@ -219,8 +222,16 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
           isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
           savedPassed: twoWheelerScrutinyKartScrutinyCheckRow?.passed,
         );
+        nothingToSave = scrutinyNothingToSave(
+          isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
+          isSubmited: twoWheelerScrutinyKartScrutinyCheckRow?.isSubmited,
+          locked: driverLocked,
+        );
 
-        return GestureDetector(
+        return UnsavedSwipeGuard(
+          enabled: hasUnsavedChanges && hasPageBelow(context),
+          onSwipe: leavePage,
+          child: GestureDetector(
           onTap: () {
             FocusScope.of(context).unfocus();
             FocusManager.instance.primaryFocus?.unfocus();
@@ -237,7 +248,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                 hoverColor: Colors.transparent,
                 highlightColor: Colors.transparent,
                 onTap: () async {
-                  context.safePop();
+                  await leavePage();
                 },
                 child: Icon(
                   Icons.arrow_back,
@@ -741,7 +752,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                               e.homologationNo)
                                                           .toList(),
                                                       onChanged: (val) =>
-                                                          safeSetState(() =>
+                                                          editState(() =>
                                                               _model.makeModelValue =
                                                                   val),
                                                       width: vehicleFormWidth(context) *
@@ -833,6 +844,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .cCNumberTextController ??=
@@ -981,6 +993,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .engineNumberTextController ??=
@@ -1111,6 +1124,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .engineSealNoTextController ??=
@@ -1252,6 +1266,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 ),
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 readOnly: driverLocked,
                                                 controller: _model
                                                         .ballastWeightTextController ??=
@@ -1390,7 +1405,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                     child: ScrutinyCheckAllButton(
                                       // C2b: ticks every check item on screen; saved only by
                                       // the scrutineer's Save.
-                                      onPressed: () => safeSetState(() {
+                                      onPressed: () => editState(() {
                                         _model.chkRearViewmirrorsValue = true;
                                         _model.chkCompNosValue = true;
                                         _model.chkNameAxlesValue = true;
@@ -1447,7 +1462,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkChassis!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkRearViewmirrorsValue =
                                                       newValue!);
                                                 },
@@ -1537,7 +1552,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkRacingNos!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkCompNosValue =
                                                           newValue!);
                                                 },
@@ -1647,7 +1662,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkAxle!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkNameAxlesValue =
                                                           newValue!);
                                                 },
@@ -1757,7 +1772,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkWheels!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkemgyStickWheelsValue =
                                                       newValue!);
                                                 },
@@ -1847,7 +1862,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkSteering!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkAdverStickSteerValue =
                                                       newValue!);
                                                 },
@@ -1957,7 +1972,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkSeatFitment!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkSeatFitValue =
                                                           newValue!);
                                                 },
@@ -2047,7 +2062,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkSeatMount!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkSeatMountValue =
                                                           newValue!);
                                                 },
@@ -2137,7 +2152,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkBodyworks!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkRollbarBodyWorkValue =
                                                       newValue!);
                                                 },
@@ -2247,7 +2262,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkBumperFrontFairing!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chk2clearBumperFrontValue =
                                                       newValue!);
                                                 },
@@ -2357,7 +2372,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkExhaust!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkStarterExhaustValue =
                                                       newValue!);
                                                 },
@@ -2447,7 +2462,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkCarburetor!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkWindowlassCarburetorValue =
                                                       newValue!);
                                                 },
@@ -2537,7 +2552,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkBattery!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkBatteryValue =
                                                           newValue!);
                                                 },
@@ -2627,7 +2642,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkFuelLines!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkFuelLinesValue =
                                                           newValue!);
                                                 },
@@ -2737,7 +2752,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkChainGuard!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkOilcanChainGuardValue =
                                                       newValue!);
                                                 },
@@ -2827,7 +2842,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkBallastFix!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkBallastValue =
                                                           newValue!);
                                                 },
@@ -2917,7 +2932,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkKillSwitch!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkKillSwitchValue =
                                                       newValue!);
                                                 },
@@ -3007,7 +3022,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chkTransponder!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkwindscreenwashValue =
                                                       newValue!);
                                                 },
@@ -3097,7 +3112,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chk18!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkwindscreenlaminaValue =
                                                       newValue!);
                                                 },
@@ -3206,7 +3221,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chk19!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chktoweyeValue =
                                                           newValue!);
                                                 },
@@ -3296,7 +3311,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chk20!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkdriverdoorValue =
                                                       newValue!);
                                                 },
@@ -3386,7 +3401,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chk21!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkfirewallbulkheadValue =
                                                       newValue!);
                                                 },
@@ -3476,7 +3491,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                     twoWheelerScrutinyKartScrutinyCheckRow!
                                                         .chk22!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkfireextfixValue =
                                                       newValue!);
                                                 },
@@ -3741,6 +3756,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                               ),
                                             ),
                                             TextFormField(
+                                              onChanged: (_) => markEdited(),
                                               controller:
                                                   _model.textController11 ??=
                                                       TextEditingController(
@@ -3866,6 +3882,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                               ),
                                             ),
                                             TextFormField(
+                                              onChanged: (_) => markEdited(),
                                               controller:
                                                   _model.textController12 ??=
                                                       TextEditingController(
@@ -4002,7 +4019,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                 ),
                                                 FFButtonWidget(
                                                   onPressed: () async {
-                                                    safeSetState(() {
+                                                    editState(() {
                                                       _model
                                                           .commentsTextFieldTextController
                                                           ?.text = 'All OK';
@@ -4075,12 +4092,14 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                               ),
                                               focusNode: _model
                                                   .commentsTextFieldFocusNode,
-                                              onChanged: (_) =>
-                                                  EasyDebounce.debounce(
+                                              onChanged: (_) {
+                                                markEdited();
+                                                EasyDebounce.debounce(
                                                 '_model.commentsTextFieldTextController',
                                                 Duration(milliseconds: 2000),
                                                 () => safeSetState(() {}),
-                                              ),
+                                              );
+                                              },
                                               textCapitalization:
                                                   TextCapitalization.words,
                                               obscureText: false,
@@ -4146,7 +4165,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                           _model
                                                               .commentsTextFieldTextController
                                                               ?.clear();
-                                                          safeSetState(() {});
+                                                          editState(() {});
                                                         },
                                                         child: Icon(
                                                           Icons.clear,
@@ -4263,7 +4282,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                                   .passed ?? false,
                                                           onChanged:
                                                               (newValue) async {
-                                                            safeSetState(() =>
+                                                            editState(() =>
                                                                 _model.scrutinyOKValue =
                                                                     newValue);
                                                           },
@@ -4514,6 +4533,9 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                                                       _model.returnedSignatureCopy,
                                                       value)));
 
+                                      if (_model.psScruitneerSignature != _model.returnedSignatureCopy) {
+                                        markEdited();
+                                      }
                                       _model.psScruitneerSignature =
                                           _model.returnedSignatureCopy;
                                       safeSetState(() {});
@@ -5058,10 +5080,10 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                       child: custom_widgets.BackButtonOverrider(
                         width: 1.0,
                         height: 1.0,
-                        // Back / iOS swipe-back pops like the arrow; onBack runs
-                        // only when there is no page below (opened by URL).
-                        canPop: Navigator.of(context).canPop(),
-                        onBack: () async {
+                        // Back / iOS swipe-back pops like the arrow; onBack runs when
+                        // there are unsaved changes (asks) or no page below (URL).
+                        canPop: canLeaveFreely,
+                        onBack: () => leavePage(ifNoPageBelow: () {
                           if (currentUserDocument?.role == UserRole.Driver) {
                             context.goNamed(
                               UserHomePageWidget.routeName,
@@ -5075,7 +5097,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
                           } else {
                             context.safePop();
                           }
-                        },
+                        }),
                       ),
                     ),
                   ]
@@ -5087,6 +5109,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> {
               ),
             ),
           ),
+        ),
         );
       },
     );

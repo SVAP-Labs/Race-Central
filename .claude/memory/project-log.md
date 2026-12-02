@@ -2,19 +2,41 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
-## 2026-12-02 — Scrutiny forms: swipe-back; hub Team filter source (uncommitted)
+## 2026-12-03 — Scrutiny list Team filter by championship (uncommitted)
+- `loadHubTeams(champshipID)` -> `championship_teams.chship_id` (user decision; was by the event's
+  categories, empty where they are not linked or mapped). No championship id -> only "All teams".
+- qa-reviewer: pass with notes (see the next entry); not tried in the app.
+
+## 2026-12-02 — Scrutiny forms: unsaved-changes warning; Android back by URL (uncommitted)
+- `lib/pages/user_pages/unsaved_changes.dart` (`UnsavedChangesMixin`, `UnsavedSwipeGuard`) on the 8 forms:
+  any edit (user input only, `markEdited` / `editState`) marks the form unsaved, `_reloadRows` /
+  `_refreshKartRow` after a successful save clears it. Swipe, system back and arrow ask Stay / Leave.
+  iOS turns its own swipe off while back is blocked, so the guard detects the edge swipe (iOS only).
+  The web browser's back button and a page refresh do not ask.
+- `hasPageBelow` (`ModalRoute.isFirst`) replaces `Navigator.canPop` on the forms and the hub: an open
+  dialog no longer counts, so Android back on a URL-opened form can't close the app (QA finding 1).
+- `BackButtonOverrider.canPop` is `bool?`: null (Race Day, Profile) = old behaviour.
+- 2026-12-03, after QA (pass with notes): edits made while a save runs stay unsaved (`markSaveStarted`);
+  touring's automatic minimum weight counts as an edit; no warning where the user has no save button
+  (Driver's submitted form, user decision; `nothingToSave`). Re-review of these fixes not run.
+- Open (pre-existing): kart driver competition number and the driver forms' scrutineer name are never saved.
+- 573 tests pass, analyze 45 (unchanged); not tried on a phone.
+
+## 2026-12-02 — Scrutiny forms: swipe-back; hub Team filter source (commit 559a652)
 - 8 scrutiny forms: `BackButtonOverrider` always used PopScope canPop false, which turns iOS swipe-back
   off (and for a Scrutineer back did nothing). New `canPop` option (default false = other pages
   unchanged); forms and the hub (Scrutiny Summary, user
   2026-12-02) pass `Navigator.canPop`. No page below (forms): Driver -> event home, others `safePop`.
 - Hub Team filter (user decision): event_categories.championship_category_id -> championship_teams,
-  each name once, A-Z (was all rows of the championship, repeated). Hub no longer reads `champshipID`.
-- Data 2026-12-02: only JK has championship_teams rows. RA has 10 `teams`, none mapped; MECO + demo have
-  no teams and no linked categories -> only "All teams". IAME entry form takes teams from Firestore
+  each name once, A-Z. Superseded 2026-12-03 (by championship).
+- Data 2026-12-02 (later check): JK, IAME Winter Cup (10 teams) and the demo championship (1) have
+  championship_teams rows; MECO has none -> only "All teams". IAME entry form takes teams from Firestore
   `iameKartingTeams`; mapped names must match it exactly. No two-day event rule exists anywhere.
-- 545 tests pass, analyze 45 (unchanged). qa-reviewer not run. Swipe not yet tried on an iPhone.
+- The arrow also changed: it only pops now (before, `onBack` ran after the pop and navigated to Race Day /
+  the event list; same destination).
+- 545 tests pass, analyze 45 (unchanged). qa-reviewer: pass with notes. Swipe not yet tried on an iPhone.
 
-## 2026-12-02 — Android icon + manifest clean-up for Play (uncommitted)
+## 2026-12-02 — Android icon + manifest clean-up for Play (commit 559a652)
 - Icons: `mipmap-*/ic_launcher.png`, `ic_launcher_foreground.png`, `mipmap-anydpi-v26/ic_launcher.xml`,
   black background colour. Manifest: see release-checklist B4.
 - `flutter build appbundle --release` OK (still debug-signed, versionCode 1: not uploadable); 540 tests

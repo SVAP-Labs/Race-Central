@@ -12,6 +12,7 @@ import '/pages/scruitneer_pages/sealing_pages/components/signature_component/sig
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
 import '/components/app_message.dart';
+import '/pages/user_pages/unsaved_changes.dart';
 import '/pages/user_pages/01_vehicle_scrutiny_pages/vehicle_scrutiny_helpers.dart';
 import 'package:styled_divider/styled_divider.dart';
 import 'package:easy_debounce/easy_debounce.dart';
@@ -48,7 +49,7 @@ class OpenWheelVehicleScrutinyWidget extends StatefulWidget {
 }
 
 class _OpenWheelVehicleScrutinyWidgetState
-    extends State<OpenWheelVehicleScrutinyWidget> {
+    extends State<OpenWheelVehicleScrutinyWidget> with UnsavedChangesMixin {
   late OpenWheelVehicleScrutinyModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
@@ -106,6 +107,7 @@ class _OpenWheelVehicleScrutinyWidgetState
   /// After a save: reload the scrutiny row and the registration (the old
   /// rebuild re-queried them), keeping the shown data until they arrive.
   void _reloadRows() {
+    markSaved();
     safeSetState(() {
       _kartRowFuture = null;
       _registrationFuture = null;
@@ -123,6 +125,7 @@ class _OpenWheelVehicleScrutinyWidgetState
       return false;
     }
     _saving = true;
+    markSaveStarted();
     return true;
   }
 
@@ -282,9 +285,17 @@ class _OpenWheelVehicleScrutinyWidgetState
           isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
           savedPassed: openWheelVehicleScrutinyKartScrutinyCheckRow?.passed,
         );
+        nothingToSave = scrutinyNothingToSave(
+          isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
+          isSubmited: openWheelVehicleScrutinyKartScrutinyCheckRow?.isSubmited,
+          locked: driverLocked,
+        );
         _schedulePrefill();
 
-        return GestureDetector(
+        return UnsavedSwipeGuard(
+          enabled: hasUnsavedChanges && hasPageBelow(context),
+          onSwipe: leavePage,
+          child: GestureDetector(
           onTap: () {
             FocusScope.of(context).unfocus();
             FocusManager.instance.primaryFocus?.unfocus();
@@ -301,7 +312,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                 hoverColor: Colors.transparent,
                 highlightColor: Colors.transparent,
                 onTap: () async {
-                  context.safePop();
+                  await leavePage();
                 },
                 child: Icon(
                   Icons.arrow_back,
@@ -754,6 +765,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   controller: _model
                                                           .makemodelTextController ??=
                                                       TextEditingController(
@@ -903,6 +915,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .cCNumberTextController ??=
@@ -1033,6 +1046,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     children: [
                                                       Expanded(
                                                         child: TextFormField(
+                                                          onChanged: (_) => markEdited(),
                                                           controller: _model
                                                                   .cubicCapacityTextController ??=
                                                               TextEditingController(
@@ -1140,6 +1154,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                       ),
                                                       Expanded(
                                                         child: TextFormField(
+                                                          onChanged: (_) => markEdited(),
                                                           controller: _model
                                                                   .minimumweightTextController ??=
                                                               TextEditingController(
@@ -1298,6 +1313,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .engineNumberTextController ??=
@@ -1447,6 +1463,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .engineSealNoTextController ??=
@@ -1598,6 +1615,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .eCUNumberTextController ??=
@@ -1751,6 +1769,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     ),
                                                   ),
                                                   TextFormField(
+                                                    onChanged: (_) => markEdited(),
                                                     readOnly: driverLocked,
                                                     controller: _model
                                                             .geraBoxSealNoTextController ??=
@@ -1909,7 +1928,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     if (driverLocked) {
                                                       return;
                                                     }
-                                                    safeSetState(() =>
+                                                    editState(() =>
                                                         _model.ballastValue =
                                                             newValue!);
                                                   },
@@ -2006,6 +2025,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                 ),
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 readOnly: driverLocked,
                                                 controller: _model
                                                         .ballastWeightTextController ??=
@@ -2171,7 +2191,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                   'FIA 8855-2021'
                                                 ],
                                                 onChanged: (val) =>
-                                                    safeSetState(() => _model
+                                                    editState(() => _model
                                                             .seatStandardValue =
                                                         val),
                                                 width:
@@ -2221,6 +2241,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                 isMultiSelect: false,
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 readOnly: driverLocked,
                                                 controller: _model
                                                         .seatSerialNoTextController ??=
@@ -2377,7 +2398,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                   'FIA 8853-2016'
                                                 ],
                                                 onChanged: (val) =>
-                                                    safeSetState(() => _model
+                                                    editState(() => _model
                                                             .seatbeltStandardValue =
                                                         val),
                                                 width:
@@ -2427,6 +2448,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                 isMultiSelect: false,
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 readOnly: driverLocked,
                                                 controller: _model
                                                         .seatbeltSerialNoTextController ??=
@@ -2583,7 +2605,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                     child: ScrutinyCheckAllButton(
                                       // C2b: ticks every check item on screen; saved only by
                                       // the scrutineer's Save.
-                                      onPressed: () => safeSetState(() {
+                                      onPressed: () => editState(() {
                                         _model.chkRearViewmirrorsValue = true;
                                         _model.chkCompNosValue = true;
                                         _model.chkNameAxlesValue = true;
@@ -2634,7 +2656,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkChassis!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkRearViewmirrorsValue =
                                                       newValue!);
                                                 },
@@ -2724,7 +2746,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkRacingNos!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkCompNosValue =
                                                           newValue!);
                                                 },
@@ -2814,7 +2836,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkAxle!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkNameAxlesValue =
                                                           newValue!);
                                                 },
@@ -2904,7 +2926,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkWheels!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkemgyStickWheelsValue =
                                                       newValue!);
                                                 },
@@ -2994,7 +3016,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkSteering!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkAdverStickSteerValue =
                                                       newValue!);
                                                 },
@@ -3084,7 +3106,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkSeatFitment!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkSeatFitValue =
                                                           newValue!);
                                                 },
@@ -3174,7 +3196,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkSeatMount!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkSeatMountValue =
                                                           newValue!);
                                                 },
@@ -3264,7 +3286,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkBodyworks!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkRollbarBodyWorkValue =
                                                       newValue!);
                                                 },
@@ -3354,7 +3376,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkBumperFrontFairing!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chk2clearBumperFrontValue =
                                                       newValue!);
                                                 },
@@ -3444,7 +3466,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkExhaust!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkStarterExhaustValue =
                                                       newValue!);
                                                 },
@@ -3534,7 +3556,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkCarburetor!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkBrakelightCarburetorValue =
                                                       newValue!);
                                                 },
@@ -3624,7 +3646,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkBattery!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkBatteryValue =
                                                           newValue!);
                                                 },
@@ -3714,7 +3736,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkFuelLines!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkFuelLinesValue =
                                                           newValue!);
                                                 },
@@ -3804,7 +3826,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkChainGuard!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkOilcanChainGuardValue =
                                                       newValue!);
                                                 },
@@ -3894,7 +3916,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkBallastFix!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkBallastValue =
                                                           newValue!);
                                                 },
@@ -3984,7 +4006,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                     openWheelVehicleScrutinyKartScrutinyCheckRow!
                                                         .chkKillSwitch!,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkKillSwitchValue =
                                                       newValue!);
                                                 },
@@ -4249,6 +4271,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                               ),
                                             ),
                                             TextFormField(
+                                              onChanged: (_) => markEdited(),
                                               controller:
                                                   _model.textController13 ??=
                                                       TextEditingController(
@@ -4374,6 +4397,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                               ),
                                             ),
                                             TextFormField(
+                                              onChanged: (_) => markEdited(),
                                               controller:
                                                   _model.textController14 ??=
                                                       TextEditingController(
@@ -4510,7 +4534,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                 ),
                                                 FFButtonWidget(
                                                   onPressed: () async {
-                                                    safeSetState(() {
+                                                    editState(() {
                                                       _model
                                                           .commentsTextFieldTextController
                                                           ?.text = 'All OK';
@@ -4583,12 +4607,14 @@ class _OpenWheelVehicleScrutinyWidgetState
                                               ),
                                               focusNode: _model
                                                   .commentsTextFieldFocusNode,
-                                              onChanged: (_) =>
-                                                  EasyDebounce.debounce(
+                                              onChanged: (_) {
+                                                markEdited();
+                                                EasyDebounce.debounce(
                                                 '_model.commentsTextFieldTextController',
                                                 Duration(milliseconds: 2000),
                                                 () => safeSetState(() {}),
-                                              ),
+                                              );
+                                              },
                                               textCapitalization:
                                                   TextCapitalization.words,
                                               obscureText: false,
@@ -4654,7 +4680,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                           _model
                                                               .commentsTextFieldTextController
                                                               ?.clear();
-                                                          safeSetState(() {});
+                                                          editState(() {});
                                                         },
                                                         child: Icon(
                                                           Icons.clear,
@@ -4771,7 +4797,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                                   .passed ?? false,
                                                           onChanged:
                                                               (newValue) async {
-                                                            safeSetState(() =>
+                                                            editState(() =>
                                                                 _model.scrutinyOKValue =
                                                                     newValue);
                                                           },
@@ -5022,6 +5048,9 @@ class _OpenWheelVehicleScrutinyWidgetState
                                                       _model.returnedSignatureCopy,
                                                       value)));
 
+                                      if (_model.psScruitneerSignature != _model.returnedSignatureCopy) {
+                                        markEdited();
+                                      }
                                       _model.psScruitneerSignature =
                                           _model.returnedSignatureCopy;
                                       safeSetState(() {});
@@ -5652,10 +5681,10 @@ class _OpenWheelVehicleScrutinyWidgetState
                       child: custom_widgets.BackButtonOverrider(
                         width: 1.0,
                         height: 1.0,
-                        // Back / iOS swipe-back pops like the arrow; onBack runs
-                        // only when there is no page below (opened by URL).
-                        canPop: Navigator.of(context).canPop(),
-                        onBack: () async {
+                        // Back / iOS swipe-back pops like the arrow; onBack runs when
+                        // there are unsaved changes (asks) or no page below (URL).
+                        canPop: canLeaveFreely,
+                        onBack: () => leavePage(ifNoPageBelow: () {
                           if (currentUserDocument?.role == UserRole.Driver) {
                             context.goNamed(
                               UserHomePageWidget.routeName,
@@ -5669,7 +5698,7 @@ class _OpenWheelVehicleScrutinyWidgetState
                           } else {
                             context.safePop();
                           }
-                        },
+                        }),
                       ),
                     ),
                   ]
@@ -5681,6 +5710,7 @@ class _OpenWheelVehicleScrutinyWidgetState
               ),
             ),
           ),
+        ),
         );
       },
     );

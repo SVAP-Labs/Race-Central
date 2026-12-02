@@ -238,6 +238,12 @@ void main() {
       expect(hubTeamNames(const []), isEmpty);
     });
 
+    test('team filter: no championship → no teams, no query', () async {
+      for (final id in [null, '', ' ']) {
+        expect(await loadHubTeams(id), isEmpty, reason: 'id "$id"');
+      }
+    });
+
     test('entry count line', () {
       expect(entryCountLabel(null), 'Entries: -');
       expect(entryCountLabel(0), '0 entries');

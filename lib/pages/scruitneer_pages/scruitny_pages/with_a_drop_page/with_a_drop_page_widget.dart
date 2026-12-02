@@ -12,6 +12,7 @@ import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/index.dart';
+import '/pages/user_pages/unsaved_changes.dart' show hasPageBelow;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -458,7 +459,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
     );
   }
 
-  /// The event's categories, loaded once (category filter + team lookup).
+  /// The event's categories, loaded once (category filter).
   Future<List<EventCategoriesRow>> _categories() =>
       _model.categoriesFuture ??= EventCategoriesTable().queryRows(
         queryFn: (q) => q
@@ -478,7 +479,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
       color: theme.secondaryBackground,
       padding: const EdgeInsets.fromLTRB(10.0, 8.0, 10.0, 8.0),
       child: FutureBuilder<List<ChampionshipTeamsRow>>(
-        future: _model.teamsFuture ??= loadHubTeams(_categories()),
+        future: _model.teamsFuture ??= loadHubTeams(widget.champshipID),
         builder: (context, teamsSnapshot) {
           final teamNames = hubTeamNames(
               (teamsSnapshot.data ?? const []).map((e) => e.teamName));
@@ -711,7 +712,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                     height: 1.0,
                     // Back / iOS swipe-back pops like the arrow; onBack runs
                     // only when there is no page below (opened by URL).
-                    canPop: Navigator.of(context).canPop(),
+                    canPop: hasPageBelow(context),
                     onBack: () async {
                       context.goNamed(ScruitneerLandingWidget.routeName);
                     },

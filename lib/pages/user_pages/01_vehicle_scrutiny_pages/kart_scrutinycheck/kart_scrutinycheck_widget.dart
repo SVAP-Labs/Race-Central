@@ -5,6 +5,7 @@ import '/backend/schema/enums/enums.dart';
 import '/backend/supabase/supabase.dart';
 import '/components/app_empty_state.dart';
 import '/components/app_message.dart';
+import '/pages/user_pages/unsaved_changes.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
@@ -57,7 +58,7 @@ class KartScrutinycheckWidget extends StatefulWidget {
       _KartScrutinycheckWidgetState();
 }
 
-class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
+class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with UnsavedChangesMixin {
   late KartScrutinycheckModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
@@ -130,6 +131,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
   /// Re-reads the kart row after a save (the page used to re-query on every
   /// rebuild; the passed colour, banner and buttons depend on it) (K9).
   void _refreshKartRow() {
+    markSaved();
     _model.kartRowFuture = _queryKartRow();
     safeSetState(() {});
   }
@@ -190,6 +192,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
       return;
     }
     _model.isBusy = true;
+    markSaveStarted();
     try {
       await action();
     } catch (_) {
@@ -497,6 +500,9 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
       },
     );
     final returned = value is String ? value : null;
+    if (returned != null && returned.isNotEmpty) {
+      markEdited();
+    }
     safeSetState(() {
       if (returned != null && returned.isNotEmpty) {
         _model.returnedSignatureCopy = returned;
@@ -544,7 +550,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
           hoverColor: Colors.transparent,
           highlightColor: Colors.transparent,
           onTap: () async {
-            context.safePop();
+            await leavePage();
           },
           child: Icon(
             Icons.arrow_back,
@@ -645,8 +651,16 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
           isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
           savedPassed: kartScrutinycheckKartScrutinyCheckRow?.passed,
         );
+        nothingToSave = scrutinyNothingToSave(
+          isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
+          isSubmited: kartScrutinycheckKartScrutinyCheckRow?.isSubmited,
+          locked: driverLocked,
+        );
 
-        return GestureDetector(
+        return UnsavedSwipeGuard(
+          enabled: hasUnsavedChanges && hasPageBelow(context),
+          onSwipe: leavePage,
+          child: GestureDetector(
           onTap: () {
             FocusScope.of(context).unfocus();
             FocusManager.instance.primaryFocus?.unfocus();
@@ -1085,6 +1099,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .cCMakeTextController ??=
@@ -1215,6 +1230,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .cCNumberTextController ??=
@@ -1359,6 +1375,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .engineNumberTextController ??=
@@ -1491,6 +1508,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   ),
                                                 ),
                                                 TextFormField(
+                                                  onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
                                                           .engineSealNoTextController ??=
@@ -1625,7 +1643,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     if (driverLocked) {
                                                       return;
                                                     }
-                                                    safeSetState(() => _model
+                                                    editState(() => _model
                                                             .spareEngineValue =
                                                         newValue!);
                                                   },
@@ -1720,6 +1738,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     ),
                                                   ),
                                                   TextFormField(
+                                                    onChanged: (_) => markEdited(),
                                                     readOnly: driverLocked,
                                                     controller: _model
                                                             .spareEngineNoTextController ??=
@@ -1850,6 +1869,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     ),
                                                   ),
                                                   TextFormField(
+                                                    onChanged: (_) => markEdited(),
                                                     readOnly: driverLocked,
                                                     controller: _model
                                                             .spareEngSealNoTextController ??=
@@ -1986,6 +2006,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     ),
                                                   ),
                                                   TextFormField(
+                                                    onChanged: (_) => markEdited(),
                                                     readOnly: driverLocked,
                                                     controller: _model
                                                             .spareKartNoTextController ??=
@@ -2112,7 +2133,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     if (driverLocked) {
                                                       return;
                                                     }
-                                                    safeSetState(() =>
+                                                    editState(() =>
                                                         _model.ballastValue =
                                                             newValue!);
                                                   },
@@ -2208,6 +2229,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 ),
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 readOnly: driverLocked,
                                                 controller: _model
                                                         .ballastWeightTextController ??=
@@ -2367,6 +2389,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 ),
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 readOnly: driverLocked,
                                                 controller: _model
                                                         .exhaustNumberTextController ??=
@@ -2502,6 +2525,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 children: [
                                                   Expanded(
                                                     child: TextFormField(
+                                                      onChanged: (_) => markEdited(),
                                                       readOnly: driverLocked,
                                                       controller: _model
                                                               .exhaustRotaxSealNoTextController ??=
@@ -2607,6 +2631,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                   ),
                                                   Expanded(
                                                     child: TextFormField(
+                                                      onChanged: (_) => markEdited(),
                                                       readOnly: driverLocked,
                                                       controller: _model
                                                               .exhaustOrgSealNoTextController ??=
@@ -2759,7 +2784,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                     child: ScrutinyCheckAllButton(
                                       // C2b: ticks every check item on screen; saved only by
                                       // the scrutineer's Save.
-                                      onPressed: () => safeSetState(() {
+                                      onPressed: () => editState(() {
                                         _model.chkChassisValue = true;
                                         _model.chkAxlesValue = true;
                                         _model.chkWheelsValue = true;
@@ -2811,7 +2836,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkChassis ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkChassisValue =
                                                           newValue!);
                                                 },
@@ -2900,7 +2925,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkAxle ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkAxlesValue =
                                                           newValue!);
                                                 },
@@ -2989,7 +3014,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkWheels ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkWheelsValue =
                                                           newValue!);
                                                 },
@@ -3079,7 +3104,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkSteering ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkSteeringValue =
                                                           newValue!);
                                                 },
@@ -3169,7 +3194,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkSeatFitment ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkSeatFitValue =
                                                           newValue!);
                                                 },
@@ -3259,7 +3284,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkBodyworks ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkBodyWorkValue =
                                                           newValue!);
                                                 },
@@ -3349,7 +3374,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkBumperFrontFairing ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkBumperFrontValue =
                                                       newValue!);
                                                 },
@@ -3439,7 +3464,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkExhaust ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkExhaustValue =
                                                           newValue!);
                                                 },
@@ -3529,7 +3554,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkCarburetor ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkCarburetorValue =
                                                       newValue!);
                                                 },
@@ -3619,7 +3644,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkBattery ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkBatteryValue =
                                                           newValue!);
                                                 },
@@ -3709,7 +3734,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkKillSwitch ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkKillSwitchValue =
                                                       newValue!);
                                                 },
@@ -3799,7 +3824,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkRacingNos ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkRacingNosValue =
                                                           newValue!);
                                                 },
@@ -3889,7 +3914,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkFuelLines ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkFuelLinesValue =
                                                           newValue!);
                                                 },
@@ -3979,7 +4004,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkTransponder ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkTransponderValue =
                                                       newValue!);
                                                 },
@@ -4088,7 +4113,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkChainGuard ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .chkChainGuardValue =
                                                       newValue!);
                                                 },
@@ -4178,7 +4203,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkBallastFix ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkBallastValue =
                                                           newValue!);
                                                 },
@@ -4268,7 +4293,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                     kartScrutinycheckKartScrutinyCheckRow
                                                         ?.chkSeatMount ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() =>
+                                                  editState(() =>
                                                       _model.chkSeatMountValue =
                                                           newValue!);
                                                 },
@@ -4533,6 +4558,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               ),
                                             ),
                                             TextFormField(
+                                              onChanged: (_) => markEdited(),
                                               controller:
                                                   _model.textController12 ??=
                                                       TextEditingController(
@@ -4658,6 +4684,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               ),
                                             ),
                                             TextFormField(
+                                              onChanged: (_) => markEdited(),
                                               controller:
                                                   _model.textController13 ??=
                                                       TextEditingController(
@@ -4795,7 +4822,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                 ),
                                                 FFButtonWidget(
                                                   onPressed: () async {
-                                                    safeSetState(() {
+                                                    editState(() {
                                                       _model
                                                           .commentsTextFieldTextController
                                                           ?.text = 'All OK';
@@ -4869,12 +4896,14 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                               ),
                                               focusNode: _model
                                                   .commentsTextFieldFocusNode,
-                                              onChanged: (_) =>
-                                                  EasyDebounce.debounce(
+                                              onChanged: (_) {
+                                                markEdited();
+                                                EasyDebounce.debounce(
                                                 '_model.commentsTextFieldTextController',
                                                 Duration(milliseconds: 2000),
                                                 () => safeSetState(() {}),
-                                              ),
+                                              );
+                                              },
                                               textCapitalization:
                                                   TextCapitalization.words,
                                               obscureText: false,
@@ -4940,7 +4969,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                           _model
                                                               .commentsTextFieldTextController
                                                               ?.clear();
-                                                          safeSetState(() {});
+                                                          editState(() {});
                                                         },
                                                         child: Icon(
                                                           Icons.clear,
@@ -5056,7 +5085,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                                                                   ?.passed ?? false,
                                                           onChanged:
                                                               (newValue) async {
-                                                            safeSetState(() =>
+                                                            editState(() =>
                                                                 _model.scrutinyOKValue =
                                                                     newValue);
                                                           },
@@ -5492,10 +5521,10 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                       child: custom_widgets.BackButtonOverrider(
                         width: 1.0,
                         height: 1.0,
-                        // Back / iOS swipe-back pops like the arrow; onBack runs
-                        // only when there is no page below (opened by URL).
-                        canPop: Navigator.of(context).canPop(),
-                        onBack: () async {
+                        // Back / iOS swipe-back pops like the arrow; onBack runs when
+                        // there are unsaved changes (asks) or no page below (URL).
+                        canPop: canLeaveFreely,
+                        onBack: () => leavePage(ifNoPageBelow: () {
                           if (currentUserDocument?.role == UserRole.Driver) {
                             context.goNamed(
                               UserHomePageWidget.routeName,
@@ -5509,7 +5538,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
                           } else {
                             context.safePop();
                           }
-                        },
+                        }),
                       ),
                     ),
                   ]
@@ -5522,6 +5551,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> {
               ),
             ),
           ),
+        ),
         );
       },
     );

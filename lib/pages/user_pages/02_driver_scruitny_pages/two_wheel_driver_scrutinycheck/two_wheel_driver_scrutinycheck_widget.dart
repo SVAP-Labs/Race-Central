@@ -10,6 +10,7 @@ import '/pages/scruitneer_pages/sealing_pages/components/signature_component/sig
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
 import '/components/app_message.dart';
+import '/pages/user_pages/unsaved_changes.dart';
 import '/pages/user_pages/02_driver_scruitny_pages/driver_scrutiny_helpers.dart';
 import 'package:styled_divider/styled_divider.dart';
 import 'package:easy_debounce/easy_debounce.dart';
@@ -50,7 +51,7 @@ class TwoWheelDriverScrutinycheckWidget extends StatefulWidget {
 }
 
 class _TwoWheelDriverScrutinycheckWidgetState
-    extends State<TwoWheelDriverScrutinycheckWidget> {
+    extends State<TwoWheelDriverScrutinycheckWidget> with UnsavedChangesMixin {
   late TwoWheelDriverScrutinycheckModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
@@ -133,6 +134,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
   /// After a save: reload the scrutiny row and the registration (the old
   /// rebuild re-queried them), keeping the shown data until they arrive.
   void _reloadRows() {
+    markSaved();
     safeSetState(() {
       _driverRowFuture = null;
       _registrationFuture = null;
@@ -150,6 +152,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
       return false;
     }
     _saving = true;
+    markSaveStarted();
     return true;
   }
 
@@ -246,8 +249,16 @@ class _TwoWheelDriverScrutinycheckWidgetState
           isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
           savedPassed: twoWheelDriverScrutinycheckDriverScrutinyRow?.passed,
         );
+        nothingToSave = scrutinyNothingToSave(
+          isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
+          isSubmited: twoWheelDriverScrutinycheckDriverScrutinyRow?.isSubmited,
+          locked: driverLocked,
+        );
 
-        return GestureDetector(
+        return UnsavedSwipeGuard(
+          enabled: hasUnsavedChanges && hasPageBelow(context),
+          onSwipe: leavePage,
+          child: GestureDetector(
           onTap: () {
             FocusScope.of(context).unfocus();
             FocusManager.instance.primaryFocus?.unfocus();
@@ -269,7 +280,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                     size: 24.0,
                   ),
                   onPressed: () async {
-                    context.safePop();
+                    await leavePage();
                   },
                 ),
               ),
@@ -698,7 +709,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                             child: ScrutinyCheckAllButton(
                               // C2b: ticks every check item on screen; saved only by
                               // the scrutineer's Save.
-                              onPressed: () => safeSetState(() {
+                              onPressed: () => editState(() {
                                 _model.helmetCheckboxValue = true;
                                 _model.overallsCheckboxValue = true;
                                 _model.glovesCheckboxValue = true;
@@ -834,7 +845,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                         twoWheelDriverScrutinycheckDriverScrutinyRow?.isHelmetChecked ?? false,
                                                     onChanged:
                                                         (newValue) async {
-                                                      safeSetState(() => _model
+                                                      editState(() => _model
                                                               .helmetCheckboxValue =
                                                           newValue!);
                                                     },
@@ -873,12 +884,14 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                           ),
                                           focusNode:
                                               _model.helmetStandardFocusNode,
-                                          onChanged: (_) =>
-                                              EasyDebounce.debounce(
+                                          onChanged: (_) {
+                                            markEdited();
+                                            EasyDebounce.debounce(
                                             '_model.helmetStandardTextController',
                                             Duration(milliseconds: 2000),
                                             () => safeSetState(() {}),
-                                          ),
+                                          );
+                                          },
                                           autofocus: false,
                                           textInputAction: TextInputAction.next,
                                           obscureText: false,
@@ -943,7 +956,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                       _model
                                                           .helmetStandardTextController
                                                           ?.clear();
-                                                      safeSetState(() {});
+                                                      editState(() {});
                                                     },
                                                     child: Icon(
                                                       Icons.clear,
@@ -1024,12 +1037,14 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                 ),
                                                 focusNode: _model
                                                     .helmetSerialNumberFocusNode,
-                                                onChanged: (_) =>
-                                                    EasyDebounce.debounce(
+                                                onChanged: (_) {
+                                                  markEdited();
+                                                  EasyDebounce.debounce(
                                                   '_model.helmetSerialNumberTextController',
                                                   Duration(milliseconds: 2000),
                                                   () => safeSetState(() {}),
-                                                ),
+                                                );
+                                                },
                                                 autofocus: false,
                                                 textInputAction:
                                                     TextInputAction.next,
@@ -1104,7 +1119,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                             _model
                                                                 .helmetSerialNumberTextController
                                                                 ?.clear();
-                                                            safeSetState(() {});
+                                                            editState(() {});
                                                           },
                                                           child: Icon(
                                                             Icons.clear,
@@ -1217,7 +1232,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                         .fhrbodyProtectCheckboxValue ??=
                                                     twoWheelDriverScrutinycheckDriverScrutinyRow?.isBodyProtChecked ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .fhrbodyProtectCheckboxValue =
                                                       newValue!);
                                                 },
@@ -1252,11 +1267,14 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                 ?.bodyProtectionStandard,
                                       ),
                                       focusNode: _model.fhrStandardFocusNode,
-                                      onChanged: (_) => EasyDebounce.debounce(
+                                      onChanged: (_) {
+                                        markEdited();
+                                        EasyDebounce.debounce(
                                         '_model.fhrStandardTextController',
                                         Duration(milliseconds: 2000),
                                         () => safeSetState(() {}),
-                                      ),
+                                      );
+                                      },
                                       textInputAction: TextInputAction.next,
                                       obscureText: false,
                                       decoration: InputDecoration(
@@ -1316,7 +1334,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                   _model
                                                       .fhrStandardTextController
                                                       ?.clear();
-                                                  safeSetState(() {});
+                                                  editState(() {});
                                                 },
                                                 child: Icon(
                                                   Icons.clear,
@@ -1381,11 +1399,14 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                       ),
                                       focusNode:
                                           _model.fhrSerialNumberFocusNode,
-                                      onChanged: (_) => EasyDebounce.debounce(
+                                      onChanged: (_) {
+                                        markEdited();
+                                        EasyDebounce.debounce(
                                         '_model.fhrSerialNumberTextController',
                                         Duration(milliseconds: 2000),
                                         () => safeSetState(() {}),
-                                      ),
+                                      );
+                                      },
                                       textInputAction: TextInputAction.next,
                                       obscureText: false,
                                       decoration: InputDecoration(
@@ -1445,7 +1466,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                   _model
                                                       .fhrSerialNumberTextController
                                                       ?.clear();
-                                                  safeSetState(() {});
+                                                  editState(() {});
                                                 },
                                                 child: Icon(
                                                   Icons.clear,
@@ -1544,7 +1565,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                         .overallsCheckboxValue ??=
                                                     twoWheelDriverScrutinycheckDriverScrutinyRow?.isOverallsChecked ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .overallsCheckboxValue =
                                                       newValue!);
                                                 },
@@ -1580,11 +1601,14 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                       ),
                                       focusNode:
                                           _model.overallProtStandardFocusNode,
-                                      onChanged: (_) => EasyDebounce.debounce(
+                                      onChanged: (_) {
+                                        markEdited();
+                                        EasyDebounce.debounce(
                                         '_model.overallProtStandardTextController',
                                         Duration(milliseconds: 2000),
                                         () => safeSetState(() {}),
-                                      ),
+                                      );
+                                      },
                                       autofocus: false,
                                       textInputAction: TextInputAction.next,
                                       obscureText: false,
@@ -1646,7 +1670,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                   _model
                                                       .overallProtStandardTextController
                                                       ?.clear();
-                                                  safeSetState(() {});
+                                                  editState(() {});
                                                 },
                                                 child: Icon(
                                                   Icons.clear,
@@ -1718,12 +1742,14 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                           ),
                                           focusNode: _model
                                               .overallProtSerialNumberFocusNode,
-                                          onChanged: (_) =>
-                                              EasyDebounce.debounce(
+                                          onChanged: (_) {
+                                            markEdited();
+                                            EasyDebounce.debounce(
                                             '_model.overallProtSerialNumberTextController',
                                             Duration(milliseconds: 2000),
                                             () => safeSetState(() {}),
-                                          ),
+                                          );
+                                          },
                                           autofocus: false,
                                           textInputAction: TextInputAction.next,
                                           obscureText: false,
@@ -1789,7 +1815,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                       _model
                                                           .overallProtSerialNumberTextController
                                                           ?.clear();
-                                                      safeSetState(() {});
+                                                      editState(() {});
                                                     },
                                                     child: Icon(
                                                       Icons.clear,
@@ -1925,7 +1951,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                         .glovesCheckboxValue ??=
                                                     twoWheelDriverScrutinycheckDriverScrutinyRow?.isGlovesChecked ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .glovesCheckboxValue =
                                                       newValue!);
                                                 },
@@ -1960,11 +1986,14 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                 ?.glovesStandard,
                                       ),
                                       focusNode: _model.glovesStandardFocusNode,
-                                      onChanged: (_) => EasyDebounce.debounce(
+                                      onChanged: (_) {
+                                        markEdited();
+                                        EasyDebounce.debounce(
                                         '_model.glovesStandardTextController',
                                         Duration(milliseconds: 2000),
                                         () => safeSetState(() {}),
-                                      ),
+                                      );
+                                      },
                                       autofocus: false,
                                       textInputAction: TextInputAction.next,
                                       obscureText: false,
@@ -2025,7 +2054,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                   _model
                                                       .glovesStandardTextController
                                                       ?.clear();
-                                                  safeSetState(() {});
+                                                  editState(() {});
                                                 },
                                                 child: Icon(
                                                   Icons.clear,
@@ -2125,7 +2154,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                         .shoesCheckboxValue ??=
                                                     twoWheelDriverScrutinycheckDriverScrutinyRow?.isShoesChecked ?? false,
                                                 onChanged: (newValue) async {
-                                                  safeSetState(() => _model
+                                                  editState(() => _model
                                                           .shoesCheckboxValue =
                                                       newValue!);
                                                 },
@@ -2160,11 +2189,14 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                 ?.shoesStandard,
                                       ),
                                       focusNode: _model.shoesStandardFocusNode,
-                                      onChanged: (_) => EasyDebounce.debounce(
+                                      onChanged: (_) {
+                                        markEdited();
+                                        EasyDebounce.debounce(
                                         '_model.shoesStandardTextController',
                                         Duration(milliseconds: 2000),
                                         () => safeSetState(() {}),
-                                      ),
+                                      );
+                                      },
                                       autofocus: false,
                                       textInputAction: TextInputAction.next,
                                       obscureText: false,
@@ -2225,7 +2257,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                   _model
                                                       .shoesStandardTextController
                                                       ?.clear();
-                                                  safeSetState(() {});
+                                                  editState(() {});
                                                 },
                                                 child: Icon(
                                                   Icons.clear,
@@ -2343,6 +2375,9 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                       _model.returnedSignatureCopy,
                                                       value)));
 
+                                      if (_model.psSignature != _model.returnedSignatureCopy) {
+                                        markEdited();
+                                      }
                                       _model.psSignature =
                                           _model.returnedSignatureCopy;
                                       safeSetState(() {});
@@ -2525,6 +2560,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                 ),
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 controller: _model
                                                         .scrutineerNameTextController ??=
                                                     TextEditingController(
@@ -2655,6 +2691,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                 ),
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 controller:
                                                     _model.textController10 ??=
                                                         TextEditingController(
@@ -2798,12 +2835,14 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                 ),
                                                 focusNode: _model
                                                     .remarksTextFieldFocusNode,
-                                                onChanged: (_) =>
-                                                    EasyDebounce.debounce(
+                                                onChanged: (_) {
+                                                  markEdited();
+                                                  EasyDebounce.debounce(
                                                   '_model.remarksTextFieldTextController',
                                                   Duration(milliseconds: 2000),
                                                   () => safeSetState(() {}),
-                                                ),
+                                                );
+                                                },
                                                 obscureText: false,
                                                 decoration: InputDecoration(
                                                   hintText: 'Any remarks...',
@@ -2871,7 +2910,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                             _model
                                                                 .remarksTextFieldTextController
                                                                 ?.clear();
-                                                            safeSetState(() {});
+                                                            editState(() {});
                                                           },
                                                           child: Icon(
                                                             Icons.clear,
@@ -2987,7 +3026,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                               twoWheelDriverScrutinycheckDriverScrutinyRow?.passed ?? false,
                                                           onChanged:
                                                               (newValue) async {
-                                                            safeSetState(() =>
+                                                            editState(() =>
                                                                 _model.workSwitchListTileValue =
                                                                     newValue);
                                                           },
@@ -3488,10 +3527,10 @@ class _TwoWheelDriverScrutinycheckWidgetState
                         child: custom_widgets.BackButtonOverrider(
                           width: 1.0,
                           height: 1.0,
-                          // Back / iOS swipe-back pops like the arrow; onBack runs
-                          // only when there is no page below (opened by URL).
-                          canPop: Navigator.of(context).canPop(),
-                          onBack: () async {
+                          // Back / iOS swipe-back pops like the arrow; onBack runs when
+                          // there are unsaved changes (asks) or no page below (URL).
+                          canPop: canLeaveFreely,
+                          onBack: () => leavePage(ifNoPageBelow: () {
                             if (currentUserDocument?.role == UserRole.Driver) {
                               context.goNamed(
                                 UserHomePageWidget.routeName,
@@ -3505,7 +3544,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                             } else {
                               context.safePop();
                             }
-                          },
+                          }),
                         ),
                       ),
                     ]
@@ -3518,6 +3557,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
               ),
             ),
           ),
+        ),
         );
       },
     );

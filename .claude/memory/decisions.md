@@ -226,6 +226,10 @@ Only things the user has confirmed. Newest first. Format: date — decision — 
   belongs to the demo organiser (`app_version.demo_organiser_id`); testers are flagged by hand with
   Firestore `users.is_tester = true`. Never widen this to all non-public events (would leak real
   organisers' drafts to Apple's reviewer). User agreed 2026-11-30 (also for prod testing, E5).
-- 2026-12-02 — Scrutiny list Team filter: teams come from the event's championship categories through
-  `championship_teams` (not from the event's entries). Scrutineers see public events of linked
+- 2026-12-03 — Scrutiny list Team filter: all `championship_teams` of the event's championship (replaces
+  by-category, 2026-12-02; not from the event's entries), each name once; a few extra teams are fine.
+  The JK entry form stays by category. Plan: drop the Firestore team lists (IAME `iameKartingTeams`, MECO
+  `kartingTeams`) and use `championship_teams` there too. Scrutineers see public events of linked
   organisers, no date rule (unchanged).
+- 2026-12-02 — Scrutiny forms warn (Stay / Leave) before leaving with unsaved changes; no
+  warning on a Driver's submitted form (2026-12-03).

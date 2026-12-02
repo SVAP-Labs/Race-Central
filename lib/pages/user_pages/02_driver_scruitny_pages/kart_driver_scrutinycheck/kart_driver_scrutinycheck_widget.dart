@@ -11,6 +11,7 @@ import '/pages/scruitneer_pages/sealing_pages/components/signature_component/sig
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
 import '/components/app_message.dart';
+import '/pages/user_pages/unsaved_changes.dart';
 import '/pages/user_pages/02_driver_scruitny_pages/driver_scrutiny_helpers.dart';
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/material.dart';
@@ -50,7 +51,7 @@ class KartDriverScrutinycheckWidget extends StatefulWidget {
 }
 
 class _KartDriverScrutinycheckWidgetState
-    extends State<KartDriverScrutinycheckWidget> {
+    extends State<KartDriverScrutinycheckWidget> with UnsavedChangesMixin {
   late KartDriverScrutinycheckModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
@@ -136,6 +137,7 @@ class _KartDriverScrutinycheckWidgetState
   /// After a save: reload the scrutiny row and the registration (the old
   /// rebuild re-queried them), keeping the shown data until they arrive.
   void _reloadRows() {
+    markSaved();
     safeSetState(() {
       _driverRowFuture = null;
       _registrationFuture = null;
@@ -153,6 +155,7 @@ class _KartDriverScrutinycheckWidgetState
       return false;
     }
     _saving = true;
+    markSaveStarted();
     return true;
   }
 
@@ -241,8 +244,16 @@ class _KartDriverScrutinycheckWidgetState
           isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
           savedPassed: kartDriverScrutinycheckDriverScrutinyRow?.passed,
         );
+        nothingToSave = scrutinyNothingToSave(
+          isScrutineer: currentUserDocument?.role == UserRole.Scruitneer,
+          isSubmited: kartDriverScrutinycheckDriverScrutinyRow?.isSubmited,
+          locked: driverLocked,
+        );
 
-        return GestureDetector(
+        return UnsavedSwipeGuard(
+          enabled: hasUnsavedChanges && hasPageBelow(context),
+          onSwipe: leavePage,
+          child: GestureDetector(
           onTap: () {
             FocusScope.of(context).unfocus();
             FocusManager.instance.primaryFocus?.unfocus();
@@ -264,7 +275,7 @@ class _KartDriverScrutinycheckWidgetState
                     size: 24.0,
                   ),
                   onPressed: () async {
-                    context.safePop();
+                    await leavePage();
                   },
                 ),
               ),
@@ -610,6 +621,7 @@ class _KartDriverScrutinycheckWidgetState
                                                             scrutinyFormWidth(context) *
                                                                 0.7,
                                                         child: TextFormField(
+                                                          onChanged: (_) => markEdited(),
                                                           readOnly: driverLocked,
                                                           controller: _model
                                                                   .competitionNumberTextController ??=
@@ -870,7 +882,7 @@ class _KartDriverScrutinycheckWidgetState
                             child: ScrutinyCheckAllButton(
                               // C2b: ticks every check item on screen; saved only by
                               // the scrutineer's Save.
-                              onPressed: () => safeSetState(() {
+                              onPressed: () => editState(() {
                                 _model.helmetCheckboxValue = true;
                                 _model.overallsCheckboxValue = true;
                                 _model.glovesCheckboxValue = true;
@@ -964,7 +976,7 @@ class _KartDriverScrutinycheckWidgetState
                                                     .helmetCheckboxValue ??=
                                                 kartDriverScrutinycheckDriverScrutinyRow?.isHelmetChecked ?? false,
                                             onChanged: (newValue) async {
-                                              safeSetState(() =>
+                                              editState(() =>
                                                   _model.helmetCheckboxValue =
                                                       newValue!);
                                             },
@@ -1039,7 +1051,7 @@ class _KartDriverScrutinycheckWidgetState
                                             'SNELL CMS 2016',
                                             'SNELL CMR 2016'
                                           ],
-                                          onChanged: (val) => safeSetState(() =>
+                                          onChanged: (val) => editState(() =>
                                               _model.helmetStandardU15Value =
                                                   val),
                                           width: double.infinity,
@@ -1098,7 +1110,7 @@ class _KartDriverScrutinycheckWidgetState
                                             'FIA 8859 - 2024 - ABP',
                                             'FIA 8878 - 2024'
                                           ],
-                                          onChanged: (val) => safeSetState(() =>
+                                          onChanged: (val) => editState(() =>
                                               _model.helmetStandardValue = val),
                                           width: double.infinity,
                                           height: 40.0,
@@ -1189,11 +1201,14 @@ class _KartDriverScrutinycheckWidgetState
                                     ?.helmetSerialNumber,
                               ),
                               focusNode: _model.helmetSerialNumberFocusNode,
-                              onChanged: (_) => EasyDebounce.debounce(
+                              onChanged: (_) {
+                                markEdited();
+                                EasyDebounce.debounce(
                                 '_model.helmetSerialNumberTextController',
                                 Duration(milliseconds: 2000),
                                 () => safeSetState(() {}),
-                              ),
+                              );
+                              },
                               autofocus: false,
                               textInputAction: TextInputAction.next,
                               obscureText: false,
@@ -1249,7 +1264,7 @@ class _KartDriverScrutinycheckWidgetState
                                           _model
                                               .helmetSerialNumberTextController
                                               ?.clear();
-                                          safeSetState(() {});
+                                          editState(() {});
                                         },
                                         child: Icon(
                                           Icons.clear,
@@ -1334,7 +1349,7 @@ class _KartDriverScrutinycheckWidgetState
                                         value: _model.overallsCheckboxValue ??=
                                             kartDriverScrutinycheckDriverScrutinyRow?.isOverallsChecked ?? false,
                                         onChanged: (newValue) async {
-                                          safeSetState(() =>
+                                          editState(() =>
                                               _model.overallsCheckboxValue =
                                                   newValue!);
                                         },
@@ -1376,7 +1391,7 @@ class _KartDriverScrutinycheckWidgetState
                               'CIK - FIA Standard No. 2013-1 Level 2',
                               'FIA 8877 - 2022'
                             ],
-                            onChanged: (val) => safeSetState(
+                            onChanged: (val) => editState(
                                 () => _model.overallsStandardValue = val),
                             width: double.infinity,
                             height: 40.0,
@@ -1461,11 +1476,14 @@ class _KartDriverScrutinycheckWidgetState
                                     ?.overallsSerialNumber,
                               ),
                               focusNode: _model.overallsSerialNumberFocusNode,
-                              onChanged: (_) => EasyDebounce.debounce(
+                              onChanged: (_) {
+                                markEdited();
+                                EasyDebounce.debounce(
                                 '_model.overallsSerialNumberTextController',
                                 Duration(milliseconds: 2000),
                                 () => safeSetState(() {}),
-                              ),
+                              );
+                              },
                               autofocus: false,
                               textInputAction: TextInputAction.next,
                               obscureText: false,
@@ -1521,7 +1539,7 @@ class _KartDriverScrutinycheckWidgetState
                                           _model
                                               .overallsSerialNumberTextController
                                               ?.clear();
-                                          safeSetState(() {});
+                                          editState(() {});
                                         },
                                         child: Icon(
                                           Icons.clear,
@@ -1606,7 +1624,7 @@ class _KartDriverScrutinycheckWidgetState
                                         value: _model.glovesCheckboxValue ??=
                                             kartDriverScrutinycheckDriverScrutinyRow?.isGlovesChecked ?? false,
                                         onChanged: (newValue) async {
-                                          safeSetState(() => _model
+                                          editState(() => _model
                                               .glovesCheckboxValue = newValue!);
                                         },
                                         side: BorderSide(
@@ -1634,7 +1652,7 @@ class _KartDriverScrutinycheckWidgetState
                                       ?.glovesStandard,
                             ),
                             options: ['FIA 8877-2022'],
-                            onChanged: (val) => safeSetState(
+                            onChanged: (val) => editState(
                                 () => _model.glovesStandardValue = val),
                             width: double.infinity,
                             height: 40.0,
@@ -1725,7 +1743,7 @@ class _KartDriverScrutinycheckWidgetState
                                         value: _model.shoesCheckboxValue ??=
                                             kartDriverScrutinycheckDriverScrutinyRow?.isShoesChecked ?? false,
                                         onChanged: (newValue) async {
-                                          safeSetState(() => _model
+                                          editState(() => _model
                                               .shoesCheckboxValue = newValue!);
                                         },
                                         side: BorderSide(
@@ -1753,7 +1771,7 @@ class _KartDriverScrutinycheckWidgetState
                                       ?.shoesStandard,
                             ),
                             options: ['FIA 8877-2022'],
-                            onChanged: (val) => safeSetState(
+                            onChanged: (val) => editState(
                                 () => _model.shoesStandardValue = val),
                             width: double.infinity,
                             height: 40.0,
@@ -1845,7 +1863,7 @@ class _KartDriverScrutinycheckWidgetState
                                                 .bodyProtectCheckboxValue ??=
                                             kartDriverScrutinycheckDriverScrutinyRow?.isBodyProtChecked ?? false,
                                         onChanged: (newValue) async {
-                                          safeSetState(() =>
+                                          editState(() =>
                                               _model.bodyProtectCheckboxValue =
                                                   newValue!);
                                         },
@@ -1884,7 +1902,7 @@ class _KartDriverScrutinycheckWidgetState
                                       ?.bodyProtectionStandard,
                             ),
                             options: ['FIA 8870-2018'],
-                            onChanged: (val) => safeSetState(
+                            onChanged: (val) => editState(
                                 () => _model.bodyProtStandardValue = val),
                             width: double.infinity,
                             height: 40.0,
@@ -1966,11 +1984,14 @@ class _KartDriverScrutinycheckWidgetState
                                     ?.bodyProtectionSerialNumber,
                               ),
                               focusNode: _model.bodyProtSerialNumberFocusNode,
-                              onChanged: (_) => EasyDebounce.debounce(
+                              onChanged: (_) {
+                                markEdited();
+                                EasyDebounce.debounce(
                                 '_model.bodyProtSerialNumberTextController',
                                 Duration(milliseconds: 2000),
                                 () => safeSetState(() {}),
-                              ),
+                              );
+                              },
                               autofocus: false,
                               textInputAction: TextInputAction.next,
                               obscureText: false,
@@ -2026,7 +2047,7 @@ class _KartDriverScrutinycheckWidgetState
                                           _model
                                               .bodyProtSerialNumberTextController
                                               ?.clear();
-                                          safeSetState(() {});
+                                          editState(() {});
                                         },
                                         child: Icon(
                                           Icons.clear,
@@ -2139,6 +2160,9 @@ class _KartDriverScrutinycheckWidgetState
                                                       _model.returnedSignatureCopy,
                                                       value)));
 
+                                      if (_model.psSignature != _model.returnedSignatureCopy) {
+                                        markEdited();
+                                      }
                                       _model.psSignature =
                                           _model.returnedSignatureCopy;
                                       safeSetState(() {});
@@ -2321,6 +2345,7 @@ class _KartDriverScrutinycheckWidgetState
                                                 ),
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 controller: _model
                                                         .scrutineerNameTextController ??=
                                                     TextEditingController(
@@ -2451,6 +2476,7 @@ class _KartDriverScrutinycheckWidgetState
                                                 ),
                                               ),
                                               TextFormField(
+                                                onChanged: (_) => markEdited(),
                                                 controller:
                                                     _model.textController6 ??=
                                                         TextEditingController(
@@ -2594,12 +2620,14 @@ class _KartDriverScrutinycheckWidgetState
                                                 ),
                                                 focusNode: _model
                                                     .remarksTextFieldFocusNode,
-                                                onChanged: (_) =>
-                                                    EasyDebounce.debounce(
+                                                onChanged: (_) {
+                                                  markEdited();
+                                                  EasyDebounce.debounce(
                                                   '_model.remarksTextFieldTextController',
                                                   Duration(milliseconds: 2000),
                                                   () => safeSetState(() {}),
-                                                ),
+                                                );
+                                                },
                                                 obscureText: false,
                                                 decoration: InputDecoration(
                                                   hintText: 'Any remarks...',
@@ -2667,7 +2695,7 @@ class _KartDriverScrutinycheckWidgetState
                                                             _model
                                                                 .remarksTextFieldTextController
                                                                 ?.clear();
-                                                            safeSetState(() {});
+                                                            editState(() {});
                                                           },
                                                           child: Icon(
                                                             Icons.clear,
@@ -2783,7 +2811,7 @@ class _KartDriverScrutinycheckWidgetState
                                                               kartDriverScrutinycheckDriverScrutinyRow?.passed ?? false,
                                                           onChanged:
                                                               (newValue) async {
-                                                            safeSetState(() =>
+                                                            editState(() =>
                                                                 _model.workSwitchListTileValue =
                                                                     newValue);
                                                           },
@@ -3371,10 +3399,10 @@ class _KartDriverScrutinycheckWidgetState
                         child: custom_widgets.BackButtonOverrider(
                           width: 1.0,
                           height: 1.0,
-                          // Back / iOS swipe-back pops like the arrow; onBack runs
-                          // only when there is no page below (opened by URL).
-                          canPop: Navigator.of(context).canPop(),
-                          onBack: () async {
+                          // Back / iOS swipe-back pops like the arrow; onBack runs when
+                          // there are unsaved changes (asks) or no page below (URL).
+                          canPop: canLeaveFreely,
+                          onBack: () => leavePage(ifNoPageBelow: () {
                             if (currentUserDocument?.role == UserRole.Driver) {
                               context.goNamed(
                                 UserHomePageWidget.routeName,
@@ -3388,7 +3416,7 @@ class _KartDriverScrutinycheckWidgetState
                             } else {
                               context.safePop();
                             }
-                          },
+                          }),
                         ),
                       ),
                     ]
@@ -3401,6 +3429,7 @@ class _KartDriverScrutinycheckWidgetState
               ),
             ),
           ),
+        ),
         );
       },
     );

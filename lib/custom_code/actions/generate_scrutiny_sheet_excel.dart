@@ -13,10 +13,11 @@ import 'package:flutter/material.dart' hide RepeatMode;
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 
 // -----------------------------------------------------------------------------
-// generateScrutinySheetExcel  —  VERSION x2
+// generateScrutinySheetExcel  —  VERSION x3
 //
 // Builds the same 2-page "PRE - Event Scrutiny Check Sheet" as the PDF action,
-// as an Excel file (.xlsx) for ONE event registration: same layout, banner,
+// as an Excel file (.xlsx) for ONE event registration: same layout (F4 or
+// Touring template, scrutiny_sheet_spec.dart), banner,
 // signatures and data. Web: the file downloads. Android/iOS: the share sheet
 // opens (Save to Files, Drive, Excel, WhatsApp ...).
 //
@@ -46,11 +47,12 @@ import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart' as pp;
 import 'package:share_plus/share_plus.dart' as sp;
 
+import '/custom_code/scrutiny_sheet_spec.dart';
 import '/flutter_flow/uploaded_file.dart';
 
 Future<FFUploadedFile?> generateScrutinySheetExcel(
     String registrationId) async {
-  debugPrint('Scrutiny Excel: running version x2');
+  debugPrint('Scrutiny Excel: running version x3');
   try {
     // ---------------------------------------------------------------- data --
     final reg = await _xlFetchOne('event_registrations', 'id', registrationId);
@@ -69,11 +71,15 @@ Future<FFUploadedFile?> generateScrutinySheetExcel(
           ? _xlFetchOne('driver_scrutiny', 'id', reg['driverScrutiny_id'])
           : _xlFetchOne('driver_scrutiny', 'registration_id', registrationId),
       _xlFetchOne('app_users', 'id', reg['driver_id']),
+      _xlCategoryRow(reg['event_id'], reg['category']),
     ]);
     final event = fetched[0] ?? <String, dynamic>{};
     final kart = fetched[1] ?? <String, dynamic>{};
     final suit = fetched[2] ?? <String, dynamic>{};
     final driver = fetched[3] ?? <String, dynamic>{};
+    final layout =
+        scrutinySheetLayoutFor(_xs((fetched[4] ?? const {})['category_type']));
+    final spec = scrutinySheetSpec(layout);
 
     // -------------------------------------------------------------- images --
     final images = await Future.wait<_XlPng?>([
@@ -86,13 +92,7 @@ Future<FFUploadedFile?> generateScrutinySheetExcel(
     final driverSign = images[2];
 
     // ------------------------------------------------------ derived values --
-    String homologation = '';
-    String makeModel = _xs(kart['chassis_make']);
-    final m = RegExp(r'^\s*(\d{4,8})\s+(.+)$').firstMatch(makeModel);
-    if (m != null) {
-      homologation = m.group(1)!;
-      makeModel = m.group(2)!.trim();
-    }
+    var (homologation, makeModel) = splitHomologation(_xs(kart['chassis_make']));
     if (makeModel.isEmpty) makeModel = _xs(reg['vehicleModel']);
 
     final ballast = _xb(kart['ballast_available'])
@@ -102,33 +102,11 @@ Future<FFUploadedFile?> generateScrutinySheetExcel(
     String cc = _xs(kart['exhaust_Rotax_No']);
     if (cc.isNotEmpty && RegExp(r'^[\d.]+$').hasMatch(cc)) cc = '$cc cc';
 
-    const chkCols = [
-      'chk_chassis',
-      'chk_axle',
-      'chk_wheels',
-      'chk_steering',
-      'chk_seat_fitment',
-      'chk_bodyworks',
-      'chk_bumper_front_fairing',
-      'chk_exhaust',
-      'chk_carburetor',
-      'chk_battery',
-      'chk_kill_switch',
-      'chk_racing_nos',
-      'chk_fuel_lines',
-      'chk_transponder',
-      'chk_chain_guard',
-      'chk_ballast_fix',
-      'chk_seat_mount',
-      'chk_18',
-      'chk_19',
-      'chk_20',
-      'chk_21',
-      'chk_22',
-    ];
     final vehiclePassed = _xb(kart['passed']);
-    final ticks = List<bool>.generate(
-        24, (i) => i < 22 && (vehiclePassed || _xb(kart[chkCols[i]])));
+    final leftTicks =
+        scrutinySheetTicks(spec.left, passed: vehiclePassed);
+    final rightTicks =
+        scrutinySheetTicks(spec.right, passed: vehiclePassed);
 
     final entryNo = _xs(reg['entry_number']);
     final category = _xs(reg['category']);
@@ -142,7 +120,10 @@ Future<FFUploadedFile?> generateScrutinySheetExcel(
     final fileName = '$baseName.xlsx';
 
     // ------------------------------------------------------------- page 1 --
-    final s = _XlSheet();
+    // Rows after the check list move with its length (Touring 12 rows = the
+    // template's row numbers; F4 10 rows = 2 rows earlier).
+    final s = _XlSheet(spec.checkRows);
+    int r(int touringRow) => s.row(touringRow);
     s.put('A1:L1', _xBlank);
     s.put('A2:I2', _xEventTitle, text: _xs(event['event_name']));
     s.put('J2:K2', _xHdr, text: 'Round');
@@ -172,7 +153,7 @@ Future<FFUploadedFile?> generateScrutinySheetExcel(
       [
         'Cubic Capacity',
         cc,
-        'Turbo/Restrictor Seal No',
+        spec.thirdRightLabel,
         _xs(kart['spare_engine_number'])
       ],
       [
@@ -204,32 +185,40 @@ Future<FFUploadedFile?> generateScrutinySheetExcel(
     s.put('H16:J16', _xHdr, text: 'Chief Scrutineer checks');
     s.put('K16', _xHdr, text: 'OK');
     s.put('L16', _xHdr, text: 'Not OK');
-    for (var i = 0; i < 12; i++) {
-      final r = 17 + i;
-      s.put('A$r', _xSno, text: '${i + 1}');
-      s.put('B$r:D$r', _xItem, text: _xlLeftItems[i]);
-      s.put('E$r', _xTick, text: ticks[i] ? '✓' : null);
-      s.put('F$r', _xBlank);
-      s.put('G$r', _xSno, text: '${i + 13}');
-      s.put('H$r:J$r', _xItem, text: _xlRightItems[i]);
-      s.put('K$r', _xTick, text: ticks[i + 12] ? '✓' : null);
-      s.put('L$r', _xBlank);
+    for (var i = 0; i < spec.checkRows; i++) {
+      final row = 17 + i;
+      s.put('A$row', _xSno, text: spec.left[i] == null ? null : '${i + 1}');
+      s.put('B$row:D$row', _xItem, text: spec.left[i]?.label);
+      s.put('E$row', _xTick, text: leftTicks[i] ? '✓' : null);
+      s.put('F$row', _xBlank);
+      s.put('G$row', _xSno,
+          text: spec.right[i] == null ? null : '${i + spec.rightStartNumber}');
+      s.put('H$row:J$row', _xItem, text: spec.right[i]?.label);
+      s.put('K$row', _xTick, text: rightTicks[i] ? '✓' : null);
+      s.put('L$row', _xBlank);
     }
-    s.put('A29:L29', _xBlank);
-    s.put('A30:L30', _xLblC, text: 'Comments/Remarks');
-    s.put('A31:L31', _xRemarks, text: _xs(kart['remarks']));
-    s.put('A32:D32', _xBlank);
-    s.put('E32:H32', _xBlank);
-    s.put('I32:L32', _xSigName, text: _xs(kart['scrutinised_by']));
-    s.put('A33:D33', _xLblC, text: 'Competitor Signature');
-    s.put('E33:H33', _xLblC, text: 'Chief Scrutineer Signature');
-    s.put('I33:L33', _xLblC, text: 'Scrutineer Signature');
-    s.put('A34:L34', _xPto, text: 'PTO');
+    s.put('A${r(29)}:L${r(29)}', _xBlank);
+    s.put('A${r(30)}:L${r(30)}', _xLblC, text: 'Comments/Remarks');
+    s.put('A${r(31)}:L${r(31)}', _xRemarks, text: _xs(kart['remarks']));
+    // Touring: Competitor | Chief Scrutineer | Scrutineer;
+    // F4: Competitor | Scrutineer | Chief Scrutineer.
+    final mid = spec.scrutineerSignatureInMiddle;
+    s.put('A${r(32)}:D${r(32)}', _xBlank);
+    s.put('E${r(32)}:H${r(32)}', mid ? _xSigName : _xBlank,
+        text: mid ? _xs(kart['scrutinised_by']) : null);
+    s.put('I${r(32)}:L${r(32)}', mid ? _xBlank : _xSigName,
+        text: mid ? null : _xs(kart['scrutinised_by']));
+    s.put('A${r(33)}:D${r(33)}', _xLblC, text: 'Competitor Signature');
+    s.put('E${r(33)}:H${r(33)}', _xLblC,
+        text: mid ? 'Scrutineer Signature' : 'Chief Scrutineer Signature');
+    s.put('I${r(33)}:L${r(33)}', _xLblC,
+        text: mid ? 'Chief Scrutineer Signature' : 'Scrutineer Signature');
+    s.put('A${r(34)}:L${r(34)}', _xPto, text: 'PTO');
 
     // ------------------------------------------------------------- page 2 --
-    s.put('A35:L35', _xBlank);
-    s.put('A36:L36', _xBlank);
-    s.put('A37:L37', _xTitle, text: 'Safety Gears & Safety Equipments');
+    s.put('A${r(35)}:L${r(35)}', _xBlank);
+    s.put('A${r(36)}:L${r(36)}', _xBlank);
+    s.put('A${r(37)}:L${r(37)}', _xTitle, text: 'Safety Gears & Safety Equipments');
     String? opt(dynamic v) => _xs(v).isEmpty ? null : _xs(v);
     final gear = <List<dynamic>>[
       [
@@ -274,34 +263,35 @@ Future<FFUploadedFile?> generateScrutinySheetExcel(
       ],
     ];
     for (var i = 0; i < gear.length; i++) {
-      final r = 38 + i;
+      final row = r(38 + i);
       final g = gear[i];
-      s.put('A$r:B$r', _xBig, text: g[0] as String);
-      s.put('C$r:F$r', _xRich,
+      s.put('A$row:B$row', _xBig, text: g[0] as String);
+      s.put('C$row:F$row', _xRich,
           rich: _xlGearRuns(g[1] as String, g[2] as String?));
-      s.put('G$r:H$r', _xBig, text: g[3] as String);
-      s.put('I$r:L$r', _xRich,
+      s.put('G$row:H$row', _xBig, text: g[3] as String);
+      s.put('I$row:L$row', _xRich,
           rich: _xlGearRuns(g[4] as String, g[5] as String?));
     }
-    s.put('A43:L43', _xBlank);
-    s.put('A44:L44', _xLblC, text: 'Comments/Remarks');
-    s.put('A45:L45', _xRemarks, text: _xs(suit['remarks']));
-    s.put('A46:F46', _xValC, text: _xs(suit['scrutinised_by']));
-    s.put('G46:L46', _xBlank);
-    s.put('A47:F47', _xLblC, text: 'Scrutineer Signature');
-    s.put('G47:L47', _xLblC, text: 'Competitor Signature');
-    s.put('A48:F48', _xBlank);
-    s.put('G48:L48', _xBlank);
-    s.put('A49:F49', _xLblC, text: 'Chief Scrutineer Signature');
-    s.put('G49:L49', _xLblC, text: 'Technical Delegate Signature');
+    s.put('A${r(43)}:L${r(43)}', _xBlank);
+    s.put('A${r(44)}:L${r(44)}', _xLblC, text: 'Comments/Remarks');
+    s.put('A${r(45)}:L${r(45)}', _xRemarks, text: _xs(suit['remarks']));
+    s.put('A${r(46)}:F${r(46)}', _xValC, text: _xs(suit['scrutinised_by']));
+    s.put('G${r(46)}:L${r(46)}', _xBlank);
+    s.put('A${r(47)}:F${r(47)}', _xLblC, text: 'Scrutineer Signature');
+    s.put('G${r(47)}:L${r(47)}', _xLblC, text: 'Competitor Signature');
+    s.put('A${r(48)}:F${r(48)}', _xBlank);
+    s.put('G${r(48)}:L${r(48)}', _xBlank);
+    s.put('A${r(49)}:F${r(49)}', _xLblC, text: 'Chief Scrutineer Signature');
+    s.put('G${r(49)}:L${r(49)}', _xLblC, text: 'Technical Delegate Signature');
 
     // ------------------------------------------------------------- images --
-    final d = _XlDrawing();
+    final d = _XlDrawing(s.height);
     d.place(banner, 0, 11, 1, 0);
-    d.place(banner, 0, 11, 35, 0);
-    d.place(driverSign, 0, 3, 32, 0); // page 1 competitor
-    d.place(vehicleScrutineerSign, 8, 11, 32, 14); // page 1 scrutineer
-    d.place(driverSign, 6, 11, 46, 0); // page 2 competitor
+    d.place(banner, 0, 11, r(35), 0);
+    d.place(driverSign, 0, 3, r(32), 0); // page 1 competitor
+    d.place(vehicleScrutineerSign, mid ? 4 : 8, mid ? 7 : 11, r(32),
+        14); // page 1 scrutineer
+    d.place(driverSign, 6, 11, r(46), 0); // page 2 competitor
 
     final bytes = _xlZip(s, d);
 
@@ -339,36 +329,6 @@ Future<FFUploadedFile?> generateScrutinySheetExcel(
 const _xlMime =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-const _xlLeftItems = [
-  'Competition No sticker',
-  'Competitor name sticker',
-  'Advertisement sticker',
-  'Emergency cut off sticker',
-  'Rear view mirror',
-  'Wind screen wash & wipe',
-  'Starter',
-  'Circuit breaker',
-  'Towing Eye & Arrow marking',
-  'Driver door openable IN & OUT',
-  'Window glass safety film',
-  'Wind screen lamination',
-];
-
-const _xlRightItems = [
-  'Seat fixing',
-  'Seat belt fixing & condition',
-  'Rollcage construction',
-  'Roll bar padding',
-  'Fire extinguisher fixing & validity',
-  'Ballast fixing',
-  'Fuel hose & clips',
-  'Battery fixing is it secure',
-  'Fire wall & Bulk head',
-  'Oil catch can',
-  '',
-  '',
-];
-
 // Cell style ids (index into cellXfs in _xlStyles).
 const _xBlank = 1,
     _xLbl = 2,
@@ -388,7 +348,7 @@ const _xBlank = 1,
     _xRich = 16,
     _xSno = 17;
 
-// Column widths (A..L) and row heights (1..49) copied from the template.
+// Column widths (A..L) and row heights (Touring rows 1..49) from the template.
 const _xlColWidths = [
   5.77734375,
   12.33203125,
@@ -447,6 +407,19 @@ double _xlRowHeight(int r) {
 const _xlLetters = 'ABCDEFGHIJKL';
 
 String _xs(dynamic v) => v == null ? '' : v.toString().trim();
+
+/// The registration's `event_categories` row (for `category_type`).
+Future<Map<String, dynamic>?> _xlCategoryRow(
+    dynamic eventId, dynamic category) async {
+  if (_xs(eventId).isEmpty || _xs(category).isEmpty) return null;
+  final rows = await SupaFlow.client
+      .from('event_categories')
+      .select('category_type')
+      .eq('event_id', eventId)
+      .eq('category_name', category)
+      .limit(1);
+  return rows.isEmpty ? null : Map<String, dynamic>.from(rows.first);
+}
 
 bool _xb(dynamic v) => v == true || _xs(v).toLowerCase() == 'true';
 
@@ -547,8 +520,27 @@ class _XlCell {
 }
 
 class _XlSheet {
+  _XlSheet(this.checkRows);
+
+  /// Check-list rows (from row 17); the Touring template has 12.
+  final int checkRows;
   final Map<String, _XlCell> cells = {};
   final List<String> merges = [];
+
+  /// Row of the Touring template's row [touringRow] (after the check list,
+  /// rows move with its length).
+  int row(int touringRow) =>
+      touringRow <= 28 ? touringRow : touringRow + checkRows - 12;
+
+  int get lastRow => row(49);
+
+  /// Last row of page 1 (page break after it).
+  int get breakRow => row(34);
+
+  double height(int r) {
+    if (r >= 17 && r < 17 + checkRows) return _xlRowHeight(17);
+    return _xlRowHeight(r < 17 ? r : r - checkRows + 12);
+  }
 
   void put(String ref, int style, {String? text, List<_XlRun>? rich}) {
     final parts = ref.split(':');
@@ -573,8 +565,8 @@ class _XlSheet {
 
   String sheetData() {
     final out = StringBuffer();
-    for (var r = 1; r <= 49; r++) {
-      out.write('<row r="$r" ht="${_xlRowHeight(r)}" customHeight="1">');
+    for (var r = 1; r <= lastRow; r++) {
+      out.write('<row r="$r" ht="${height(r)}" customHeight="1">');
       for (var c = 0; c < 12; c++) {
         final cell = cells['$r:$c'] ?? const _XlCell(_xBlank, null);
         final ref = '${_xlLetters[c]}$r';
@@ -599,6 +591,9 @@ class _XlAnchor {
 
 /// Places images centred inside a box of merged cells (one row high).
 class _XlDrawing {
+  _XlDrawing(this.rowHeight);
+
+  final double Function(int row) rowHeight;
   final List<_XlPng> media = [];
   final List<_XlAnchor> anchors = [];
 
@@ -611,7 +606,7 @@ class _XlDrawing {
     final rid = media.indexOf(png) + 1;
     final cpx = _xlColWidths.map(_colPx).toList();
     final boxW = cpx.sublist(c1, c2 + 1).fold<int>(0, (a, b) => a + b);
-    final boxH = _xlRowHeight(row) * 96 / 72;
+    final boxH = rowHeight(row) * 96 / 72;
     final availW = boxW - 10;
     final availH = boxH - 8 - reserveBottom;
     final scaleW = availW / png.width;
@@ -680,7 +675,7 @@ Uint8List _xlZip(_XlSheet s, _XlDrawing d) {
   final sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:L49"/>'
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:L${s.lastRow}"/>'
       '<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
       '<sheetFormatPr defaultRowHeight="15"/>'
       '<cols>$cols</cols><sheetData>${s.sheetData()}</sheetData>'
@@ -688,7 +683,7 @@ Uint8List _xlZip(_XlSheet s, _XlDrawing d) {
       '<printOptions horizontalCentered="1"/>'
       '<pageMargins left="0.2" right="0.2" top="0.2" bottom="0.2" header="0" footer="0"/>'
       '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="2"/>'
-      '<rowBreaks count="1" manualBreakCount="1"><brk id="34" max="16383" man="1"/></rowBreaks>'
+      '<rowBreaks count="1" manualBreakCount="1"><brk id="${s.breakRow}" max="16383" man="1"/></rowBreaks>'
       '${hasImages ? '<drawing r:id="rId1"/>' : ''}</worksheet>';
 
   final contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -707,12 +702,12 @@ Uint8List _xlZip(_XlSheet s, _XlDrawing d) {
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
       '</Relationships>';
 
-  const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  final workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
       '<sheets><sheet name="Scrutiny" sheetId="1" r:id="rId1"/></sheets>'
       '<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'
-      "'Scrutiny'!\$A\$1:\$L\$49</definedName></definedNames>"
+      "'Scrutiny'!\$A\$1:\$L\$${s.lastRow}</definedName></definedNames>"
       '</workbook>';
 
   const workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'

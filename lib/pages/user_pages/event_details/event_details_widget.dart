@@ -1,4 +1,6 @@
 import '/backend/supabase/supabase.dart';
+import '/components/app_empty_state.dart';
+import '/components/event_cover_image.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
@@ -89,6 +91,19 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
           final containerEventsRow = containerEventsRowList.isNotEmpty
               ? containerEventsRowList.first
               : null;
+          // Event not found (deleted, or the lookup failed): a message instead
+          // of a null crash further down.
+          if (containerEventsRow == null) {
+            return Container(
+              color: FlutterFlowTheme.of(context).secondaryBackground,
+              padding: const EdgeInsets.all(24.0),
+              child: const AppEmptyState(
+                icon: Icons.event_busy_rounded,
+                title: 'Event not available',
+                message: 'This event could not be loaded. Please try again later.',
+              ),
+            );
+          }
 
           return Container(
             decoration: BoxDecoration(
@@ -125,7 +140,7 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
                               child: SelectionArea(
                                   child: Text(
                                 valueOrDefault<String>(
-                                  containerEventsRow?.eventName,
+                                  containerEventsRow.eventName,
                                   'Event Name',
                                 ),
                                 textAlign: TextAlign.center,
@@ -157,10 +172,8 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
                                   5.0, 0.0, 5.0, 0.0),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(8.0),
-                                child: Image.network(
-                                  getCORSProxyUrl(
-                                    containerEventsRow!.eventCoverImage!,
-                                  ),
+                                child: EventCoverImage(
+                                  url: containerEventsRow.eventCoverImage,
                                   width: MediaQuery.sizeOf(context).width * 1.0,
                                   height: 180.0,
                                   fit: BoxFit.fill,

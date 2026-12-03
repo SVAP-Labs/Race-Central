@@ -15,6 +15,16 @@ Called from the hub `with_a_drop_page_widget.dart` ~L340/346 with ONLY `registra
 Touring layout for every category (no `category_type` lookup).
 
 ---
+## 2026-12-03 — user templates (CONFIRMED, supersede the per-type plans below)
+- F4 sheet = "4W Racing LGB 1300 & LGB F4 Scrutiny Check Sheet 2026 (AK).xlsx" for every `f4` category,
+  any organiser. Touring sheet = "4W Racing Touring Cars Scrutiny Check Sheet 2026 (AK).xlsx" for
+  `touring` + Levitas, any organiser; 2W + karting templates come later (until then: Touring sheet).
+- Built in `lib/custom_code/scrutiny_sheet_spec.dart` (items, columns, signature order).
+- User 2026-12-03: header = category NAME (no category boxes); check items ticked ONLY when
+  `passed` (scrutiny OK), none otherwise (replaces rule 2's per-item fallback).
+- Answered: Q1 split homologation no / make; Q2 Levitas uses Touring (turbo seal row as Touring); Q3
+  no type → Touring; Q5 fixed (items read by form column); Q6 template headers kept.
+
 # SC2 — Scrutiny sheet per JK category type (user 2026-11-30)
 Karting sheet = separate later work point (not specified here).
 

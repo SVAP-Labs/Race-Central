@@ -24,10 +24,23 @@ void main() {
     test('no late-fee date: entry fee', () {
       expect(fee(DateTime(2030), null), '17,700');
     });
+    test('late period without a late fee: entry fee (user 2026-12-04)', () {
+      for (final late in [null, '', '  ']) {
+        expect(
+            iameEntryFee(
+                entryFee: '17,700',
+                lateEntryFee: late,
+                now: DateTime(2026, 12, 21),
+                lateFeeDate: lateDate),
+            '17,700',
+            reason: '$late');
+      }
+    });
   });
 
   group('iameTotalPayable', () {
-    test('Winter Cup early total = 29,200 (the value saved before the fix)', () {
+    test('Winter Cup early total = 29,200 (the value saved before the fix)',
+        () {
       expect(
         iameTotalPayable(
             entryOrLateFee: '17,700', tyreFee: '7,500', fuelFee: '4,000'),
@@ -68,8 +81,8 @@ void main() {
           (code: '+1', number: '345-555-0100'));
     });
     test('no dash: whole value is the number, code +91', () {
-      expect(splitStoredPhone('9876543210'),
-          (code: '+91', number: '9876543210'));
+      expect(
+          splitStoredPhone('9876543210'), (code: '+91', number: '9876543210'));
     });
     test('empty or null: +91 and empty number', () {
       expect(splitStoredPhone(null), (code: '+91', number: ''));

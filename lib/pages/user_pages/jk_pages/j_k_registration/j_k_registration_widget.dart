@@ -518,7 +518,7 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(8.0),
-                            child: Image.network(
+                            child: (_model.psBannerImage ?? '').isEmpty ? const SizedBox.shrink() : Image.network(
                               getCORSProxyUrl(
                                 _model.psBannerImage!,
                               ),

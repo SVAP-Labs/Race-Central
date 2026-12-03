@@ -12,6 +12,7 @@ import '/flutter_flow/form_field_controller.dart';
 import '/index.dart';
 import 'package:styled_divider/styled_divider.dart';
 import 'package:easy_debounce/easy_debounce.dart';
+import '/pages/user_pages/event_registration_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -237,7 +238,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
             backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
             appBar: AppBar(
               backgroundColor: colorFromCssString(
-                widget.eventpColour!,
+                widget.eventpColour ?? '',
                 defaultColor: FlutterFlowTheme.of(context).secondaryBackground,
               ),
               automaticallyImplyLeading: false,
@@ -252,7 +253,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                 child: Icon(
                   Icons.arrow_back,
                   color: colorFromCssString(
-                    widget.eventpText!,
+                    widget.eventpText ?? '',
                     defaultColor: Colors.black,
                   ),
                   size: 24.0,
@@ -268,7 +269,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                         FlutterFlowTheme.of(context).headlineMedium.fontStyle,
                   ),
                   color: colorFromCssString(
-                    widget.eventpText!,
+                    widget.eventpText ?? '',
                     defaultColor: Colors.black,
                   ),
                   fontSize: 22.0,
@@ -333,7 +334,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(8.0),
-                            child: Image.network(
+                            child: (_model.psBannerImage ?? '').isEmpty ? const SizedBox.shrink() : Image.network(
                               getCORSProxyUrl(
                                 _model.psBannerImage!,
                               ),
@@ -1571,7 +1572,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                               iconPadding: EdgeInsetsDirectional
                                                   .fromSTEB(0.0, 0.0, 0.0, 0.0),
                                               color: colorFromCssString(
-                                                widget.eventpColour!,
+                                                widget.eventpColour ?? '',
                                                 defaultColor:
                                                     FlutterFlowTheme.of(context)
                                                         .secondaryBackground,
@@ -1594,7 +1595,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               .fontStyle,
                                                     ),
                                                     color: colorFromCssString(
-                                                      widget.eventpText!,
+                                                      widget.eventpText ?? '',
                                                       defaultColor:
                                                           Colors.black,
                                                     ),
@@ -1762,12 +1763,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 0.0, 0.0),
                                                     iconColor:
                                                         colorFromCssString(
-                                                      widget.eventpText!,
+                                                      widget.eventpText ?? '',
                                                       defaultColor:
                                                           Colors.black,
                                                     ),
                                                     color: colorFromCssString(
-                                                      widget.eventpColour!,
+                                                      widget.eventpColour ?? '',
                                                       defaultColor:
                                                           FlutterFlowTheme.of(
                                                                   context)
@@ -1792,7 +1793,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           ),
                                                           color:
                                                               colorFromCssString(
-                                                            widget.eventpText!,
+                                                            widget.eventpText ?? '',
                                                             defaultColor:
                                                                 Colors.black,
                                                           ),
@@ -2423,7 +2424,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     0.0, 0.0, 0.0, 0.0),
                                             color: colorFromCssString(
-                                              widget.eventpColour!,
+                                              widget.eventpColour ?? '',
                                               defaultColor:
                                                   FlutterFlowTheme.of(context)
                                                       .secondaryBackground,
@@ -2445,7 +2446,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             .fontStyle,
                                                   ),
                                                   color: colorFromCssString(
-                                                    widget.eventpText!,
+                                                    widget.eventpText ?? '',
                                                     defaultColor: Colors.black,
                                                   ),
                                                   letterSpacing: 0.0,
@@ -2606,7 +2607,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           .fromSTEB(0.0, 0.0,
                                                               0.0, 0.0),
                                                   color: colorFromCssString(
-                                                    widget.eventpColour!,
+                                                    widget.eventpColour ?? '',
                                                     defaultColor:
                                                         FlutterFlowTheme.of(
                                                                 context)
@@ -2631,7 +2632,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         ),
                                                         color:
                                                             colorFromCssString(
-                                                          widget.eventpText!,
+                                                          widget.eventpText ?? '',
                                                           defaultColor:
                                                               Colors.black,
                                                         ),
@@ -2770,7 +2771,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   Icon(
                                                     Icons.home_rounded,
                                                     color: colorFromCssString(
-                                                      widget.eventpColour!,
+                                                      widget.eventpColour ?? '',
                                                       defaultColor:
                                                           Colors.black,
                                                     ),
@@ -4299,7 +4300,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     Icons
                                                         .contact_emergency_rounded,
                                                     color: colorFromCssString(
-                                                      widget.eventpColour!,
+                                                      widget.eventpColour ?? '',
                                                       defaultColor:
                                                           Colors.black,
                                                     ),
@@ -5453,7 +5454,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                               EdgeInsetsDirectional.fromSTEB(
                                                   0.0, 0.0, 0.0, 0.0),
                                           color: colorFromCssString(
-                                            widget.eventpColour!,
+                                            widget.eventpColour ?? '',
                                             defaultColor:
                                                 FlutterFlowTheme.of(context)
                                                     .secondaryBackground,
@@ -5475,7 +5476,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           .fontStyle,
                                                 ),
                                                 color: colorFromCssString(
-                                                  widget.eventpText!,
+                                                  widget.eventpText ?? '',
                                                   defaultColor: Colors.black,
                                                 ),
                                                 letterSpacing: 0.0,
@@ -5703,7 +5704,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         .fromSTEB(
                                                             0.0, 0.0, 0.0, 0.0),
                                                 color: colorFromCssString(
-                                                  widget.eventpColour!,
+                                                  widget.eventpColour ?? '',
                                                   defaultColor:
                                                       FlutterFlowTheme.of(
                                                               context)
@@ -5728,7 +5729,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           ),
                                                           color:
                                                               colorFromCssString(
-                                                            widget.eventpText!,
+                                                            widget.eventpText ?? '',
                                                             defaultColor:
                                                                 Colors.black,
                                                           ),
@@ -5789,7 +5790,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                               Icon(
                                                 Icons.groups_3_outlined,
                                                 color: colorFromCssString(
-                                                  widget.eventpColour!,
+                                                  widget.eventpColour ?? '',
                                                   defaultColor: Colors.black,
                                                 ),
                                                 size: 20.0,
@@ -6780,7 +6781,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           .fromSTEB(0.0, 0.0,
                                                               0.0, 0.0),
                                                   color: colorFromCssString(
-                                                    widget.eventpColour!,
+                                                    widget.eventpColour ?? '',
                                                     defaultColor:
                                                         FlutterFlowTheme.of(
                                                                 context)
@@ -6805,7 +6806,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         ),
                                                         color:
                                                             colorFromCssString(
-                                                          widget.eventpText!,
+                                                          widget.eventpText ?? '',
                                                           defaultColor:
                                                               Colors.black,
                                                         ),
@@ -6982,7 +6983,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     0.0),
                                                         color:
                                                             colorFromCssString(
-                                                          widget.eventpColour!,
+                                                          widget.eventpColour ?? '',
                                                           defaultColor:
                                                               FlutterFlowTheme.of(
                                                                       context)
@@ -7007,7 +7008,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   color:
                                                                       colorFromCssString(
                                                                     widget
-                                                                        .eventpText!,
+                                                                        .eventpText ?? '',
                                                                     defaultColor:
                                                                         Colors
                                                                             .black,
@@ -8881,7 +8882,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     buttonSize: 40.0,
                                                     fillColor:
                                                         colorFromCssString(
-                                                      widget.eventpColour!,
+                                                      widget.eventpColour ?? '',
                                                       defaultColor:
                                                           FlutterFlowTheme.of(
                                                                   context)
@@ -8890,7 +8891,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     icon: Icon(
                                                       Icons.calendar_month,
                                                       color: colorFromCssString(
-                                                        widget.eventpText!,
+                                                        widget.eventpText ?? '',
                                                         defaultColor:
                                                             Colors.black,
                                                       ),
@@ -9212,13 +9213,10 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     children: [
                                                       FlutterFlowRadioButton(
                                                         options: [
-                                                          rowEventCategoriesRow!
-                                                              .entryFee!
+                                                          mecoFeeOrZero(rowEventCategoriesRow?.entryFee)
                                                         ].toList(),
                                                         onChanged:
-                                                            (getCurrentTimestamp >=
-                                                                    widget
-                                                                        .lateFeeDate!)
+                                                            lateFeeApplies(widget.lateFeeDate, getCurrentTimestamp)
                                                                 ? null
                                                                 : (val) =>
                                                                     safeSetState(
@@ -9312,13 +9310,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       ),
                                                       FlutterFlowRadioButton(
                                                         options: [
-                                                          rowEventCategoriesRow
-                                                              .lateEntryFee!
+                                                          mecoFeeOrZero(lateOrEntryFee(rowEventCategoriesRow?.lateEntryFee,
+                                                              rowEventCategoriesRow?.entryFee))
                                                         ].toList(),
                                                         onChanged:
-                                                            (getCurrentTimestamp <
-                                                                    widget
-                                                                        .lateFeeDate!)
+                                                            !lateFeeApplies(widget.lateFeeDate, getCurrentTimestamp)
                                                                 ? null
                                                                 : (val) =>
                                                                     safeSetState(
@@ -9677,11 +9673,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     0.0, 0.0, 0.0, 0.0),
                                             iconColor: colorFromCssString(
-                                              widget.eventpText!,
+                                              widget.eventpText ?? '',
                                               defaultColor: Colors.black,
                                             ),
                                             color: colorFromCssString(
-                                              widget.eventpColour!,
+                                              widget.eventpColour ?? '',
                                               defaultColor:
                                                   FlutterFlowTheme.of(context)
                                                       .secondaryBackground,
@@ -9703,7 +9699,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             .fontStyle,
                                                   ),
                                                   color: colorFromCssString(
-                                                    widget.eventpText!,
+                                                    widget.eventpText ?? '',
                                                     defaultColor: Colors.black,
                                                   ),
                                                   letterSpacing: 0.0,
@@ -9887,9 +9883,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .feeUTRTextFieldTextController
                                                                   .text,
                                                           'payment_amount':
-                                                              getCurrentTimestamp >=
-                                                                      widget
-                                                                          .lateFeeDate!
+                                                              lateFeeApplies(widget.lateFeeDate, getCurrentTimestamp)
                                                                   ? _model
                                                                       .latefeeRadioButtonValue
                                                                   : _model
@@ -9974,11 +9968,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           .fromSTEB(0.0, 0.0,
                                                               0.0, 0.0),
                                                   iconColor: colorFromCssString(
-                                                    widget.eventpText!,
+                                                    widget.eventpText ?? '',
                                                     defaultColor: Colors.black,
                                                   ),
                                                   color: colorFromCssString(
-                                                    widget.eventpColour!,
+                                                    widget.eventpColour ?? '',
                                                     defaultColor:
                                                         FlutterFlowTheme.of(
                                                                 context)
@@ -10003,7 +9997,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         ),
                                                         color:
                                                             colorFromCssString(
-                                                          widget.eventpText!,
+                                                          widget.eventpText ?? '',
                                                           defaultColor:
                                                               Colors.black,
                                                         ),
@@ -10928,8 +10922,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                 ),
                                               FlutterFlowRadioButton(
                                                 options: [
-                                                  containerEventCategoriesRow!
-                                                      .tyreFee!
+                                                  mecoFeeOrZero(containerEventCategoriesRow?.tyreFee)
                                                 ].toList(),
                                                 onChanged: (val) =>
                                                     safeSetState(() {}),
@@ -11349,7 +11342,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     buttonSize: 40.0,
                                                     fillColor:
                                                         colorFromCssString(
-                                                      widget.eventpColour!,
+                                                      widget.eventpColour ?? '',
                                                       defaultColor:
                                                           FlutterFlowTheme.of(
                                                                   context)
@@ -11358,7 +11351,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     icon: Icon(
                                                       Icons.calendar_month,
                                                       color: colorFromCssString(
-                                                        widget.eventpText!,
+                                                        widget.eventpText ?? '',
                                                         defaultColor:
                                                             Colors.black,
                                                       ),
@@ -11932,11 +11925,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     0.0, 0.0, 0.0, 0.0),
                                             iconColor: colorFromCssString(
-                                              widget.eventpText!,
+                                              widget.eventpText ?? '',
                                               defaultColor: Colors.black,
                                             ),
                                             color: colorFromCssString(
-                                              widget.eventpColour!,
+                                              widget.eventpColour ?? '',
                                               defaultColor:
                                                   FlutterFlowTheme.of(context)
                                                       .secondaryBackground,
@@ -11958,7 +11951,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             .fontStyle,
                                                   ),
                                                   color: colorFromCssString(
-                                                    widget.eventpText!,
+                                                    widget.eventpText ?? '',
                                                     defaultColor: Colors.black,
                                                   ),
                                                   letterSpacing: 0.0,
@@ -12104,11 +12097,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                               iconPadding: EdgeInsetsDirectional
                                                   .fromSTEB(0.0, 0.0, 0.0, 0.0),
                                               iconColor: colorFromCssString(
-                                                widget.eventpText!,
+                                                widget.eventpText ?? '',
                                                 defaultColor: Colors.black,
                                               ),
                                               color: colorFromCssString(
-                                                widget.eventpColour!,
+                                                widget.eventpColour ?? '',
                                                 defaultColor:
                                                     FlutterFlowTheme.of(context)
                                                         .secondaryBackground,
@@ -12131,7 +12124,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               .fontStyle,
                                                     ),
                                                     color: colorFromCssString(
-                                                      widget.eventpText!,
+                                                      widget.eventpText ?? '',
                                                       defaultColor:
                                                           Colors.black,
                                                     ),

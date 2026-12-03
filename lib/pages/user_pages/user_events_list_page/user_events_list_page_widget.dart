@@ -15,6 +15,7 @@ import '/pages/user_pages/iame_pages/iame_event_registration/iame_event_registra
 import '/pages/user_pages/jk_pages/j_k_registration_component/j_k_registration_component_widget.dart';
 import '/pages/user_pages/meco_pages/event_registration_component/event_registration_component_widget.dart';
 import '/index.dart';
+import '/pages/user_pages/event_registration_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -495,6 +496,11 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                 FFButtonWidget(
                                                                   onPressed:
                                                                       () async {
+                                                                    if (!eventReadyForRegistration(upComingEventsItem)) {
+                                                                      showAppMessage(context, kEventNotReadyMessage,
+                                                                          type: AppMessageType.info);
+                                                                      return;
+                                                                    }
                                                                     await showModalBottomSheet(
                                                                       isScrollControlled:
                                                                           true,
@@ -521,10 +527,10 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                               child: Container(
                                                                                 height: MediaQuery.sizeOf(context).height * 0.65,
                                                                                 child: EventDetailsWidget(
-                                                                                  pEventUD: upComingEventsItem.eventUid!,
-                                                                                  pChmpshipID: upComingEventsItem.eventChampionship!,
-                                                                                  eventpColour: upComingEventsItem.eventPColour!,
-                                                                                  eventpText: upComingEventsItem.eventPText!,
+                                                                                  pEventUD: upComingEventsItem.eventUid,
+                                                                                  pChmpshipID: upComingEventsItem.eventChampionship,
+                                                                                  eventpColour: upComingEventsItem.eventPColour,
+                                                                                  eventpText: upComingEventsItem.eventPText,
                                                                                 ),
                                                                               ),
                                                                             ),
@@ -610,10 +616,15 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                   FFButtonWidget(
                                                                     onPressed:
                                                                         () async {
+                                                                      if (!eventReadyForRegistration(upComingEventsItem)) {
+                                                                        showAppMessage(context, kEventNotReadyMessage,
+                                                                            type: AppMessageType.info);
+                                                                        return;
+                                                                      }
                                                                       FFAppState()
                                                                               .userChoosenEvent =
                                                                           upComingEventsItem
-                                                                              .eventUid!;
+                                                                              .eventUid ?? '';
                                                                       safeSetState(
                                                                           () {});
                                                                       if (upComingEventsItem
@@ -639,13 +650,13 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                                 child: Padding(
                                                                                   padding: MediaQuery.viewInsetsOf(context),
                                                                                   child: IameEventRegistrationWidget(
-                                                                                    pEventUD: upComingEventsItem.eventUid!,
-                                                                                    pChmpshipID: upComingEventsItem.eventChampionship!,
-                                                                                    pBanner: upComingEventsItem.eventBanner!,
-                                                                                    pLateFeeDate: upComingEventsItem.evenLateFeeDate!,
-                                                                                    eventpColour: upComingEventsItem.eventPColour!,
-                                                                                    eventpText: upComingEventsItem.eventPText!,
-                                                                                    eventPayQR: upComingEventsItem.paymentQR!,
+                                                                                    pEventUD: upComingEventsItem.eventUid,
+                                                                                    pChmpshipID: upComingEventsItem.eventChampionship,
+                                                                                    pBanner: upComingEventsItem.eventBanner,
+                                                                                    pLateFeeDate: upComingEventsItem.evenLateFeeDate,
+                                                                                    eventpColour: upComingEventsItem.eventPColour,
+                                                                                    eventpText: upComingEventsItem.eventPText,
+                                                                                    eventPayQR: upComingEventsItem.paymentQR,
                                                                                   ),
                                                                                 ),
                                                                               ),
@@ -676,12 +687,12 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                                 child: Padding(
                                                                                   padding: MediaQuery.viewInsetsOf(context),
                                                                                   child: EventRegistrationComponentWidget(
-                                                                                    pEventUD: upComingEventsItem.eventUid!,
-                                                                                    pChmpshipID: upComingEventsItem.eventChampionship!,
-                                                                                    pBanner: upComingEventsItem.eventBanner!,
-                                                                                    pLateFeeDate: upComingEventsItem.evenLateFeeDate!,
-                                                                                    eventpColour: upComingEventsItem.eventPColour!,
-                                                                                    eventpText: upComingEventsItem.eventPText!,
+                                                                                    pEventUD: upComingEventsItem.eventUid,
+                                                                                    pChmpshipID: upComingEventsItem.eventChampionship,
+                                                                                    pBanner: upComingEventsItem.eventBanner,
+                                                                                    pLateFeeDate: upComingEventsItem.evenLateFeeDate,
+                                                                                    eventpColour: upComingEventsItem.eventPColour,
+                                                                                    eventpText: upComingEventsItem.eventPText,
                                                                                     eventNote: valueOrDefault<String>(
                                                                                       upComingEventsItem.eventNotes,
                                                                                       '-',
@@ -717,12 +728,12 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                                 child: Padding(
                                                                                   padding: MediaQuery.viewInsetsOf(context),
                                                                                   child: JKRegistrationComponentWidget(
-                                                                                    pEventUD: upComingEventsItem.eventUid!,
-                                                                                    pChmpshipID: upComingEventsItem.eventChampionship!,
-                                                                                    pBanner: upComingEventsItem.eventBanner!,
-                                                                                    pLateFeeDate: upComingEventsItem.evenLateFeeDate!,
-                                                                                    eventpColour: upComingEventsItem.eventPColour!,
-                                                                                    eventpText: upComingEventsItem.eventPText!,
+                                                                                    pEventUD: upComingEventsItem.eventUid,
+                                                                                    pChmpshipID: upComingEventsItem.eventChampionship,
+                                                                                    pBanner: upComingEventsItem.eventBanner,
+                                                                                    pLateFeeDate: upComingEventsItem.evenLateFeeDate,
+                                                                                    eventpColour: upComingEventsItem.eventPColour,
+                                                                                    eventpText: upComingEventsItem.eventPText,
                                                                                   ),
                                                                                 ),
                                                                               ),

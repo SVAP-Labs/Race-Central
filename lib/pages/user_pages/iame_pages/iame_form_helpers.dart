@@ -3,6 +3,7 @@
 /// view-only lock of a submitted entry.
 library;
 
+import '/pages/user_pages/event_registration_guard.dart';
 import '/pages/user_pages/registration_form_helpers.dart';
 
 // Generic helpers moved to registration_form_helpers.dart (shared with JK,
@@ -20,14 +21,17 @@ List<String> iameLockedNumberOptions(List<String> options, String? saved) =>
     lockedNumberOptions(options, saved);
 
 /// Entry fee to charge: the normal entry fee before [lateFeeDate], the late
-/// entry fee from that date on (same rule as the "Entry Fee" line).
+/// entry fee from that date on (same rule as the "Entry Fee" line). No late
+/// fee on the category = the normal entry fee (user 2026-12-04).
 String? iameEntryFee({
   required String? entryFee,
   required String? lateEntryFee,
   required DateTime now,
   required DateTime? lateFeeDate,
 }) =>
-    lateFeeDate == null || now.isBefore(lateFeeDate) ? entryFee : lateEntryFee;
+    lateFeeApplies(lateFeeDate, now)
+        ? lateOrEntryFee(lateEntryFee, entryFee)
+        : entryFee;
 
 /// Parses a fee stored as text ("17,700" → 17700); unreadable or empty → 0.
 double _fee(String? value) =>

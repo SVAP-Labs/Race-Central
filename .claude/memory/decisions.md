@@ -233,3 +233,6 @@ Only things the user has confirmed. Newest first. Format: date — decision — 
   organisers, no date rule (unchanged).
 - 2026-12-02 — Scrutiny forms warn (Stay / Leave) before leaving with unsaved changes; no
   warning on a Driver's submitted form (2026-12-03).
+- 2026-12-04 — Fees when a category leaves them empty (user): late period with no late fee = normal entry fee;
+  only the entry fee has a late version (tyre/fuel never); any other empty fee = 0 (MECO). No late-fee date =
+  normal entry fee.

@@ -13,9 +13,11 @@ import 'package:flutter/material.dart' hide RepeatMode;
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 
 // -----------------------------------------------------------------------------
-// generateScrutinySheetPdf  —  VERSION v7
+// generateScrutinySheetPdf  —  VERSION v8
 //
-// Builds the 2-page "PRE - Event Scrutiny Check Sheet" (Touring Cars) for ONE
+// Builds the 2-page "PRE - Event Scrutiny Check Sheet" for ONE
+// event registration: the F4 template for `f4` categories, else the Touring
+// template (see scrutiny_sheet_spec.dart). For ONE
 // event registration, opens it in the PDF viewer / print preview, and returns
 // the file so it can also be uploaded or shared afterwards.
 //
@@ -39,10 +41,11 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '/custom_code/scrutiny_sheet_spec.dart';
 import '/flutter_flow/uploaded_file.dart';
 
 Future<FFUploadedFile?> generateScrutinySheetPdf(String registrationId) async {
-  debugPrint('Scrutiny PDF: running version v7');
+  debugPrint('Scrutiny PDF: running version v8');
   try {
     // ---------------------------------------------------------------- data --
     final reg = await _scrFetchOne('event_registrations', 'id', registrationId);
@@ -61,11 +64,15 @@ Future<FFUploadedFile?> generateScrutinySheetPdf(String registrationId) async {
           ? _scrFetchOne('driver_scrutiny', 'id', reg['driverScrutiny_id'])
           : _scrFetchOne('driver_scrutiny', 'registration_id', registrationId),
       _scrFetchOne('app_users', 'id', reg['driver_id']),
+      _scrCategoryRow(reg['event_id'], reg['category']),
     ]);
     final event = fetched[0] ?? <String, dynamic>{};
     final kart = fetched[1] ?? <String, dynamic>{};
     final suit = fetched[2] ?? <String, dynamic>{};
     final driver = fetched[3] ?? <String, dynamic>{};
+    final layout =
+        scrutinySheetLayoutFor(_s((fetched[4] ?? const {})['category_type']));
+    final spec = scrutinySheetSpec(layout);
 
     // -------------------------------------------------------------- images --
     debugPrint(
@@ -92,14 +99,8 @@ Future<FFUploadedFile?> generateScrutinySheetPdf(String registrationId) async {
 
     // ------------------------------------------------------ derived values --
     // chassis_make looks like "422006 Honda City Gen-5":
-    // leading number = FMSCI homologation no, rest = make & model.
-    String homologation = '';
-    String makeModel = _s(kart['chassis_make']);
-    final m = RegExp(r'^\s*(\d{4,8})\s+(.+)$').firstMatch(makeModel);
-    if (m != null) {
-      homologation = m.group(1)!;
-      makeModel = m.group(2)!.trim();
-    }
+    // leading code = FMSCI homologation no, rest = make & model.
+    var (homologation, makeModel) = splitHomologation(_s(kart['chassis_make']));
     if (makeModel.isEmpty) makeModel = _s(reg['vehicleModel']);
 
     final ballast = _b(kart['ballast_available'])
@@ -109,35 +110,12 @@ Future<FFUploadedFile?> generateScrutinySheetPdf(String registrationId) async {
     String cc = _s(kart['exhaust_Rotax_No']);
     if (cc.isNotEmpty && RegExp(r'^[\d.]+$').hasMatch(cc)) cc = '$cc cc';
 
-    // Checklist items 1..22 map to these columns, in this order.
-    const chkCols = [
-      'chk_chassis',
-      'chk_axle',
-      'chk_wheels',
-      'chk_steering',
-      'chk_seat_fitment',
-      'chk_bodyworks',
-      'chk_bumper_front_fairing',
-      'chk_exhaust',
-      'chk_carburetor',
-      'chk_battery',
-      'chk_kill_switch',
-      'chk_racing_nos',
-      'chk_fuel_lines',
-      'chk_transponder',
-      'chk_chain_guard',
-      'chk_ballast_fix',
-      'chk_seat_mount',
-      'chk_18',
-      'chk_19',
-      'chk_20',
-      'chk_21',
-      'chk_22',
-    ];
+    // Scrutiny OK (passed) -> every item ticked OK; otherwise none.
     final vehiclePassed = _b(kart['passed']);
-    // passed = true -> every item 1..22 ticked OK; otherwise use each column.
-    final okTicks = List<bool>.generate(
-        24, (i) => i < 22 && (vehiclePassed || _b(kart[chkCols[i]])));
+    final leftTicks =
+        scrutinySheetTicks(spec.left, passed: vehiclePassed);
+    final rightTicks =
+        scrutinySheetTicks(spec.right, passed: vehiclePassed);
 
     final vehicleRemarks = _s(kart['remarks']);
     final gearRemarks = _s(suit['remarks']);
@@ -183,7 +161,7 @@ Future<FFUploadedFile?> generateScrutinySheetPdf(String registrationId) async {
           d.cell(d.span(0, 4), 20,
               d.lbl('PRE - Event Scrutiny Check Sheet', bold: true, size: 10),
               align: pw.Alignment.center),
-          d.cell(d.span(5, 11), 20, d.val(_s(reg['category'])),
+          d.cell(d.span(5, 11), 20, d.val(category),
               align: pw.Alignment.center),
         ]),
         d.spacer(),
@@ -227,8 +205,9 @@ Future<FFUploadedFile?> generateScrutinySheetPdf(String registrationId) async {
         d.pairRow('Make & Model', makeModel, 'Ballast', ballast),
         d.pairRow('FMSCI Homologation No', homologation, 'Minimum weight',
             _s(kart['exhaust_org_seal'])),
-        // Turbo/Restrictor seal no comes from spare_engine_number.
-        d.pairRow('Cubic Capacity', cc, 'Turbo/Restrictor Seal No',
+        // Turbo/Restrictor seal (Touring) or ECU number (F4):
+        // spare_engine_number.
+        d.pairRow('Cubic Capacity', cc, spec.thirdRightLabel,
             _s(kart['spare_engine_number'])),
         d.pairRow('Engine No', _s(kart['main_engine_number']), 'Engine Seal No',
             _s(kart['main_engine_seal_number'])),
@@ -236,9 +215,14 @@ Future<FFUploadedFile?> generateScrutinySheetPdf(String registrationId) async {
             _s(kart['spare_engine_seal_number'])),
         d.spacer(),
         d.checkHeader(),
-        for (var i = 0; i < 12; i++)
-          d.checkRow(i + 1, _scrLeftItems[i], okTicks[i], i + 13,
-              _scrRightItems[i], okTicks[i + 12]),
+        for (var i = 0; i < spec.checkRows; i++)
+          d.checkRow(
+              i + 1,
+              spec.left[i]?.label ?? '',
+              leftTicks[i],
+              i + spec.rightStartNumber,
+              spec.right[i]?.label ?? '',
+              rightTicks[i]),
         d.row(18, [
           d.cell(d.total, 18, d.lbl('Comments/Remarks'),
               align: pw.Alignment.center),
@@ -247,25 +231,41 @@ Future<FFUploadedFile?> generateScrutinySheetPdf(String registrationId) async {
           d.cell(d.total, 60, d.val(vehicleRemarks, maxLines: 4),
               align: pw.Alignment.topLeft),
         ]),
+        // Touring: Competitor | Chief Scrutineer | Scrutineer;
+        // F4: Competitor | Scrutineer | Chief Scrutineer.
         d.row(48, [
           d.cell(d.span(0, 3), 48,
               d.signature(driverSign.image, null, error: driverSign.error),
               align: pw.Alignment.center),
-          d.cell(d.span(4, 7), 48, pw.SizedBox()), // Chief Scrutineer: blank
-          d.cell(
-              d.span(8, 11),
-              48,
-              d.signature(
-                  vehicleScrutineerSign.image, _s(kart['scrutinised_by']),
-                  error: vehicleScrutineerSign.error),
-              align: pw.Alignment.center),
+          for (final scrutineer in spec.scrutineerSignatureInMiddle
+              ? [true, false]
+              : [false, true])
+            d.cell(
+                scrutineer ? d.span(4, 7) : d.span(8, 11),
+                48,
+                scrutineer
+                    ? d.signature(vehicleScrutineerSign.image,
+                        _s(kart['scrutinised_by']),
+                        error: vehicleScrutineerSign.error)
+                    : pw.SizedBox(), // Chief Scrutineer: blank
+                align: pw.Alignment.center),
         ]),
         d.row(18, [
           d.cell(d.span(0, 3), 18, d.lbl('Competitor Signature'),
               align: pw.Alignment.center),
-          d.cell(d.span(4, 7), 18, d.lbl('Chief Scrutineer Signature'),
+          d.cell(
+              d.span(4, 7),
+              18,
+              d.lbl(spec.scrutineerSignatureInMiddle
+                  ? 'Scrutineer Signature'
+                  : 'Chief Scrutineer Signature'),
               align: pw.Alignment.center),
-          d.cell(d.span(8, 11), 18, d.lbl('Scrutineer Signature'),
+          d.cell(
+              d.span(8, 11),
+              18,
+              d.lbl(spec.scrutineerSignatureInMiddle
+                  ? 'Chief Scrutineer Signature'
+                  : 'Scrutineer Signature'),
               align: pw.Alignment.center),
         ]),
         d.row(16, [
@@ -365,37 +365,20 @@ Future<FFUploadedFile?> generateScrutinySheetPdf(String registrationId) async {
 
 // ============================================================== helpers =====
 
-const _scrLeftItems = [
-  'Competition No sticker',
-  'Competitor name sticker',
-  'Advertisement sticker',
-  'Emergency cut off sticker',
-  'Rear view mirror',
-  'Wind screen wash & wipe',
-  'Starter',
-  'Circuit breaker',
-  'Towing Eye & Arrow marking',
-  'Driver door openable IN & OUT',
-  'Window glass safety film',
-  'Wind screen lamination',
-];
-
-const _scrRightItems = [
-  'Seat fixing',
-  'Seat belt fixing & condition',
-  'Rollcage construction',
-  'Roll bar padding',
-  'Fire extinguisher fixing & validity',
-  'Ballast fixing',
-  'Fuel hose & clips',
-  'Battery fixing is it secure',
-  'Fire wall & Bulk head',
-  'Oil catch can',
-  '',
-  '',
-];
-
 String _s(dynamic v) => v == null ? '' : v.toString().trim();
+
+/// The registration's `event_categories` row (for `category_type`).
+Future<Map<String, dynamic>?> _scrCategoryRow(
+    dynamic eventId, dynamic category) async {
+  if (_s(eventId).isEmpty || _s(category).isEmpty) return null;
+  final rows = await SupaFlow.client
+      .from('event_categories')
+      .select('category_type')
+      .eq('event_id', eventId)
+      .eq('category_name', category)
+      .limit(1);
+  return rows.isEmpty ? null : Map<String, dynamic>.from(rows.first);
+}
 
 String? _nullIfEmpty(dynamic v) => _s(v).isEmpty ? null : _s(v);
 

@@ -21,6 +21,8 @@ metadata:
 - Custom actions: helpers private; only `upDatePageStatesAction` pure.
 - Account delete (A3): orchestration `deleteAccountWithReauth` in `lib/auth/account_delete.dart` takes closures -> fake-testable; dialogs in `account_delete_flow.dart` pumpable; `runAccountDeleteFlow` itself touches authManager (not pumpable).
 
+- `FlutterFlowTheme.of(context)` works in a plain MaterialApp (no setup). `Image.network` in flutter_test gets HTTP 400 -> errorBuilder runs after `tester.runAsync(() => Future.delayed(200ms))` + `pump()` (event_cover_image_test.dart, 2026-12-03).
+
 ## Router / auth fakes
 - `createRouter(AppStateNotifier.instance)` builds if never mounted; call `route.redirect!` / `route.pageBuilder!` with a hand-made `GoRouterState`. Mounted mechanics: own `FFRoute(...).toRoute(notifier)` list with dummy builders. `FakeAuthUser extends BaseAuthUser`; role via `debugRoleSourceOverride`.
 - Nav bar tests: dummy GoRoutes under real names/paths, check `routerDelegate.currentConfiguration.matches`.

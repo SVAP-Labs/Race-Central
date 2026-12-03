@@ -39,6 +39,11 @@ Recurring problems seen in reviews; check for them on every similar change.
 - "No visual change" claims: check the hunk list ends before `build()`.
 - Adding a fixed-width child to an FF row with `0.4*MediaQuery.width` boxes: sum the fixed widths vs width minus paddings; a `Spacer` doesn't help (gets 0). 2026-11-30 hub card header + 40px menu overflowed below ~397px. Verify with a throwaway replica test (SizedBox placeholders) in test/tmp_*, then delete it.
 
+## Null-safety of organiser-filled data (2026-12-03)
+- FF code forces optional `EventsRow` fields with `!` (banner, cover image, colours, late-fee date, QR) -> "Unexpected null value" when an organiser leaves one empty. Search ALL driver/scrutineer pages with a python regex `\.\s*(field)\s*!` (multi-line FF formatting splits `widget\n.x!`), skip s_o_m/admin. `eventUid` is the PK (safe).
+- Same class in `EventCategoriesRow` fee fields (`entryFee!`, `lateEntryFee!`, `tyreFee!` in MECO page) and `containerXRow!` after `querySingleRow` (empty on error).
+- FF DateTime ops in flutter_flow_util: `<` = isBefore, `>=` = isAfter||isAtSameMomentAs = !isBefore -> `lateFeeApplies` (`!now.isBefore(d)`) is exact.
+
 ## Diff tricks (python scratch scripts)
 - Strip `//` lines, then whitespace; extract `onPressed|onChanged|validator|onTap|if(` bodies with bracket matching; Counter-diff HEAD vs now.
 - Write maps: extract every `.update(data:{...})` HEAD vs now, zip by order, diff per key (PG(8) 2026-11-29).

@@ -2,6 +2,46 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-03 — Driver Register / Event details: no crash on events with empty fields (uncommitted)
+- Driver event list passed `eventUid!`, `eventBanner!`, `evenLateFeeDate!`, colours, `paymentQR!` to the entry
+  sheets: JK Racing Festival 2026 R2 (no `eventBanner`) crashed the JK Register button.
+- New `lib/pages/user_pages/event_registration_guard.dart`: `eventReadyForRegistration` (needs event id +
+  championship, else info message "isn't set up for registration yet"), `lateFeeApplies` (no late-fee date =
+  normal entry fee, the rule `iameEntryFee` already used).
+- IAME/MECO/JK registration pages: no banner -> empty band; missing colours -> the existing `defaultColor`;
+  IAME fee label + MECO fee radios/payment_amount use `lateFeeApplies`. Same results whenever the fields are set.
+- Test: `test/unit/pages/event_registration_guard_test.dart`. 585 tests pass, analyze 45.
+- QA review PASS (2026-12-03). Follow-up done: Event details sheet shows "Event not available"
+  (AppEmptyState) when the event lookup returns nothing, instead of a null crash. QA added
+  `test/unit/components/event_cover_image_test.dart`. 591 tests pass, analyze 45.
+- 2026-12-04: MECO fee step — entry / late / tyre fee radios use `mecoFeeOrZero` (user: empty fee = 0;
+  shown and saved as "0"; a set fee is passed through unchanged). Missing category row also -> 0.
+  Dead `if (false)` copy (~9073) left as is. 593 tests pass, analyze 45.
+- 2026-12-04 (user): no late fee on a category = the normal entry fee in the late period; tyre and fuel
+  fees have no late version. `lateOrEntryFee` (event_registration_guard.dart) used by MECO late radio and by
+  `iameEntryFee` (IAME fee line + total + payment_amount). Before: empty late fee -> 0 (IAME) / crash (MECO).
+  MECO "late fee" info text (~8478) still shows '....' when empty. 596 tests pass, analyze 45.
+
+## 2026-12-03 — Event cover image: no crash when missing; scrutineer cards uncut + width cap (uncommitted)
+- Cause of "Unexpected null value" on the scrutineer landing: JK Tyre Racing Festival 2026 R2 went public with
+  `eventCoverImage` null and the card used `eventCoverImage!`. User set a Supabase default cover.
+- New `lib/components/event_cover_image.dart`: empty URL / load error -> themed placeholder (alternate + primary
+  flag icon). Without `height` it shows the whole image at its own proportions (fitWidth), placeholder 16:9.
+- Scrutineer landing: card cover no longer fixed 200 px + cover-crop (top was cut); list capped at 600 px,
+  centred, on tablet/desktop; `eventName ?? ''`. Event details: same widget, same 180 px fill as before.
+- Still `!` on event fields passed to registration sheets in user_events_list_page (not changed).
+
+## 2026-12-03 — SC2: scrutiny sheets from the official F4 + Touring templates (uncommitted)
+- User templates (repo root): "4W Racing LGB 1300 & LGB F4 Scrutiny Check Sheet 2026 (AK).xlsx" for every
+  `f4` category, any organiser; "4W Racing Touring Cars ..." for `touring` + Levitas (`onemake_4w`, user
+  OK) and, until their templates arrive, 2W / karting / no type (user OK). Banner = `events.eventBanner`.
+- `lib/custom_code/scrutiny_sheet_spec.dart` shared by PDF (v8) and Excel (x3): layout by
+  `event_categories.category_type`; header shows the category name (user: no IST/ITC/... or LGB boxes);
+  check items ticked only when scrutiny OK (`passed`), none otherwise (user 2026-12-03); F4 10 check rows,
+  F4 signature order Competitor | Scrutineer | Chief, homologation split also for "TDF…" codes.
+- Tests: `test/unit/custom_code/scrutiny_sheet_spec_test.dart`. Sheets not rendered/printed by an agent;
+  qa-reviewer + scrutineer check not run.
+
 ## 2026-12-03 — Scrutiny list Team filter by championship (uncommitted)
 - `loadHubTeams(champshipID)` -> `championship_teams.chship_id` (user decision; was by the event's
   categories, empty where they are not linked or mapped). No championship id -> only "All teams".

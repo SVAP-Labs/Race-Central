@@ -285,7 +285,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
             backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
             appBar: AppBar(
               backgroundColor: colorFromCssString(
-                widget.eventpColour!,
+                widget.eventpColour ?? '',
                 defaultColor: FlutterFlowTheme.of(context).secondaryBackground,
               ),
               automaticallyImplyLeading: false,
@@ -300,7 +300,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                 child: Icon(
                   Icons.arrow_back,
                   color: colorFromCssString(
-                    widget.eventpText!,
+                    widget.eventpText ?? '',
                     defaultColor: Colors.black,
                   ),
                   size: 24.0,
@@ -318,7 +318,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                             .fontStyle,
                       ),
                       color: colorFromCssString(
-                        widget.eventpText!,
+                        widget.eventpText ?? '',
                         defaultColor: Colors.black,
                       ),
                       fontSize: 22.0,
@@ -383,7 +383,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                               ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(8.0),
-                                child: Image.network(
+                                child: (_model.psBannerImage ?? '').isEmpty ? const SizedBox.shrink() : Image.network(
                                   getCORSProxyUrl(
                                     _model.psBannerImage!,
                                   ),
@@ -1606,7 +1606,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     0.0),
                                                         color:
                                                             colorFromCssString(
-                                                          widget.eventpColour!,
+                                                          widget.eventpColour ?? '',
                                                           defaultColor:
                                                               FlutterFlowTheme.of(
                                                                       context)
@@ -1631,7 +1631,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   color:
                                                                       colorFromCssString(
                                                                     widget
-                                                                        .eventpText!,
+                                                                        .eventpText ?? '',
                                                                     defaultColor:
                                                                         Colors
                                                                             .black,
@@ -1827,7 +1827,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                               iconColor:
                                                                   colorFromCssString(
                                                                 widget
-                                                                    .eventpText!,
+                                                                    .eventpText ?? '',
                                                                 defaultColor:
                                                                     Colors
                                                                         .black,
@@ -1835,7 +1835,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                               color:
                                                                   colorFromCssString(
                                                                 widget
-                                                                    .eventpColour!,
+                                                                    .eventpColour ?? '',
                                                                 defaultColor:
                                                                     FlutterFlowTheme.of(
                                                                             context)
@@ -1858,7 +1858,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         color:
                                                                             colorFromCssString(
                                                                           widget
-                                                                              .eventpText!,
+                                                                              .eventpText ?? '',
                                                                           defaultColor:
                                                                               Colors.black,
                                                                         ),
@@ -2495,7 +2495,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   0.0,
                                                                   0.0),
                                                       color: colorFromCssString(
-                                                        widget.eventpColour!,
+                                                        widget.eventpColour ?? '',
                                                         defaultColor:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -2520,7 +2520,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 color:
                                                                     colorFromCssString(
                                                                   widget
-                                                                      .eventpText!,
+                                                                      .eventpText ?? '',
                                                                   defaultColor:
                                                                       Colors
                                                                           .black,
@@ -2715,7 +2715,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                             color:
                                                                 colorFromCssString(
                                                               widget
-                                                                  .eventpColour!,
+                                                                  .eventpColour ?? '',
                                                               defaultColor:
                                                                   FlutterFlowTheme.of(
                                                                           context)
@@ -2738,7 +2738,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       color:
                                                                           colorFromCssString(
                                                                         widget
-                                                                            .eventpText!,
+                                                                            .eventpText ?? '',
                                                                         defaultColor:
                                                                             Colors.black,
                                                                       ),
@@ -2897,7 +2897,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                               color:
                                                                   colorFromCssString(
                                                                 widget
-                                                                    .eventpColour!,
+                                                                    .eventpColour ?? '',
                                                                 defaultColor:
                                                                     Colors
                                                                         .black,
@@ -4243,7 +4243,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                               color:
                                                                   colorFromCssString(
                                                                 widget
-                                                                    .eventpColour!,
+                                                                    .eventpColour ?? '',
                                                                 defaultColor:
                                                                     Colors
                                                                         .black,
@@ -5200,7 +5200,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                             .fromSTEB(0.0, 0.0,
                                                                 0.0, 0.0),
                                                     color: colorFromCssString(
-                                                      widget.eventpColour!,
+                                                      widget.eventpColour ?? '',
                                                       defaultColor:
                                                           FlutterFlowTheme.of(
                                                                   context)
@@ -5225,7 +5225,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                           ),
                                                           color:
                                                               colorFromCssString(
-                                                            widget.eventpText!,
+                                                            widget.eventpText ?? '',
                                                             defaultColor:
                                                                 Colors.black,
                                                           ),
@@ -5513,7 +5513,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                           color:
                                                               colorFromCssString(
                                                             widget
-                                                                .eventpColour!,
+                                                                .eventpColour ?? '',
                                                             defaultColor:
                                                                 FlutterFlowTheme.of(
                                                                         context)
@@ -5538,7 +5538,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     color:
                                                                         colorFromCssString(
                                                                       widget
-                                                                          .eventpText!,
+                                                                          .eventpText ?? '',
                                                                       defaultColor:
                                                                           Colors
                                                                               .black,
@@ -5610,7 +5610,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                           color:
                                                               colorFromCssString(
                                                             widget
-                                                                .eventpColour!,
+                                                                .eventpColour ?? '',
                                                             defaultColor:
                                                                 Colors.black,
                                                           ),
@@ -6588,7 +6588,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                             color:
                                                                 colorFromCssString(
                                                               widget
-                                                                  .eventpColour!,
+                                                                  .eventpColour ?? '',
                                                               defaultColor:
                                                                   FlutterFlowTheme.of(
                                                                           context)
@@ -6611,7 +6611,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       color:
                                                                           colorFromCssString(
                                                                         widget
-                                                                            .eventpText!,
+                                                                            .eventpText ?? '',
                                                                         defaultColor:
                                                                             Colors.black,
                                                                       ),
@@ -6792,7 +6792,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   color:
                                                                       colorFromCssString(
                                                                     widget
-                                                                        .eventpColour!,
+                                                                        .eventpColour ?? '',
                                                                     defaultColor:
                                                                         FlutterFlowTheme.of(context)
                                                                             .secondaryBackground,
@@ -6813,7 +6813,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         color:
                                                                             colorFromCssString(
                                                                           widget
-                                                                              .eventpText!,
+                                                                              .eventpText ?? '',
                                                                           defaultColor:
                                                                               Colors.black,
                                                                         ),
@@ -7065,12 +7065,12 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   0.0),
                                                       iconColor:
                                                           colorFromCssString(
-                                                        widget.eventpText!,
+                                                        widget.eventpText ?? '',
                                                         defaultColor:
                                                             Colors.black,
                                                       ),
                                                       color: colorFromCssString(
-                                                        widget.eventpColour!,
+                                                        widget.eventpColour ?? '',
                                                         defaultColor:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -7095,7 +7095,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 color:
                                                                     colorFromCssString(
                                                                   widget
-                                                                      .eventpText!,
+                                                                      .eventpText ?? '',
                                                                   defaultColor:
                                                                       Colors
                                                                           .black,
@@ -7262,14 +7262,14 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                             iconColor:
                                                                 colorFromCssString(
                                                               widget
-                                                                  .eventpText!,
+                                                                  .eventpText ?? '',
                                                               defaultColor:
                                                                   Colors.black,
                                                             ),
                                                             color:
                                                                 colorFromCssString(
                                                               widget
-                                                                  .eventpColour!,
+                                                                  .eventpColour ?? '',
                                                               defaultColor:
                                                                   FlutterFlowTheme.of(
                                                                           context)
@@ -7292,7 +7292,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       color:
                                                                           colorFromCssString(
                                                                         widget
-                                                                            .eventpText!,
+                                                                            .eventpText ?? '',
                                                                         defaultColor:
                                                                             Colors.black,
                                                                       ),
@@ -8237,7 +8237,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                           unselected: FlutterFlowTheme.of(context).secondaryText,
                                                           child: FlutterFlowRadioButton(
                                                           options: [
-                                                            'Entry Fee - ₹ ${getCurrentTimestamp < widget.lateFeeDate! ? containerEventCategoriesRow?.entryFee : containerEventCategoriesRow?.lateEntryFee}'
+                                                            'Entry Fee - ₹ ${iameEntryFee(entryFee: containerEventCategoriesRow?.entryFee, lateEntryFee: containerEventCategoriesRow?.lateEntryFee, now: getCurrentTimestamp, lateFeeDate: widget.lateFeeDate)}'
                                                           ].toList(),
                                                           onChanged: locked
                                                               ? null
@@ -8248,7 +8248,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   .entryFeeRadioButtonValueController ??=
                                                               FormFieldController<
                                                                       String>(
-                                                                  'Entry Fee - ₹ ${getCurrentTimestamp < widget.lateFeeDate! ? containerEventCategoriesRow?.entryFee : containerEventCategoriesRow?.lateEntryFee}'),
+                                                                  'Entry Fee - ₹ ${iameEntryFee(entryFee: containerEventCategoriesRow?.entryFee, lateEntryFee: containerEventCategoriesRow?.lateEntryFee, now: getCurrentTimestamp, lateFeeDate: widget.lateFeeDate)}'),
                                                           optionHeight: 32.0,
                                                           textStyle:
                                                               FlutterFlowTheme.of(
@@ -8969,7 +8969,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                               fillColor:
                                                                   colorFromCssString(
                                                                 widget
-                                                                    .eventpColour!,
+                                                                    .eventpColour ?? '',
                                                                 defaultColor:
                                                                     FlutterFlowTheme.of(
                                                                             context)
@@ -8981,7 +8981,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 color:
                                                                     colorFromCssString(
                                                                   widget
-                                                                      .eventpText!,
+                                                                      .eventpText ?? '',
                                                                   defaultColor:
                                                                       Colors
                                                                           .black,
@@ -9741,12 +9741,12 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   0.0),
                                                       iconColor:
                                                           colorFromCssString(
-                                                        widget.eventpText!,
+                                                        widget.eventpText ?? '',
                                                         defaultColor:
                                                             Colors.black,
                                                       ),
                                                       color: colorFromCssString(
-                                                        widget.eventpColour!,
+                                                        widget.eventpColour ?? '',
                                                         defaultColor:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -9771,7 +9771,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 color:
                                                                     colorFromCssString(
                                                                   widget
-                                                                      .eventpText!,
+                                                                      .eventpText ?? '',
                                                                   defaultColor:
                                                                       Colors
                                                                           .black,
@@ -9917,13 +9917,13 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     0.0),
                                                         iconColor:
                                                             colorFromCssString(
-                                                          widget.eventpText!,
+                                                          widget.eventpText ?? '',
                                                           defaultColor:
                                                               Colors.black,
                                                         ),
                                                         color:
                                                             colorFromCssString(
-                                                          widget.eventpColour!,
+                                                          widget.eventpColour ?? '',
                                                           defaultColor:
                                                               FlutterFlowTheme.of(
                                                                       context)
@@ -9948,7 +9948,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   color:
                                                                       colorFromCssString(
                                                                     widget
-                                                                        .eventpText!,
+                                                                        .eventpText ?? '',
                                                                     defaultColor:
                                                                         Colors
                                                                             .black,

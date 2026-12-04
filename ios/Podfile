@@ -39,16 +39,12 @@ post_install do |installer|
     flutter_additional_ios_build_settings(target)
     target.build_configurations.each do |config|
       config.build_settings.delete 'IPHONEOS_DEPLOYMENT_TARGET'
-      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= [
-        '$(inherited)',
-
-        # dart: PermissionGroup.camera
-        'PERMISSION_CAMERA=1',
-
-        # dart: PermissionGroup.photos
-        'PERMISSION_PHOTOS=1',
-
-      ]
+      # permission_handler: compile in camera + photos (append, so the macros
+      # are set even if the target already has preprocessor definitions).
+      defs = config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] || ['$(inherited)']
+      defs = defs.split(' ') if defs.is_a?(String)
+      defs |= ['PERMISSION_CAMERA=1', 'PERMISSION_PHOTOS=1']
+      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = defs
     end
 
   end

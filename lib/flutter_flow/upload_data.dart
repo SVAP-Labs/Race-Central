@@ -11,6 +11,7 @@ import 'package:video_player/video_player.dart';
 import '../auth/firebase_auth/auth_util.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'flutter_flow_util.dart';
+import 'permissions_util.dart';
 
 const allowedFormats = {'image/png', 'image/jpeg', 'video/mp4', 'image/gif'};
 
@@ -166,6 +167,11 @@ Future<List<SelectedFile>?> selectMedia({
   bool includeBlurHash = false,
 }) async {
   final picker = ImagePicker();
+
+  // iOS only: ask for Photos access before the gallery opens.
+  if (multiImage || mediaSource != MediaSource.camera) {
+    await requestPhotoAccessBeforeGalleryOnIOS();
+  }
 
   if (multiImage) {
     final pickedMediaFuture = picker.pickMultiImage(

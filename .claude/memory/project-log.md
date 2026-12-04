@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-04 — iOS: ask for Photos access before the gallery opens (uncommitted)
+- User tested on iPhone: picking a photo showed no permission prompt. Cause: image_picker on iOS 14+ uses
+  the system photo picker (PHPicker), which needs no permission, so iOS never asks. Camera already asks (iOS).
+- `requestPhotoAccessBeforeGalleryOnIOS()` in `lib/flutter_flow/permissions_util.dart`, called in
+  `selectMedia` (`upload_data.dart`) before any gallery pick (single + multi image, so every photo upload:
+  profile, IAME, JK, engine seal). iOS only; Android/web unchanged. Asks only while not yet answered; the
+  gallery opens whatever the answer is (a "Don't Allow" never blocks an upload).
+- `ios/Podfile` post_install: PERMISSION_CAMERA/PHOTOS now appended to existing preprocessor definitions
+  (the old `||=` skipped them if the key was already set, making permission_handler report denied without asking).
+- Test: `test/unit/flutter_flow/permissions_util_test.dart`. analyze clean, 599 tests pass.
+- User on the Mac: `pod install`, rebuild, delete the app first (or Settings → reset) so the prompt shows,
+  then pick a photo in profile / registration / engine seal. Only verified on the Mac.
+
 ## 2026-12-03 — Driver Register / Event details: no crash on events with empty fields (uncommitted)
 - Driver event list passed `eventUid!`, `eventBanner!`, `evenLateFeeDate!`, colours, `paymentQR!` to the entry
   sheets: JK Racing Festival 2026 R2 (no `eventBanner`) crashed the JK Register button.

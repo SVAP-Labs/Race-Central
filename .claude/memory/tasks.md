@@ -5,6 +5,8 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
 `DONE (date)` · `DEFERRED`. Owner = agent that does the work; `qa-reviewer` reviews every code task.
 
 ## ▶ Resume here (2026-11-30)
+- **DONE 2026-12-04 (code): iOS Photos permission prompt** before the gallery opens (iOS only; Podfile
+  macros fixed). User verifies on the Mac/TestFlight (pod install, fresh install) — see project-log 2026-12-04.
 - **Done 2026-11-30:** kart U15 helmet age now from `app_users.dob` (`ageOnDate`/`kartDriverAge` in
   driver_scrutiny_helpers.dart, form `_ageOf`; stored age only without dob, 0 = unknown); PG (9)
   visuals kept; no reject state (decisions.md 2026-11-30). QA PASS with notes (490 tests, analyze 0/39/6). User: app check-list for PG (9) in project-log.

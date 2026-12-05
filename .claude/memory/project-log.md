@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-05 — PG (10) MECO entry form: review list (no code changed)
+- flutter-dev (M1–M28) + meco-championship (MD1–MD11) reviewed `meco_pages` (sheet + 6-page form).
+  analyze meco_pages: 0 errors / 4 warnings.
+- A bugs: M1 B6 NOT done for MECO — Submit shows for every status except submitted/approved (rejected →
+  resubmitted; missing row → update with no id filter) · M2 null driverID/id drop filters (update all
+  rows) · M3 no try/catch on 10 writes · M4 sheet doesn't require Category/Team (false "already
+  registered" / silent NULL insert) · M5 date-picker cancel → now · M6 unguarded RPC casts · M7
+  `currentUserDocument!` · M8 9 uncached futures · M9 fee "0" blocks page 5 · M10 Submit drops typed
+  remarks · M11 Option 2 unchosen stored "0" (S0 says '-') · M12 registered_at local time · M13
+  "Saved !!" red bg · M14 events list falls back to MECO form for unknown events.
+- B missing vs IAME/JK: M15 old frame (bottom cut-off) · M16 no view-only lock · M17 no step header ·
+  M18 silent returns (Option 1 empty, empty number list) · M19 bare SnackBars/AlertDialogs · M20 case
+  normalised on web only.
+- C/D: M21 fee card '....' · M22 dead `if (false)` blocks + Firestore racingControl doc hides card · M23
+  typos/2026 hard-coded licence label · MD6 "2 Set Tyres" exact-case match (Meritus 'SeniorMax' misses) ·
+  M24–M28 colours (28 hex + 24 Colors.*), accent fallback white-on-white, 40/32 px buttons, ~206 font
+  overrides, spacing.
+- No open MECO/RMC event for 2026-27 yet (RMC R6 reg closed 2026-11-18). Waiting: user picks.
+
 ## 2026-12-04 — iOS: ask for Photos access before the gallery opens (uncommitted)
 - User tested on iPhone: picking a photo showed no permission prompt. Cause: image_picker on iOS 14+ uses
   the system photo picker (PHPicker), which needs no permission, so iOS never asks. Camera already asks (iOS).

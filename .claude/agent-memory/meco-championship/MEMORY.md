@@ -41,6 +41,11 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 - Kart driver scrutiny U15 helmet rule = `app_users.age` < 15 (`kartDriverUsesU15Helmet`, driver_scrutiny_helpers.dart:129). App never writes `age`; stored int, `dob` also exists.
 - Data: 370 app_users, 35 no age, 8 age=0; 93/333 stored ages differ from dob-derived (stale); 15 cross the 15 line (14 stored U15 but now 15+). Age rule itself fits MECO (Micro/Mini are U15, Junior ~12-16 mixed).
 
+## PG review of MECO form (2026-12-05)
+- Fee helpers now in `lib/pages/user_pages/event_registration_guard.dart`: `lateFeeApplies` (null date = standard fee), `lateOrEntryFee` (empty late fee -> entry fee), `mecoFeeOrZero` (empty -> '0'); used FW:9216-9317, 9886, 10925. But FW P5/P6 validation still rejects '0' (FW:9855-9867) -> category with empty fee cannot pass P5.
+- Config 2026-12-05: only one non-demo Karting event with reg window near now: RMC Round 6 (is_public=false, reg end 2026-11-18, late date 2026-10-12, all fees set, categories orders 1-4). Demo "Weekend Race 2026 - Test Event" (chship RACE CENTRAL Demo, is_public=false) uses legacy-style Meritus categories. No open upcoming MECO events yet (next season not set up).
+- Sheet (SH:204-252, 422-440) still has no category/team required check (user S0 answer: team mandatory) - open as MD.
+
 ## Open
 - Field matrix (S0): `field-matrix.md` built 2026-11-27 from 0b4ee9a — draft, awaiting user sign-off
   (39 rows, 9 open questions). Re-verify line numbers if FW/SH change before sign-off.

@@ -29,3 +29,10 @@ String? lateOrEntryFee(String? lateEntryFee, String? entryFee) =>
 /// category row) is shown and saved as 0 instead of crashing the fee step
 /// (user 2026-12-03).
 String mecoFeeOrZero(String? fee) => (fee ?? '').trim().isEmpty ? '0' : fee!;
+
+/// Events list "Continue Registration" (M14, 2026-12-05): `Karting_IAME` →
+/// IAME form, `Racing` → JK form, `Karting` → MECO form. Any other event type
+/// has no entry form; the list shows this message instead of opening the
+/// MECO form.
+const kEntryFormUnknownMessage =
+    "This event's entry form isn't available yet. Please contact the organiser.";

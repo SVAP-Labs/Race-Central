@@ -36,8 +36,16 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
 - **DONE in code 2026-11-30: App Store fixes** A1/A2/A7/A8/A9 (verify on the Mac), A3 delete account
   (QA PASS; user tests reauth on web/APK) — see `release-checklist.md`. Open for user: keystore +
   versionCode (B1/B2), privacy policy, demo logins.
-- **DOING 2026-12-05: PG (10) MECO entry form** — review list delivered (project-log 2026-12-05),
-  waiting for user picks. Then event info pages.
+- **DONE 2026-12-05 (code): PG (10) MECO entry form** — approved fixes (A, C, M1, M4, M5, M16) +
+  QA follow-up (failed re-read keeps last entry); meco OK, QA PASS (654 tests, analyze 0/45). User
+  checks on the test event (check-list in project-log 2026-12-05).
+  Follow-up round 2026-12-05 DONE in code (flutter-dev): M9 free "0" fee passes the payment step,
+  M10 Submit sends typed remarks, M18 Option 1 / no-numbers message, M20 case normalised at save on
+  all platforms, MD6 2 Set Tyres case-insensitive (672 tests, analyze 0/45). Kept: M11 "0", M12
+  (B3), emergency phone split. Visual pass D (M21, M23–M28) DONE (ui-designer). Round 2 + D: meco OK
+  with notes, QA PASS with notes (673 tests, analyze 0/45); locked page-4 Next arrow → onAccent
+  (2026-12-06). NEXT: user tests both rounds on the test event (check-list in project-log), commits;
+  then event info pages.
 
 ## Previous handoff (2026-11-29, session ended on token limit)
 - **FIRST on resume: PG (9) driver scrutiny forms — only `qa-reviewer` still to (re-)run** (update maps
@@ -171,7 +179,7 @@ Testing writes to production: use only the E5 test accounts/event, never real dr
 | B5 | Picker cancel wipes an already-uploaded file (JK ID proof + insurance PDF; check IAME payment proof). Approved 2026-11-27: cancelling keeps the previous file. Build it into UP1 | flutter-dev → qa-reviewer | TODO (with UP1) |
 | PG2 | Auth pages visual follow-up (user, 2026-11-28): I — gold-on-white link text, focus outline and checkbox tick are low contrast → links in `tertiary` blue, tick dark; J — "Welcome!!" alignment, typo "recieve", "Attention !!"/"e-mail ID ."/ALL-CAPS spam note wording, leftover FF comment, Forgot-password button style. Terms link stays the external privacy-policy URL (H) | flutter-dev | DONE (2026-11-28), on trial — user reviews in the app and may revert (patch kept outside repo) |
 | IA1 | IAME form view-only once submitted: lock every field on all six pages when status != pending_submission (approved never opens the form; rejected already can't Save/Submit). Optional polish: locked checkbox keeps brand blue instead of disabled grey | flutter-dev → iame-championship verifies → qa-reviewer | DONE (2026-11-29; iame OK, QA PASS) — user checks in app |
-| B6 | Rejected entries must not be resubmittable (user 2026-11-27). IAME shows Submit on a `rejected` entry (sets it back to `submitted`); MECO reachable by direct URL; check JK. Block Submit/edit when status is `rejected` | flutter-dev → championship agents verify → qa-reviewer | IAME + JK DONE; events list never opens rejected entries. **MECO NOT done** (PG 10 review 2026-12-05, M1): Submit shows for every status except submitted/approved, so a rejected entry opened by URL can be resubmitted — fix with the MECO review |
+| B6 | Rejected entries must not be resubmittable (user 2026-11-27). IAME shows Submit on a `rejected` entry (sets it back to `submitted`); MECO reachable by direct URL; check JK. Block Submit/edit when status is `rejected` | flutter-dev → championship agents verify → qa-reviewer | IAME + JK DONE; events list never opens rejected entries. MECO DONE in code 2026-12-05 (PG 10 M1): form refuses approved/rejected, Submit only for pending_submission, rejected red chip — meco OK, QA PASS; user checks in app |
 | UP1 | One shared upload component for image + PDF, used across the whole app (uniform look and behaviour: pick, preview, replace, remove, cancel keeps previous file). Storage targets stay as today per form (JK ID proof → Firebase Storage) | ui-designer + flutter-dev → qa-reviewer | TODO (user plans it) |
 | F1 | Next year: category age/weight limit checks; OK-Junior tyre text; store IAME medical answer (new column — SQL proposal); migrate JK ID proof from Firebase Storage | — | DEFERRED (user, 2026-11-27) |
 | SC2 | Scrutiny PDF/Excel per JK category (user 2026-11-30): today one Touring-Car template prints for every category. Touring stays as is; F4, Levitas (onemake_4w), RE 2W get a sheet that mirrors their form (labels = what the form records, check list = the form's own items). Spec by scrutineer in `printable-sheets.md` | scrutineer → flutter-dev → jk-championship + scrutineer verify → qa-reviewer | DONE in code 2026-12-03 (F4 + Touring templates from the user, Levitas = Touring); user prints a test entry; 2W + karting templates to come (SC3) |

@@ -2,6 +2,19 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-12-05 — PG (10) MECO follow-up: M9 a "0" fee (free category) passes the payment step (no
+  payment mode / amount / UTR / date required for that fee); M10 Submit saves the remarks as typed;
+  M11 KEEP "0" for unchosen Option 2 (organiser app reads it; '-' only after it's confirmed there);
+  M12 not in MECO — part of B3; M18 message when Option 1 empty / no numbers available; M20 case
+  normalisation on all platforms (as IAME/JK J10); MD6 "2 Set Tyres" matches JuniorMAX/SeniorMAX
+  case-insensitively; emergency phone keeps MECO's own split; D visual pass like JK group D.
+
+- 2026-12-05 — PG (10) MECO entry form: fix group A (M2, M3, M6, M7, M8, M13, M14), group C (M15 frame,
+  M17 step progress header, M19 styled messages), M1 (Submit only for pending_submission; refuse
+  approved/rejected like IAME/JK), M4 (sheet requires Category + Team), M5 (date-picker cancel keeps
+  date), M16 (view-only once submitted, like IA1). NOT yet decided: M9 fee "0", M10 remarks on Submit,
+  M11 Option 2 "0" vs '-', M12, M18, M20, MD6; visual pass D later.
+
 - 2026-11-30 — App Store: iPhone only (no iPad). Account delete removes ONLY the Firebase login; the
   Supabase rows (app_users, registrations, results) are never deleted — needed to show race results
   (re-confirmed by the user).

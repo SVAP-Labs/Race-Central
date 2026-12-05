@@ -1,3 +1,8 @@
+import '/components/step_progress_header.dart';
+import '/components/app_message.dart';
+import '/components/status_chip.dart';
+import '/pages/user_pages/meco_pages/meco_form_helpers.dart';
+import '/pages/user_pages/registration_form_helpers.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
@@ -75,16 +80,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
       );
 
       if ((_model.apiResulto4e8?.succeeded ?? true)) {
-        _model.psAvailableNumber = (getJsonField(
+        // Not a list (null, error body): empty list instead of a crash (M6).
+        _model.psAvailableNumber = jsonStringList(getJsonField(
           (_model.apiResulto4e8?.jsonBody ?? ''),
           r'''$''',
           true,
-        ) as List?)!
-            .map<String>((e) => e.toString())
-            .toList()
-            .cast<String>()
-            .toList()
-            .cast<String>();
+        ));
         safeSetState(() {});
       }
       _model.apiResultallNumbers =
@@ -94,16 +95,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
       );
 
       if ((_model.apiResultallNumbers?.succeeded ?? true)) {
-        _model.psallCategoryNumbers = (getJsonField(
+        _model.psallCategoryNumbers = jsonStringList(getJsonField(
           (_model.apiResultallNumbers?.jsonBody ?? ''),
           r'''$.*.generated_number''',
           true,
-        ) as List?)!
-            .map<String>((e) => e.toString())
-            .toList()
-            .cast<String>()
-            .toList()
-            .cast<String>();
+        ));
         safeSetState(() {});
       }
     });
@@ -142,19 +138,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
         text: currentUserDocument?.eventEmegencyDetails.relationship);
     _model.relationshipTextFieldFocusNode ??= FocusNode();
 
-    _model.textController10 ??= TextEditingController(
-        text: valueOrDefault<String>(
-      (String var1) {
-        return var1.split('-').first;
-      }(currentUserDocument!.eventEmegencyDetails.emergencyPhone),
-      '+91',
-    ));
+    // Same split as before, null-safe: no crash without a user doc (M7).
+    final storedPhone = mecoStoredPhone(
+        currentUserDocument?.eventEmegencyDetails.emergencyPhone);
+    _model.textController10 ??= TextEditingController(text: storedPhone.code);
     _model.textFieldFocusNode1 ??= FocusNode();
 
-    _model.emergencycontactTextFieldTextController1 ??= TextEditingController(
-        text: (String var1) {
-      return var1.split('-').last;
-    }(currentUserDocument!.eventEmegencyDetails.emergencyPhone));
+    _model.emergencycontactTextFieldTextController1 ??=
+        TextEditingController(text: storedPhone.number);
     _model.emergencycontactTextFieldFocusNode1 ??= FocusNode();
 
     _model.emergencycontactTextFieldTextController2 ??= TextEditingController(
@@ -185,24 +176,207 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
     super.dispose();
   }
 
+  /// Queries this driver's registration row (event + category). Never
+  /// without all three ids: `eqOrNull` would drop the filter and could load
+  /// another driver's entry (M2) — no row and a message instead.
+  ///
+  /// [previous] = rows already shown (re-read after a save). A failed or
+  /// empty re-read keeps them, so the form never silently turns view-only
+  /// (QA 2026-12-05); a failed first load shows a message (see
+  /// [mecoRowAfterLoad]). `queryRows(limit: 1)` instead of `querySingleRow`
+  /// because the latter turns errors into "no row".
+  Future<List<EventRegistrationsRow>> _queryRegistrationRow(
+      {List<EventRegistrationsRow>? previous}) async {
+    if (!hasMatchId(widget.driverID) ||
+        !hasMatchId(widget.eventID) ||
+        !hasMatchId(widget.category)) {
+      _showMissingIdOnce();
+      return <EventRegistrationsRow>[];
+    }
+    List<EventRegistrationsRow>? loaded;
+    try {
+      loaded = await _selectRegistrationRow();
+    } catch (_) {
+      loaded = null;
+    }
+    final result = mecoRowAfterLoad(previous: previous, loaded: loaded);
+    if (result.outcome != MecoRowLoad.ok && mounted) {
+      showAppMessage(
+        context,
+        result.outcome == MecoRowLoad.firstLoadFailed
+            ? kMecoRowLoadFailedMessage
+            : kMecoRowRefreshFailedMessage,
+      );
+    }
+    _model.loadedRegistrationRows = result.rows;
+    return result.rows;
+  }
+
+  Future<List<EventRegistrationsRow>> _selectRegistrationRow() =>
+      EventRegistrationsTable().queryRows(
+      limit: 1,
+      queryFn: (q) => q
+          .eqOrNull(
+            'driver_id',
+            widget.driverID,
+          )
+          .eqOrNull(
+            'event_id',
+            widget.eventID,
+          )
+          .eqOrNull(
+            'category',
+            widget.category,
+          ),
+    );
+
+  void _showMissingIdOnce() {
+    if (_model.missingIdHandled) {
+      return;
+    }
+    _model.missingIdHandled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        showAppMessage(context, kRegistrationMissingIdMessage);
+      }
+    });
+  }
+
+  /// Re-reads the registration row after a save (the page used to re-query
+  /// it on every rebuild; Next/Submit read saved values and the status).
+  void _refreshRegistrationRow() {
+    _model.registrationRowFuture =
+        _queryRegistrationRow(previous: _model.loadedRegistrationRows);
+    safeSetState(() {});
+  }
+
+  /// The event row (banner card + event card), queried once (M8).
+  Future<List<EventsRow>> _eventFuture() {
+    if (!hasMatchId(widget.eventID)) {
+      return _model.eventFuture ??= Future.value(<EventsRow>[]);
+    }
+    return _model.eventFuture ??= EventsTable().querySingleRow(
+      queryFn: (q) => q.eqOrNull(
+        'event_uid',
+        widget.eventID,
+      ),
+    );
+  }
+
+  /// This event's categories (number ranges), queried once (M8).
+  Future<List<EventCategoriesRow>> _categoriesFuture() {
+    if (!hasMatchId(widget.eventID)) {
+      return _model.categoriesFuture ??= Future.value(<EventCategoriesRow>[]);
+    }
+    return _model.categoriesFuture ??= EventCategoriesTable().queryRows(
+      queryFn: (q) => q
+          .eqOrNull(
+            'event_id',
+            widget.eventID,
+          )
+          .order('category_order', ascending: true),
+    );
+  }
+
+  /// The driver's category row (fees), queried once (M8). Missing ids: no
+  /// row, so the fees show as 0 like a missing category row.
+  Future<List<EventCategoriesRow>> _categoryFuture() {
+    if (!hasMatchId(widget.eventID) || !hasMatchId(widget.category)) {
+      return _model.categoryFuture ??= Future.value(<EventCategoriesRow>[])
+          .then(_keepCategoryRows);
+    }
+    return _model.categoryFuture ??= EventCategoriesTable().querySingleRow(
+      queryFn: (q) => q
+          .eqOrNull(
+            'event_id',
+            widget.eventID,
+          )
+          .eqOrNull(
+            'category_name',
+            widget.category,
+          ),
+    ).then(_keepCategoryRows);
+  }
+
+  List<EventCategoriesRow> _keepCategoryRows(List<EventCategoriesRow> rows) {
+    _model.loadedCategoryRows = rows;
+    return rows;
+  }
+
+  /// M9: the free entry fee (e.g. "0") when the shown entry fee is zero,
+  /// else null (payment details required as before).
+  String? _freeEntryFee() {
+    final row = _model.loadedCategoryRow;
+    return mecoFreeEntryFee(
+      hasCategoryRow: row != null,
+      entryFee: row?.entryFee,
+      lateEntryFee: row?.lateEntryFee,
+      lateFeeDate: widget.lateFeeDate,
+      now: getCurrentTimestamp,
+    );
+  }
+
+  /// M9: the free tyre fee (e.g. "0") when the tyre fee is zero, else null.
+  String? _freeTyreFee() {
+    final row = _model.loadedCategoryRow;
+    return mecoFreeTyreFee(
+      hasCategoryRow: row != null,
+      tyreFee: row?.tyreFee,
+    );
+  }
+
+  /// Guards a write: false (with a message) when the match id is missing,
+  /// because `eqOrNull('id', null)` would update every row (M2).
+  bool _canWrite(List<String?> ids) {
+    if (ids.every(hasMatchId)) {
+      return true;
+    }
+    showAppMessage(context, kRegistrationMissingIdMessage);
+    return false;
+  }
+
+  /// Runs the writes of one button; a failure shows a styled error and the
+  /// button stays usable (M3). True when every write succeeded.
+  Future<bool> _save(Future<void> Function() writes) async {
+    try {
+      await writes();
+      return true;
+    } catch (_) {
+      if (mounted) {
+        showAppMessage(context, kRegistrationSaveFailedMessage);
+      }
+      return false;
+    }
+  }
+
+  /// Approved and rejected entries never open the form (M1, J7 as IAME/JK):
+  /// a short message, then back (pop, else the events list).
+  void _refuseEntry() {
+    if (_model.refusedEntryHandled) {
+      return;
+    }
+    _model.refusedEntryHandled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      showAppMessage(
+        context,
+        kRegistrationRefusedMessage,
+        type: AppMessageType.info,
+      );
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.goNamed(UserEventsListPageWidget.routeName);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<EventRegistrationsRow>>(
-      future: EventRegistrationsTable().querySingleRow(
-        queryFn: (q) => q
-            .eqOrNull(
-              'driver_id',
-              widget.driverID,
-            )
-            .eqOrNull(
-              'event_id',
-              widget.eventID,
-            )
-            .eqOrNull(
-              'category',
-              widget.category,
-            ),
-      ),
+      future: _model.registrationRowFuture ??= _queryRegistrationRow(),
       builder: (context, snapshot) {
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
@@ -228,6 +402,20 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                 ? mecoRegistrationEventRegistrationsRowList.first
                 : null;
 
+        // Approved and rejected entries never open the form (M1, J7).
+        if (registrationFormRefused(
+            mecoRegistrationEventRegistrationsRow?.status)) {
+          _refuseEntry();
+          return Scaffold(
+            backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+          );
+        }
+
+        // View-only unless the entry is still pending_submission (M16, same
+        // rule as IAME IA1): inputs inert, Next/Back and scrolling still work.
+        final locked =
+            mecoFormLocked(mecoRegistrationEventRegistrationsRow?.status);
+
         return GestureDetector(
           onTap: () {
             FocusScope.of(context).unfocus();
@@ -237,10 +425,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
             key: scaffoldKey,
             backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
             appBar: AppBar(
-              backgroundColor: colorFromCssString(
-                widget.eventpColour ?? '',
-                defaultColor: FlutterFlowTheme.of(context).secondaryBackground,
-              ),
+              backgroundColor: eventAccent(context, widget.eventpColour),
               automaticallyImplyLeading: false,
               leading: InkWell(
                 splashColor: Colors.transparent,
@@ -252,26 +437,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                 },
                 child: Icon(
                   Icons.arrow_back,
-                  color: colorFromCssString(
-                    widget.eventpText ?? '',
-                    defaultColor: Colors.black,
-                  ),
+                  color: onAccent(eventAccent(context, widget.eventpColour)),
                   size: 24.0,
                 ),
               ),
               title: Text(
                 'Event Entry Form',
                 style: FlutterFlowTheme.of(context).headlineMedium.override(
-                  font: GoogleFonts.interTight(
-                    fontWeight:
-                        FlutterFlowTheme.of(context).headlineMedium.fontWeight,
-                    fontStyle:
-                        FlutterFlowTheme.of(context).headlineMedium.fontStyle,
-                  ),
-                  color: colorFromCssString(
-                    widget.eventpText ?? '',
-                    defaultColor: Colors.black,
-                  ),
+                  color: onAccent(eventAccent(context, widget.eventpColour)),
                   fontSize: 22.0,
                   letterSpacing: 0.0,
                   fontWeight:
@@ -293,17 +466,13 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
             ),
             body: SafeArea(
               top: true,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+              // Fills the space under the app bar exactly; each form page
+              // scrolls by itself (bottom cut-off fix M15, as IAME).
+              child: Column(
+                  mainAxisSize: MainAxisSize.max,
                   children: [
                     FutureBuilder<List<EventsRow>>(
-                      future: EventsTable().querySingleRow(
-                        queryFn: (q) => q.eqOrNull(
-                          'event_uid',
-                          widget.eventID,
-                        ),
-                      ),
+                      future: _eventFuture(),
                       builder: (context, snapshot) {
                         // Customize what your widget looks like when it's loading.
                         if (!snapshot.hasData) {
@@ -353,21 +522,29 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                         );
                       },
                     ),
-                    Container(
-                      width: MediaQuery.sizeOf(context).width * 1.0,
-                      height: MediaQuery.sizeOf(context).height * 0.9,
+                    Expanded(
                       child: Padding(
                         padding:
                             EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0),
+                        child: Column(
+                          children: [
+                            StepProgressHeader(
+                              step: _model.currentStep,
+                              titles: kMecoFormSteps,
+                              accentColor:
+                                  eventAccent(context, widget.eventpColour),
+                            ),
+                            Expanded(
                         child: PageView(
                           physics: const NeverScrollableScrollPhysics(),
+                          onPageChanged: (i) =>
+                              safeSetState(() => _model.currentStep = i),
                           controller: _model.pageViewController ??=
                               PageController(initialPage: 0),
                           scrollDirection: Axis.horizontal,
                           children: [
                             Padding(
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  10.0, 0.0, 10.0, 0.0),
+                              padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
                               child: SingleChildScrollView(
                                 primary: false,
                                 child: Column(
@@ -377,8 +554,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                       alignment:
                                           AlignmentDirectional(-1.0, 0.0),
                                       child: Padding(
-                                        padding: EdgeInsetsDirectional.fromSTEB(
-                                            10.0, 10.0, 0.0, 0.0),
+                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 0.0, 0.0),
                                         child: Text(
                                           'Register for the event - Basic Info',
                                           style: FlutterFlowTheme.of(context)
@@ -406,15 +582,9 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                       ),
                                     ),
                                     Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 10.0, 10.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                       child: FutureBuilder<List<EventsRow>>(
-                                        future: EventsTable().querySingleRow(
-                                          queryFn: (q) => q.eqOrNull(
-                                            'event_uid',
-                                            widget.eventID,
-                                          ),
-                                        ),
+                                        future: _eventFuture(),
                                         builder: (context, snapshot) {
                                           // Customize what your widget looks like when it's loading.
                                           if (!snapshot.hasData) {
@@ -445,11 +615,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     .width *
                                                 1.0,
                                             decoration: BoxDecoration(
-                                              color: Color(0xFFF0F0F0),
+                                              color: FlutterFlowTheme.of(context).secondaryBackground,
                                               borderRadius:
                                                   BorderRadius.circular(12.0),
                                               border: Border.all(
-                                                color: Color(0xFFE0E0E0),
+                                                color: FlutterFlowTheme.of(context).alternate,
                                                 width: 1.0,
                                               ),
                                             ),
@@ -464,7 +634,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     valueOrDefault<String>(
                                                       containerEventsRow
                                                           ?.eventName,
-                                                      'Loading ..',
+                                                      'Loading...',
                                                     ),
                                                     style: FlutterFlowTheme.of(
                                                             context)
@@ -519,18 +689,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .bodySmall
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .secondaryText,
@@ -559,18 +717,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .bodySmall
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .secondaryText,
@@ -605,25 +751,13 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         valueOrDefault<String>(
                                                           containerEventsRow
                                                               ?.raceEventLocation,
-                                                          'Loading..',
+                                                          'Loading...',
                                                         ),
                                                         style:
                                                             FlutterFlowTheme.of(
                                                                     context)
                                                                 .bodySmall
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodySmall
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .secondaryText,
@@ -661,24 +795,13 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                               AlignmentDirectional(-1.0, 0.0),
                                           child: Padding(
                                             padding:
-                                                EdgeInsetsDirectional.fromSTEB(
-                                                    10.0, 10.0, 0.0, 0.0),
+                                                EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 0.0, 0.0),
                                             child: Text(
-                                              'Applicant Details ',
+                                              'Applicant Details',
                                               style: FlutterFlowTheme.of(
                                                       context)
                                                   .titleMedium
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                              .fontStyle,
-                                                    ),
                                                     color: FlutterFlowTheme.of(
                                                             context)
                                                         .error,
@@ -696,16 +819,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                       ],
                                     ),
                                     Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 10.0, 10.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                       child: Container(
                                         width: double.infinity,
                                         decoration: BoxDecoration(
-                                          color: Color(0xFFF0F0F0),
+                                          color: FlutterFlowTheme.of(context).secondaryBackground,
                                           borderRadius:
                                               BorderRadius.circular(12.0),
                                           border: Border.all(
-                                            color: Color(0xFFE0E0E0),
+                                            color: FlutterFlowTheme.of(context).alternate,
                                             width: 1.0,
                                           ),
                                         ),
@@ -772,18 +894,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodySmall
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryText,
@@ -815,18 +925,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodySmall
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryText,
@@ -864,19 +962,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             context)
                                                         .bodySmall
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodySmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodySmall
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .secondaryText,
@@ -919,18 +1004,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodySmall
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryText,
@@ -973,18 +1046,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodySmall
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryText,
@@ -1013,12 +1074,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                       autovalidateMode:
                                           AutovalidateMode.disabled,
                                       child: Padding(
-                                        padding: EdgeInsetsDirectional.fromSTEB(
-                                            10.0, 10.0, 10.0, 0.0),
+                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                         child: FutureBuilder<
                                             List<
                                                 RacingControlAppSupportRecord>>(
-                                          future:
+                                          future: _model.supportFuture ??=
                                               queryRacingControlAppSupportRecordOnce(
                                             singleRecord: true,
                                           ),
@@ -1055,11 +1115,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                             return Container(
                                               width: double.infinity,
                                               decoration: BoxDecoration(
-                                                color: Color(0xFFF0F0F0),
+                                                color: FlutterFlowTheme.of(context).secondaryBackground,
                                                 borderRadius:
                                                     BorderRadius.circular(12.0),
                                                 border: Border.all(
-                                                  color: Color(0xFFE0E0E0),
+                                                  color: FlutterFlowTheme.of(context).alternate,
                                                   width: 1.0,
                                                 ),
                                               ),
@@ -1092,16 +1152,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     .of(context)
                                                                 .titleMedium
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .interTight(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w600,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color: FlutterFlowTheme.of(
                                                                           context)
                                                                       .primaryText,
@@ -1173,22 +1223,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       ],
                                                     ),
                                                     Text(
-                                                      'Entrant Team ',
+                                                      'Entrant Team',
                                                       style:
                                                           FlutterFlowTheme.of(
                                                                   context)
                                                               .titleMedium
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w600,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .primaryText,
@@ -1271,16 +1311,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .titleMedium
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .interTight(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w600,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
                                                                     .primaryText,
@@ -1331,6 +1361,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
+                                                          readOnly: locked,
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .characters,
@@ -1345,15 +1376,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -1372,15 +1394,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -1396,8 +1409,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -1409,8 +1421,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -1450,7 +1461,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: _model
+                                                            suffixIcon: !locked && _model
                                                                     .fmsciLicenseTextController!
                                                                     .text
                                                                     .isNotEmpty
@@ -1475,18 +1486,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -1565,40 +1564,19 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                             },
                                             text: 'Cancel',
                                             options: FFButtonOptions(
-                                              height: 40.0,
+                                              height: 48.0,
                                               padding: EdgeInsetsDirectional
                                                   .fromSTEB(
                                                       16.0, 0.0, 16.0, 0.0),
                                               iconPadding: EdgeInsetsDirectional
                                                   .fromSTEB(0.0, 0.0, 0.0, 0.0),
-                                              color: colorFromCssString(
-                                                widget.eventpColour ?? '',
-                                                defaultColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryBackground,
-                                              ),
+                                              iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                              color: eventAccent(context, widget.eventpColour),
                                               textStyle: FlutterFlowTheme.of(
                                                       context)
                                                   .titleSmall
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleSmall
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleSmall
-                                                              .fontStyle,
-                                                    ),
-                                                    color: colorFromCssString(
-                                                      widget.eventpText ?? '',
-                                                      defaultColor:
-                                                          Colors.black,
-                                                    ),
+                                                    color: onAccent(eventAccent(context, widget.eventpColour)),
                                                     letterSpacing: 0.0,
                                                     fontWeight:
                                                         FlutterFlowTheme.of(
@@ -1647,7 +1625,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     size: 15.0,
                                                   ),
                                                   options: FFButtonOptions(
-                                                    height: 40.0,
+                                                    height: 48.0,
                                                     padding:
                                                         EdgeInsetsDirectional
                                                             .fromSTEB(16.0, 0.0,
@@ -1658,28 +1636,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         EdgeInsetsDirectional
                                                             .fromSTEB(0.0, 0.0,
                                                                 0.0, 0.0),
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .secondaryText,
+                                                    iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                                    color: eventAccent(context, widget.eventpColour),
                                                     textStyle:
                                                         FlutterFlowTheme.of(
                                                                 context)
                                                             .titleSmall
                                                             .override(
-                                                              font: GoogleFonts
-                                                                  .interTight(
-                                                                fontWeight: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                              ),
-                                                              color: FlutterFlowTheme
-                                                                      .of(context)
-                                                                  .primaryBackground,
+                                                              color: onAccent(eventAccent(context, widget.eventpColour)),
                                                               letterSpacing:
                                                                   0.0,
                                                               fontWeight:
@@ -1702,6 +1666,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                               } else {
                                                 return FFButtonWidget(
                                                   onPressed: () async {
+                                                    _model.normalizeTextCase();
                                                     if (_model.formKey3
                                                                 .currentState ==
                                                             null ||
@@ -1710,25 +1675,30 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             .validate()) {
                                                       return;
                                                     }
-                                                    await EventRegistrationsTable()
-                                                        .update(
-                                                      data: {
-                                                        'fmsci_licenseNumber':
-                                                            valueOrDefault<
-                                                                String>(
-                                                          _model
-                                                              .fmsciLicenseTextController
-                                                              .text,
-                                                          '-',
-                                                        ),
-                                                      },
-                                                      matchingRows: (rows) =>
-                                                          rows.eqOrNull(
-                                                        'id',
-                                                        mecoRegistrationEventRegistrationsRow
-                                                            ?.id,
-                                                      ),
-                                                    );
+                                                    if (!_canWrite([
+                                                      mecoRegistrationEventRegistrationsRow
+                                                          ?.id
+                                                    ])) {
+                                                      return;
+                                                    }
+                                                    final saved = await _save(() =>
+                                                        EventRegistrationsTable()
+                                                            .update(
+                                                          data: mecoLicenceData(
+                                                              _model
+                                                                  .fmsciLicenseTextController
+                                                                  .text),
+                                                          matchingRows: (rows) =>
+                                                              rows.eqOrNull(
+                                                            'id',
+                                                            mecoRegistrationEventRegistrationsRow
+                                                                ?.id,
+                                                          ),
+                                                        ));
+                                                    if (!saved) {
+                                                      return;
+                                                    }
+                                                    _refreshRegistrationRow();
                                                     _model.psFeeTransDate =
                                                         mecoRegistrationEventRegistrationsRow
                                                             ?.paidAt;
@@ -1750,7 +1720,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     size: 15.0,
                                                   ),
                                                   options: FFButtonOptions(
-                                                    height: 40.0,
+                                                    height: 48.0,
                                                     padding:
                                                         EdgeInsetsDirectional
                                                             .fromSTEB(16.0, 0.0,
@@ -1762,41 +1732,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             .fromSTEB(0.0, 0.0,
                                                                 0.0, 0.0),
                                                     iconColor:
-                                                        colorFromCssString(
-                                                      widget.eventpText ?? '',
-                                                      defaultColor:
-                                                          Colors.black,
-                                                    ),
-                                                    color: colorFromCssString(
-                                                      widget.eventpColour ?? '',
-                                                      defaultColor:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .secondaryBackground,
-                                                    ),
+                                                        onAccent(eventAccent(context, widget.eventpColour)),
+                                                    color: eventAccent(context, widget.eventpColour),
                                                     textStyle: FlutterFlowTheme
                                                             .of(context)
                                                         .titleSmall
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                          ),
                                                           color:
-                                                              colorFromCssString(
-                                                            widget.eventpText ?? '',
-                                                            defaultColor:
-                                                                Colors.black,
-                                                          ),
+                                                              onAccent(eventAccent(context, widget.eventpColour)),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -1835,19 +1778,10 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 10.0, 10.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                     child:
                                         FutureBuilder<List<EventCategoriesRow>>(
-                                      future: EventCategoriesTable().queryRows(
-                                        queryFn: (q) => q
-                                            .eqOrNull(
-                                              'event_id',
-                                              widget.eventID,
-                                            )
-                                            .order('category_order',
-                                                ascending: true),
-                                      ),
+                                      future: _categoriesFuture(),
                                       builder: (context, snapshot) {
                                         // Customize what your widget looks like when it's loading.
                                         if (!snapshot.hasData) {
@@ -1871,11 +1805,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                         return Container(
                                           width: double.infinity,
                                           decoration: BoxDecoration(
-                                            color: Color(0xFFF0F0F0),
+                                            color: FlutterFlowTheme.of(context).secondaryBackground,
                                             borderRadius:
                                                 BorderRadius.circular(12.0),
                                             border: Border.all(
-                                              color: Color(0xFFE0E0E0),
+                                              color: FlutterFlowTheme.of(context).alternate,
                                               width: 1.0,
                                             ),
                                           ),
@@ -2009,18 +1943,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -2048,20 +1970,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   Align(
                                     alignment: AlignmentDirectional(-1.0, 0.0),
                                     child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 15.0, 0.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 15.0, 0.0, 0.0),
                                       child: Text(
                                         'Choose Competition Number',
                                         style: FlutterFlowTheme.of(context)
                                             .titleMedium
                                             .override(
-                                              font: GoogleFonts.interTight(
-                                                fontWeight: FontWeight.w600,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleMedium
-                                                        .fontStyle,
-                                              ),
                                               color:
                                                   FlutterFlowTheme.of(context)
                                                       .error,
@@ -2077,16 +1991,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                     ),
                                   ),
                                   Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 10.0, 10.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                     child: Container(
                                       width: double.infinity,
                                       decoration: BoxDecoration(
-                                        color: Color(0xFFF0F0F0),
+                                        color: FlutterFlowTheme.of(context).secondaryBackground,
                                         borderRadius:
                                             BorderRadius.circular(12.0),
                                         border: Border.all(
-                                          color: Color(0xFFE0E0E0),
+                                          color: FlutterFlowTheme.of(context).alternate,
                                           width: 1.0,
                                         ),
                                       ),
@@ -2108,16 +2021,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .primaryText,
@@ -2158,18 +2061,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -2195,8 +2086,10 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                       ?.entryNumber
                                                                       ?.toString(),
                                                             ),
-                                                            options: _model
-                                                                .psAvailableNumber,
+                                                            options: locked
+                                                                ? lockedNumberOptions(_model.psAvailableNumber,
+                                                                    _model.no1DropDownValue)
+                                                                : _model.psAvailableNumber,
                                                             onChanged: (val) =>
                                                                 safeSetState(() =>
                                                                     _model.no1DropDownValue =
@@ -2208,15 +2101,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .bodyMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -2242,13 +2126,8 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     .of(context)
                                                                 .secondaryBackground,
                                                             elevation: 2.0,
-                                                            borderColor: Colors
-                                                                .transparent,
-                                                            focusBorderColor:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .secondaryText,
-                                                            borderWidth: 0.0,
+                                                            borderColor: FlutterFlowTheme.of(context).alternate,
+ borderWidth: 1.0,
                                                             borderRadius: 8.0,
                                                             margin:
                                                                 EdgeInsetsDirectional
@@ -2257,6 +2136,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         0.0,
                                                                         12.0,
                                                                         0.0),
+                                                            disabled: locked,
                                                             hidesUnderline:
                                                                 true,
                                                             isOverButton: false,
@@ -2278,18 +2158,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 fontSize: 12.0,
                                                                 letterSpacing:
                                                                     0.0,
@@ -2317,8 +2185,10 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               '-',
                                                             ),
                                                           ),
-                                                          options: _model
-                                                              .psallCategoryNumbers,
+                                                          options: locked
+                                                              ? lockedNumberOptions(_model.psallCategoryNumbers,
+                                                                  _model.no2DropDownValue)
+                                                              : _model.psallCategoryNumbers,
                                                           onChanged: (val) =>
                                                               safeSetState(() =>
                                                                   _model.no2DropDownValue =
@@ -2330,17 +2200,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                       context)
                                                                   .bodyMedium
                                                                   .override(
-                                                                    font: GoogleFonts
-                                                                        .inter(
-                                                                      fontWeight: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontWeight,
-                                                                      fontStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontStyle,
-                                                                    ),
                                                                     letterSpacing:
                                                                         0.0,
                                                                     fontWeight: FlutterFlowTheme.of(
@@ -2365,9 +2224,8 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .secondaryBackground,
                                                           elevation: 2.0,
-                                                          borderColor: Colors
-                                                              .transparent,
-                                                          borderWidth: 0.0,
+                                                          borderColor: FlutterFlowTheme.of(context).alternate,
+ borderWidth: 1.0,
                                                           borderRadius: 8.0,
                                                           margin:
                                                               EdgeInsetsDirectional
@@ -2376,6 +2234,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                       0.0,
                                                                       12.0,
                                                                       0.0),
+                                                          disabled: locked,
                                                           hidesUnderline: true,
                                                           isOverButton: false,
                                                           isSearchable: false,
@@ -2416,39 +2275,20 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                             size: 15.0,
                                           ),
                                           options: FFButtonOptions(
-                                            height: 40.0,
+                                            height: 48.0,
                                             padding:
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     16.0, 0.0, 16.0, 0.0),
                                             iconPadding:
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     0.0, 0.0, 0.0, 0.0),
-                                            color: colorFromCssString(
-                                              widget.eventpColour ?? '',
-                                              defaultColor:
-                                                  FlutterFlowTheme.of(context)
-                                                      .secondaryBackground,
-                                            ),
+                                            iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                            color: eventAccent(context, widget.eventpColour),
                                             textStyle: FlutterFlowTheme.of(
                                                     context)
                                                 .titleSmall
                                                 .override(
-                                                  font: GoogleFonts.interTight(
-                                                    fontWeight:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleSmall
-                                                            .fontWeight,
-                                                    fontStyle:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleSmall
-                                                            .fontStyle,
-                                                  ),
-                                                  color: colorFromCssString(
-                                                    widget.eventpText ?? '',
-                                                    defaultColor: Colors.black,
-                                                  ),
+                                                  color: onAccent(eventAccent(context, widget.eventpColour)),
                                                   letterSpacing: 0.0,
                                                   fontWeight:
                                                       FlutterFlowTheme.of(
@@ -2490,7 +2330,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   size: 15.0,
                                                 ),
                                                 options: FFButtonOptions(
-                                                  height: 40.0,
+                                                  height: 48.0,
                                                   padding: EdgeInsetsDirectional
                                                       .fromSTEB(
                                                           16.0, 0.0, 16.0, 0.0),
@@ -2500,28 +2340,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       EdgeInsetsDirectional
                                                           .fromSTEB(0.0, 0.0,
                                                               0.0, 0.0),
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .secondaryText,
+                                                  iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                                  color: eventAccent(context, widget.eventpColour),
                                                   textStyle:
                                                       FlutterFlowTheme.of(
                                                               context)
                                                           .titleSmall
                                                           .override(
-                                                            font: GoogleFonts
-                                                                .interTight(
-                                                              fontWeight:
-                                                                  FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleSmall
-                                                                      .fontWeight,
-                                                              fontStyle:
-                                                                  FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleSmall
-                                                                      .fontStyle,
-                                                            ),
-                                                            color: Colors.white,
+                                                            color: onAccent(eventAccent(context, widget.eventpColour)),
                                                             letterSpacing: 0.0,
                                                             fontWeight:
                                                                 FlutterFlowTheme.of(
@@ -2551,37 +2377,62 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           .validate()) {
                                                     return;
                                                   }
-                                                  if (_model.no1DropDownValue ==
-                                                      null) {
+                                                  // M18: say why instead of a silent return.
+                                                  final numberMessage =
+                                                      mecoNumberChoiceMessage(
+                                                    option1:
+                                                        _model.no1DropDownValue,
+                                                    available: _model
+                                                        .psAvailableNumber,
+                                                    numbersLoading: _model
+                                                            .apiResulto4e8 ==
+                                                        null,
+                                                  );
+                                                  if (numberMessage != null) {
+                                                    showAppMessage(context,
+                                                        numberMessage);
                                                     return;
                                                   }
-                                                  await EventRegistrationsTable()
-                                                      .update(
-                                                    data: {
-                                                      'entry_number':
-                                                          int.tryParse((_model
-                                                                  .no1DropDownValue!)) ??
-                                                              0,
-                                                      'entry_number_2':
-                                                          (int.tryParse((_model
-                                                                      .no2DropDownValue!)) ??
-                                                                  0)
-                                                              .toString(),
-                                                    },
-                                                    matchingRows: (rows) =>
-                                                        rows.eqOrNull(
-                                                      'id',
-                                                      mecoRegistrationEventRegistrationsRow
-                                                          ?.id,
-                                                    ),
-                                                  );
+                                                  final userRef =
+                                                      currentUserReference;
+                                                  if (userRef == null ||
+                                                      !_canWrite([
+                                                        mecoRegistrationEventRegistrationsRow
+                                                            ?.id
+                                                      ])) {
+                                                    if (userRef == null) {
+                                                      showAppMessage(context,
+                                                          kRegistrationMissingIdMessage);
+                                                    }
+                                                    return;
+                                                  }
+                                                  final saved =
+                                                      await _save(() async {
+                                                    await EventRegistrationsTable()
+                                                        .update(
+                                                      data: mecoNumbersData(
+                                                        option1: _model
+                                                            .no1DropDownValue!,
+                                                        option2: _model
+                                                            .no2DropDownValue!,
+                                                      ),
+                                                      matchingRows: (rows) =>
+                                                          rows.eqOrNull(
+                                                        'id',
+                                                        mecoRegistrationEventRegistrationsRow
+                                                            ?.id,
+                                                      ),
+                                                    );
 
-                                                  await currentUserReference!
-                                                      .update(
-                                                          createUsersRecordData(
-                                                    prefferedEntryNumber:
-                                                        _model.no1DropDownValue,
-                                                  ));
+                                                    await userRef.update(
+                                                        mecoPreferredNumberUserData(
+                                                            _model
+                                                                .no1DropDownValue));
+                                                  });
+                                                  if (!saved) {
+                                                    return;
+                                                  }
+                                                  _refreshRegistrationRow();
                                                   await _model
                                                       .pageViewController
                                                       ?.nextPage(
@@ -2590,13 +2441,13 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     curve: Curves.ease,
                                                   );
                                                 },
-                                                text: 'Next',
+                                                text: 'Save & Next',
                                                 icon: Icon(
                                                   Icons.arrow_forward_sharp,
                                                   size: 15.0,
                                                 ),
                                                 options: FFButtonOptions(
-                                                  height: 40.0,
+                                                  height: 48.0,
                                                   padding: EdgeInsetsDirectional
                                                       .fromSTEB(
                                                           16.0, 0.0, 16.0, 0.0),
@@ -2606,36 +2457,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       EdgeInsetsDirectional
                                                           .fromSTEB(0.0, 0.0,
                                                               0.0, 0.0),
-                                                  color: colorFromCssString(
-                                                    widget.eventpColour ?? '',
-                                                    defaultColor:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .secondaryBackground,
-                                                  ),
+                                                  iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                                  color: eventAccent(context, widget.eventpColour),
                                                   textStyle: FlutterFlowTheme
                                                           .of(context)
                                                       .titleSmall
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
-                                                            colorFromCssString(
-                                                          widget.eventpText ?? '',
-                                                          defaultColor:
-                                                              Colors.black,
-                                                        ),
+                                                            onAccent(eventAccent(context, widget.eventpColour)),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -2697,18 +2526,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
                                                             FlutterFlowTheme.of(
                                                                     context)
@@ -2770,11 +2587,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                 children: [
                                                   Icon(
                                                     Icons.home_rounded,
-                                                    color: colorFromCssString(
-                                                      widget.eventpColour ?? '',
-                                                      defaultColor:
-                                                          Colors.black,
-                                                    ),
+                                                    color: eventAccent(context, widget.eventpColour),
                                                     size: 20.0,
                                                   ),
                                                   Text(
@@ -2783,19 +2596,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .primaryText,
@@ -2833,18 +2633,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -2887,6 +2675,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
+                                                          readOnly: locked,
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .words,
@@ -2895,21 +2684,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               InputDecoration(
                                                             isDense: true,
                                                             labelText:
-                                                                'Door No , Address Lane',
+                                                                'Door No, Address Lane',
                                                             labelStyle:
                                                                 FlutterFlowTheme.of(
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -2928,15 +2708,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -2952,8 +2723,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -2965,8 +2735,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -3006,7 +2775,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: _model
+                                                            suffixIcon: !locked && _model
                                                                     .addressLaneTextController!
                                                                     .text
                                                                     .isNotEmpty
@@ -3031,18 +2800,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -3116,6 +2873,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
+                                                          readOnly: locked,
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .words,
@@ -3130,15 +2888,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -3157,15 +2906,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -3181,8 +2921,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -3194,8 +2933,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -3235,7 +2973,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: _model
+                                                            suffixIcon: !locked && _model
                                                                     .streetLaneTextController!
                                                                     .text
                                                                     .isNotEmpty
@@ -3260,18 +2998,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -3345,6 +3071,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
+                                                          readOnly: locked,
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .characters,
@@ -3358,15 +3085,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -3385,15 +3103,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -3409,8 +3118,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -3422,8 +3130,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -3463,7 +3170,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: _model
+                                                            suffixIcon: !locked && _model
                                                                     .cityTextTextController!
                                                                     .text
                                                                     .isNotEmpty
@@ -3488,18 +3195,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -3573,6 +3268,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
+                                                          readOnly: locked,
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .characters,
@@ -3587,15 +3283,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -3614,15 +3301,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -3640,8 +3318,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -3653,8 +3330,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -3694,7 +3370,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: _model
+                                                            suffixIcon: !locked && _model
                                                                     .stateTextFieldTextController!
                                                                     .text
                                                                     .isNotEmpty
@@ -3719,18 +3395,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -3804,6 +3468,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -3815,15 +3480,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -3842,15 +3498,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -3868,8 +3515,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -3881,8 +3527,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -3922,7 +3567,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: _model
+                                                            suffixIcon: !locked && _model
                                                                     .zipcodeTextFieldTextController!
                                                                     .text
                                                                     .isNotEmpty
@@ -3947,18 +3592,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -4022,18 +3655,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -4059,9 +3680,8 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               .of(context)
                                                           .secondaryBackground,
                                                       elevation: 2.0,
-                                                      borderColor:
-                                                          Colors.transparent,
-                                                      borderWidth: 0.0,
+                                                      borderColor: FlutterFlowTheme.of(context).alternate,
+ borderWidth: 1.0,
                                                       borderRadius: 8.0,
                                                       margin:
                                                           EdgeInsetsDirectional
@@ -4070,6 +3690,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   0.0,
                                                                   12.0,
                                                                   0.0),
+                                                      disabled: locked,
                                                       hidesUnderline: true,
                                                       isOverButton: false,
                                                       isSearchable: false,
@@ -4101,6 +3722,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 .countryTextFieldFocusNode,
                                                             autofocus: false,
                                                             enabled: true,
+                                                            readOnly: locked,
                                                             textCapitalization:
                                                                 TextCapitalization
                                                                     .characters,
@@ -4115,15 +3737,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         fontSize:
                                                                             12.0,
                                                                         letterSpacing:
@@ -4140,15 +3753,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                           context)
                                                                       .labelMedium
                                                                       .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .labelMedium
-                                                                              .fontStyle,
-                                                                        ),
                                                                         fontSize:
                                                                             10.0,
                                                                         letterSpacing:
@@ -4164,8 +3768,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   OutlineInputBorder(
                                                                 borderSide:
                                                                     BorderSide(
-                                                                  color: Color(
-                                                                      0x00000000),
+                                                                  color: Colors.transparent,
                                                                   width: 1.0,
                                                                 ),
                                                                 borderRadius:
@@ -4177,8 +3780,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   OutlineInputBorder(
                                                                 borderSide:
                                                                     BorderSide(
-                                                                  color: Color(
-                                                                      0x00000000),
+                                                                  color: Colors.transparent,
                                                                   width: 1.0,
                                                                 ),
                                                                 borderRadius:
@@ -4223,18 +3825,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     .of(context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -4299,11 +3889,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   Icon(
                                                     Icons
                                                         .contact_emergency_rounded,
-                                                    color: colorFromCssString(
-                                                      widget.eventpColour ?? '',
-                                                      defaultColor:
-                                                          Colors.black,
-                                                    ),
+                                                    color: eventAccent(context, widget.eventpColour),
                                                     size: 20.0,
                                                   ),
                                                   Text(
@@ -4312,19 +3898,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .primaryText,
@@ -4380,6 +3953,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
+                                                          readOnly: locked,
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .characters,
@@ -4393,15 +3967,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -4420,15 +3985,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -4446,8 +4002,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -4459,8 +4014,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -4500,7 +4054,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: _model
+                                                            suffixIcon: !locked && _model
                                                                     .emergencyTextFieldTextController!
                                                                     .text
                                                                     .isNotEmpty
@@ -4525,18 +4079,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -4610,6 +4152,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
+                                                          readOnly: locked,
                                                           textCapitalization:
                                                               TextCapitalization
                                                                   .characters,
@@ -4624,15 +4167,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -4651,15 +4185,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -4677,8 +4202,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -4690,8 +4214,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -4731,7 +4254,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: _model
+                                                            suffixIcon: !locked && _model
                                                                     .relationshipTextFieldTextController!
                                                                     .text
                                                                     .isNotEmpty
@@ -4756,18 +4279,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -4833,6 +4344,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .textFieldFocusNode1,
                                                               autofocus: false,
                                                               enabled: true,
+                                                              readOnly: locked,
                                                               obscureText:
                                                                   false,
                                                               decoration:
@@ -4844,15 +4356,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -4869,15 +4372,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -4895,8 +4389,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     OutlineInputBorder(
                                                                   borderSide:
                                                                       BorderSide(
-                                                                    color: Color(
-                                                                        0x00000000),
+                                                                    color: Colors.transparent,
                                                                     width: 1.0,
                                                                   ),
                                                                   borderRadius:
@@ -4908,8 +4401,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     OutlineInputBorder(
                                                                   borderSide:
                                                                       BorderSide(
-                                                                    color: Color(
-                                                                        0x00000000),
+                                                                    color: Colors.transparent,
                                                                     width: 1.0,
                                                                   ),
                                                                   borderRadius:
@@ -4954,17 +4446,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                       .of(context)
                                                                   .bodyMedium
                                                                   .override(
-                                                                    font: GoogleFonts
-                                                                        .inter(
-                                                                      fontWeight: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontWeight,
-                                                                      fontStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontStyle,
-                                                                    ),
                                                                     letterSpacing:
                                                                         0.0,
                                                                     fontWeight: FlutterFlowTheme.of(
@@ -5028,6 +4509,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               ),
                                                               autofocus: false,
                                                               enabled: true,
+                                                              readOnly: locked,
                                                               obscureText:
                                                                   false,
                                                               decoration:
@@ -5039,15 +4521,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -5065,15 +4538,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -5091,8 +4555,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     OutlineInputBorder(
                                                                   borderSide:
                                                                       BorderSide(
-                                                                    color: Color(
-                                                                        0x00000000),
+                                                                    color: Colors.transparent,
                                                                     width: 1.0,
                                                                   ),
                                                                   borderRadius:
@@ -5104,8 +4567,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     OutlineInputBorder(
                                                                   borderSide:
                                                                       BorderSide(
-                                                                    color: Color(
-                                                                        0x00000000),
+                                                                    color: Colors.transparent,
                                                                     width: 1.0,
                                                                   ),
                                                                   borderRadius:
@@ -5145,7 +4607,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 fillColor: FlutterFlowTheme.of(
                                                                         context)
                                                                     .secondaryBackground,
-                                                                suffixIcon: _model
+                                                                suffixIcon: !locked && _model
                                                                         .emergencycontactTextFieldTextController1!
                                                                         .text
                                                                         .isNotEmpty
@@ -5172,17 +4634,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                       .of(context)
                                                                   .bodyMedium
                                                                   .override(
-                                                                    font: GoogleFonts
-                                                                        .inter(
-                                                                      fontWeight: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontWeight,
-                                                                      fontStyle: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .bodyMedium
-                                                                          .fontStyle,
-                                                                    ),
                                                                     letterSpacing:
                                                                         0.0,
                                                                     fontWeight: FlutterFlowTheme.of(
@@ -5239,6 +4690,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           ),
                                                           autofocus: false,
                                                           enabled: true,
+                                                          readOnly: locked,
                                                           obscureText: false,
                                                           decoration:
                                                               InputDecoration(
@@ -5250,15 +4702,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           12.0,
                                                                       letterSpacing:
@@ -5277,15 +4720,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .labelMedium
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .inter(
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           10.0,
                                                                       letterSpacing:
@@ -5303,8 +4737,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -5316,8 +4749,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: Color(
-                                                                    0x00000000),
+                                                                color: Colors.transparent,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -5357,7 +4789,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             fillColor: FlutterFlowTheme
                                                                     .of(context)
                                                                 .secondaryBackground,
-                                                            suffixIcon: _model
+                                                            suffixIcon: !locked && _model
                                                                     .emergencycontactTextFieldTextController2!
                                                                     .text
                                                                     .isNotEmpty
@@ -5382,18 +4814,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -5446,39 +4866,20 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                           size: 15.0,
                                         ),
                                         options: FFButtonOptions(
-                                          height: 40.0,
+                                          height: 48.0,
                                           padding:
                                               EdgeInsetsDirectional.fromSTEB(
                                                   16.0, 0.0, 16.0, 0.0),
                                           iconPadding:
                                               EdgeInsetsDirectional.fromSTEB(
                                                   0.0, 0.0, 0.0, 0.0),
-                                          color: colorFromCssString(
-                                            widget.eventpColour ?? '',
-                                            defaultColor:
-                                                FlutterFlowTheme.of(context)
-                                                    .secondaryBackground,
-                                          ),
+                                          iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                          color: eventAccent(context, widget.eventpColour),
                                           textStyle: FlutterFlowTheme.of(
                                                   context)
                                               .titleSmall
                                               .override(
-                                                font: GoogleFonts.interTight(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontStyle,
-                                                ),
-                                                color: colorFromCssString(
-                                                  widget.eventpText ?? '',
-                                                  defaultColor: Colors.black,
-                                                ),
+                                                color: onAccent(eventAccent(context, widget.eventpColour)),
                                                 letterSpacing: 0.0,
                                                 fontWeight:
                                                     FlutterFlowTheme.of(context)
@@ -5517,7 +4918,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                 size: 15.0,
                                               ),
                                               options: FFButtonOptions(
-                                                height: 40.0,
+                                                height: 48.0,
                                                 padding: EdgeInsetsDirectional
                                                     .fromSTEB(
                                                         16.0, 0.0, 16.0, 0.0),
@@ -5527,29 +4928,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     EdgeInsetsDirectional
                                                         .fromSTEB(
                                                             0.0, 0.0, 0.0, 0.0),
+                                                iconColor: onAccent(eventAccent(context, widget.eventpColour)),
                                                 color:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryText,
+                                                    eventAccent(context, widget.eventpColour),
                                                 textStyle:
                                                     FlutterFlowTheme.of(context)
                                                         .titleSmall
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                          ),
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .primaryBackground,
+                                                          color: onAccent(eventAccent(context, widget.eventpColour)),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -5570,6 +4956,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                           } else {
                                             return FFButtonWidget(
                                               onPressed: () async {
+                                                _model.normalizeTextCase();
                                                 if (_model.formKey1
                                                             .currentState ==
                                                         null ||
@@ -5579,107 +4966,86 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   return;
                                                 }
 
-                                                await currentUserReference!
-                                                    .update(
-                                                        createUsersRecordData(
-                                                  address:
-                                                      createUserAddressStruct(
-                                                    addressLane: _model
-                                                        .addressLaneTextController
-                                                        .text,
-                                                    streetLane: _model
-                                                        .streetLaneTextController
-                                                        .text,
-                                                    city: _model
-                                                        .cityTextTextController
-                                                        .text,
-                                                    state: _model
-                                                        .stateTextFieldTextController
-                                                        .text,
-                                                    pincode: _model
-                                                        .zipcodeTextFieldTextController
-                                                        .text,
-                                                    country: _model
-                                                                .dropDownValue ==
-                                                            'OTHERS'
-                                                        ? _model
-                                                            .countryTextFieldTextController
-                                                            .text
-                                                        : _model.dropDownValue,
-                                                    clearUnsetFields: false,
-                                                  ),
-                                                  eventEmegencyDetails:
-                                                      createUserEmergencyDetailsStruct(
-                                                    emergencyName: _model
-                                                        .emergencyTextFieldTextController
-                                                        .text,
-                                                    emergencyPhone:
-                                                        '${_model.textController10.text}-${_model.emergencycontactTextFieldTextController1.text}',
-                                                    relationship: _model
-                                                        .relationshipTextFieldTextController
-                                                        .text,
-                                                    emergencyEmail: _model
-                                                        .emergencycontactTextFieldTextController2
-                                                        .text,
-                                                    clearUnsetFields: false,
-                                                  ),
-                                                ));
-                                                await AppUsersTable().update(
-                                                  data: {
-                                                    'address_lane_1': _model
-                                                        .addressLaneTextController
-                                                        .text,
-                                                    'address_lane_2': _model
-                                                        .streetLaneTextController
-                                                        .text,
-                                                    'city': _model
-                                                        .cityTextTextController
-                                                        .text,
-                                                    'state': _model
-                                                        .stateTextFieldTextController
-                                                        .text,
-                                                    'zipcode': _model
-                                                        .zipcodeTextFieldTextController
-                                                        .text,
-                                                    'country': _model
-                                                                .dropDownValue ==
-                                                            'OTHERS'
-                                                        ? _model
-                                                            .countryTextFieldTextController
-                                                            .text
-                                                        : _model.dropDownValue,
-                                                    'emergy_name': _model
-                                                        .emergencyTextFieldTextController
-                                                        .text,
-                                                    'emergy_relation': _model
-                                                        .relationshipTextFieldTextController
-                                                        .text,
-                                                    'emergy_contact':
-                                                        '${_model.textController10.text}-${_model.emergencycontactTextFieldTextController1.text}',
-                                                    'emergy_email': _model
-                                                        .emergencycontactTextFieldTextController2
-                                                        .text,
-                                                  },
-                                                  matchingRows: (rows) =>
-                                                      rows.eqOrNull(
-                                                    'id',
-                                                    widget.driverID,
-                                                  ),
+                                                // All three writes need their ids
+                                                // (M2): Firestore user, app_users
+                                                // row (driver id), entry row.
+                                                final userRef = currentUserReference;
+                                                if (userRef == null ||
+                                                    !_canWrite([
+                                                      widget.driverID,
+                                                      mecoRegistrationEventRegistrationsRow
+                                                          ?.id
+                                                    ])) {
+                                                  if (userRef == null) {
+                                                    showAppMessage(context,
+                                                        kRegistrationMissingIdMessage);
+                                                  }
+                                                  return;
+                                                }
+                                                final address = MecoAddressInput(
+                                                  addressLane: _model
+                                                      .addressLaneTextController
+                                                      .text,
+                                                  streetLane: _model
+                                                      .streetLaneTextController
+                                                      .text,
+                                                  city: _model
+                                                      .cityTextTextController
+                                                      .text,
+                                                  state: _model
+                                                      .stateTextFieldTextController
+                                                      .text,
+                                                  pincode: _model
+                                                      .zipcodeTextFieldTextController
+                                                      .text,
+                                                  country: mecoCountry(
+                                                      _model.dropDownValue,
+                                                      _model
+                                                          .countryTextFieldTextController
+                                                          .text),
+                                                  emergencyName: _model
+                                                      .emergencyTextFieldTextController
+                                                      .text,
+                                                  emergencyPhone: mecoEmergencyPhone(
+                                                      _model.textController10.text,
+                                                      _model
+                                                          .emergencycontactTextFieldTextController1
+                                                          .text),
+                                                  relationship: _model
+                                                      .relationshipTextFieldTextController
+                                                      .text,
+                                                  emergencyEmail: _model
+                                                      .emergencycontactTextFieldTextController2
+                                                      .text,
                                                 );
-                                                await EventRegistrationsTable()
-                                                    .update(
-                                                  data: {
-                                                    'applicant_city': _model
-                                                        .cityTextTextController
-                                                        .text,
-                                                  },
-                                                  matchingRows: (rows) =>
-                                                      rows.eqOrNull(
-                                                    'id',
-                                                    mecoRegistrationEventRegistrationsRow
-                                                        ?.id,
-                                                  ),
-                                                );
+                                                final saved = await _save(() async {
+                                                  await userRef.update(
+                                                      mecoAddressUserData(address));
+                                                  await AppUsersTable().update(
+                                                    data: mecoAddressAppUserData(
+                                                        address),
+                                                    matchingRows: (rows) =>
+                                                        rows.eqOrNull(
+                                                      'id',
+                                                      widget.driverID,
+                                                    ),
+                                                  );
+                                                  await EventRegistrationsTable()
+                                                      .update(
+                                                    data: mecoApplicantCityData(
+                                                        address.city),
+                                                    matchingRows: (rows) =>
+                                                        rows.eqOrNull(
+                                                      'id',
+                                                      mecoRegistrationEventRegistrationsRow
+                                                          ?.id,
+                                                    ),
+                                                  );
+                                                });
+                                                if (!saved) {
+                                                  return;
+                                                }
+                                                _refreshRegistrationRow();
                                                 await _model.pageViewController
                                                     ?.nextPage(
                                                   duration: Duration(
@@ -5687,13 +5053,13 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   curve: Curves.ease,
                                                 );
                                               },
-                                              text: 'Next',
+                                              text: 'Save & Next',
                                               icon: Icon(
                                                 Icons.arrow_forward_sharp,
                                                 size: 15.0,
                                               ),
                                               options: FFButtonOptions(
-                                                height: 40.0,
+                                                height: 48.0,
                                                 padding: EdgeInsetsDirectional
                                                     .fromSTEB(
                                                         16.0, 0.0, 16.0, 0.0),
@@ -5703,36 +5069,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     EdgeInsetsDirectional
                                                         .fromSTEB(
                                                             0.0, 0.0, 0.0, 0.0),
-                                                color: colorFromCssString(
-                                                  widget.eventpColour ?? '',
-                                                  defaultColor:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .secondaryBackground,
-                                                ),
+                                                iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                                color: eventAccent(context, widget.eventpColour),
                                                 textStyle:
                                                     FlutterFlowTheme.of(context)
                                                         .titleSmall
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .fontStyle,
-                                                          ),
                                                           color:
-                                                              colorFromCssString(
-                                                            widget.eventpText ?? '',
-                                                            defaultColor:
-                                                                Colors.black,
-                                                          ),
+                                                              onAccent(eventAccent(context, widget.eventpColour)),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -5789,10 +5133,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                             children: [
                                               Icon(
                                                 Icons.groups_3_outlined,
-                                                color: colorFromCssString(
-                                                  widget.eventpColour ?? '',
-                                                  defaultColor: Colors.black,
-                                                ),
+                                                color: eventAccent(context, widget.eventpColour),
                                                 size: 20.0,
                                               ),
                                               Text(
@@ -5801,19 +5142,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .titleMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           color: FlutterFlowTheme
                                                                   .of(context)
                                                               .primaryText,
@@ -5873,6 +5201,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       ),
                                                       autofocus: false,
                                                       enabled: true,
+                                                      readOnly: locked,
                                                       textCapitalization:
                                                           TextCapitalization
                                                               .words,
@@ -5887,18 +5216,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -5917,18 +5234,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -5944,8 +5249,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: Colors.transparent,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -5957,8 +5261,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: Colors.transparent,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -6001,7 +5304,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         prefixIcon: Icon(
                                                           Icons.person,
                                                         ),
-                                                        suffixIcon: _model
+                                                        suffixIcon: !locked && _model
                                                                 .entrantManagerTextController!
                                                                 .text
                                                                 .isNotEmpty
@@ -6026,18 +5329,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -6107,6 +5398,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       ),
                                                       autofocus: false,
                                                       enabled: true,
+                                                      readOnly: locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -6118,18 +5410,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -6148,18 +5428,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -6175,8 +5443,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: Colors.transparent,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -6188,8 +5455,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: Colors.transparent,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -6232,7 +5498,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         prefixIcon: Icon(
                                                           Icons.phone_in_talk,
                                                         ),
-                                                        suffixIcon: _model
+                                                        suffixIcon: !locked && _model
                                                                 .entrantMobileTextController!
                                                                 .text
                                                                 .isNotEmpty
@@ -6257,18 +5523,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -6326,6 +5580,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       ),
                                                       autofocus: false,
                                                       enabled: true,
+                                                      readOnly: locked,
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
@@ -6337,18 +5592,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       12.0,
                                                                   letterSpacing:
@@ -6367,18 +5610,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -6394,8 +5625,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: Colors.transparent,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -6407,8 +5637,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: Colors.transparent,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -6452,7 +5681,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           Icons
                                                               .alternate_email_outlined,
                                                         ),
-                                                        suffixIcon: _model
+                                                        suffixIcon: !locked && _model
                                                                 .entrantemailTextController!
                                                                 .text
                                                                 .isNotEmpty
@@ -6477,18 +5706,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -6540,6 +5757,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       ),
                                                       autofocus: false,
                                                       enabled: true,
+                                                      readOnly: locked,
                                                       textCapitalization:
                                                           TextCapitalization
                                                               .characters,
@@ -6554,18 +5772,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       10.0,
                                                                   letterSpacing:
@@ -6584,18 +5790,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   fontSize:
                                                                       10.0,
                                                                   letterSpacing:
@@ -6613,8 +5807,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: Colors.transparent,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -6626,8 +5819,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             OutlineInputBorder(
                                                           borderSide:
                                                               BorderSide(
-                                                            color: Color(
-                                                                0x00000000),
+                                                            color: Colors.transparent,
                                                             width: 1.0,
                                                           ),
                                                           borderRadius:
@@ -6670,7 +5862,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         prefixIcon: Icon(
                                                           Icons.fax,
                                                         ),
-                                                        suffixIcon: _model
+                                                        suffixIcon: !locked && _model
                                                                 .entrantFmsciTextController!
                                                                 .text
                                                                 .isNotEmpty
@@ -6695,18 +5887,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -6772,7 +5952,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   size: 15.0,
                                                 ),
                                                 options: FFButtonOptions(
-                                                  height: 40.0,
+                                                  height: 48.0,
                                                   padding: EdgeInsetsDirectional
                                                       .fromSTEB(
                                                           16.0, 0.0, 16.0, 0.0),
@@ -6780,36 +5960,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       EdgeInsetsDirectional
                                                           .fromSTEB(0.0, 0.0,
                                                               0.0, 0.0),
-                                                  color: colorFromCssString(
-                                                    widget.eventpColour ?? '',
-                                                    defaultColor:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .secondaryBackground,
-                                                  ),
+                                                  iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                                  color: eventAccent(context, widget.eventpColour),
                                                   textStyle: FlutterFlowTheme
                                                           .of(context)
                                                       .titleSmall
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
-                                                            colorFromCssString(
-                                                          widget.eventpText ?? '',
-                                                          defaultColor:
-                                                              Colors.black,
-                                                        ),
+                                                            onAccent(eventAccent(context, widget.eventpColour)),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -6854,7 +6012,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         size: 15.0,
                                                       ),
                                                       options: FFButtonOptions(
-                                                        height: 40.0,
+                                                        height: 48.0,
                                                         padding:
                                                             EdgeInsetsDirectional
                                                                 .fromSTEB(
@@ -6871,29 +6029,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     0.0,
                                                                     0.0,
                                                                     0.0),
+                                                        iconColor: onAccent(eventAccent(context, widget.eventpColour)),
                                                         color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .secondaryText,
+                                                            eventAccent(context, widget.eventpColour),
                                                         textStyle:
                                                             FlutterFlowTheme.of(
                                                                     context)
                                                                 .titleSmall
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .interTight(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .fontStyle,
-                                                                  ),
-                                                                  color: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .primaryBackground,
+                                                                  color: onAccent(eventAccent(context, widget.eventpColour)),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -6914,6 +6058,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   } else {
                                                     return FFButtonWidget(
                                                       onPressed: () async {
+                                                        _model.normalizeTextCase();
                                                         if (_model.formKey4
                                                                     .currentState ==
                                                                 null ||
@@ -6922,32 +6067,43 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 .validate()) {
                                                           return;
                                                         }
-                                                        await EventRegistrationsTable()
-                                                            .update(
-                                                          data: {
-                                                            'teamManager': _model
-                                                                .entrantManagerTextController
-                                                                .text,
-                                                            'team_email': _model
-                                                                .entrantemailTextController
-                                                                .text,
-                                                            'teamMangerPhone':
-                                                                _model
-                                                                    .entrantMobileTextController
-                                                                    .text,
-                                                            'team_fmsciLicense':
-                                                                _model
-                                                                    .entrantFmsciTextController
-                                                                    .text,
-                                                          },
-                                                          matchingRows:
-                                                              (rows) =>
-                                                                  rows.eqOrNull(
-                                                            'id',
-                                                            mecoRegistrationEventRegistrationsRow
-                                                                ?.id,
-                                                          ),
-                                                        );
+                                                        if (!_canWrite([
+                                                          mecoRegistrationEventRegistrationsRow
+                                                              ?.id
+                                                        ])) {
+                                                          return;
+                                                        }
+                                                        final saved =
+                                                            await _save(() =>
+                                                                EventRegistrationsTable()
+                                                                    .update(
+                                                                  data:
+                                                                      mecoTeamData(
+                                                                    manager: _model
+                                                                        .entrantManagerTextController
+                                                                        .text,
+                                                                    email: _model
+                                                                        .entrantemailTextController
+                                                                        .text,
+                                                                    phone: _model
+                                                                        .entrantMobileTextController
+                                                                        .text,
+                                                                    fmsciLicence: _model
+                                                                        .entrantFmsciTextController
+                                                                        .text,
+                                                                  ),
+                                                                  matchingRows:
+                                                                      (rows) =>
+                                                                          rows.eqOrNull(
+                                                                    'id',
+                                                                    mecoRegistrationEventRegistrationsRow
+                                                                        ?.id,
+                                                                  ),
+                                                                ));
+                                                        if (!saved) {
+                                                          return;
+                                                        }
+                                                        _refreshRegistrationRow();
                                                         await _model
                                                             .pageViewController
                                                             ?.nextPage(
@@ -6957,14 +6113,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           curve: Curves.ease,
                                                         );
                                                       },
-                                                      text: 'Next',
+                                                      text: 'Save & Next',
                                                       icon: Icon(
                                                         Icons
                                                             .arrow_forward_sharp,
                                                         size: 15.0,
                                                       ),
                                                       options: FFButtonOptions(
-                                                        height: 40.0,
+                                                        height: 48.0,
                                                         padding:
                                                             EdgeInsetsDirectional
                                                                 .fromSTEB(
@@ -6981,38 +6137,16 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     0.0,
                                                                     0.0,
                                                                     0.0),
+                                                        iconColor: onAccent(eventAccent(context, widget.eventpColour)),
                                                         color:
-                                                            colorFromCssString(
-                                                          widget.eventpColour ?? '',
-                                                          defaultColor:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .secondaryBackground,
-                                                        ),
+                                                            eventAccent(context, widget.eventpColour),
                                                         textStyle:
                                                             FlutterFlowTheme.of(
                                                                     context)
                                                                 .titleSmall
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .interTight(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .titleSmall
-                                                                        .fontStyle,
-                                                                  ),
                                                                   color:
-                                                                      colorFromCssString(
-                                                                    widget
-                                                                        .eventpText ?? '',
-                                                                    defaultColor:
-                                                                        Colors
-                                                                            .black,
-                                                                  ),
+                                                                      onAccent(eventAccent(context, widget.eventpColour)),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -7054,8 +6188,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   Align(
                                     alignment: AlignmentDirectional(0.0, 0.0),
                                     child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 20.0, 0.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 20.0, 0.0, 0.0),
                                       child: Text(
                                         'PAYMENT - ENTRY FEE',
                                         style: FlutterFlowTheme.of(context)
@@ -7084,10 +6217,9 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   Align(
                                     alignment: AlignmentDirectional(-1.0, 0.0),
                                     child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 10.0, 0.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 0.0, 0.0),
                                       child: Text(
-                                        'Bank Details ',
+                                        'Bank Details',
                                         style: FlutterFlowTheme.of(context)
                                             .titleMedium
                                             .override(
@@ -7112,16 +6244,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                     ),
                                   ),
                                   Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 10.0, 10.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                     child: Container(
                                       width: double.infinity,
                                       decoration: BoxDecoration(
-                                        color: Color(0xFFF0F0F0),
+                                        color: FlutterFlowTheme.of(context).secondaryBackground,
                                         borderRadius:
                                             BorderRadius.circular(12.0),
                                         border: Border.all(
-                                          color: Color(0xFFE0E0E0),
+                                          color: FlutterFlowTheme.of(context).alternate,
                                           width: 1.0,
                                         ),
                                       ),
@@ -7227,19 +6358,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -7319,19 +6437,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -7411,19 +6516,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -7504,19 +6596,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -7539,10 +6618,9 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   Align(
                                     alignment: AlignmentDirectional(-1.0, 0.0),
                                     child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 10.0, 0.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 0.0, 0.0),
                                       child: Text(
-                                        'UPI QR Details ',
+                                        'UPI QR Details',
                                         style: FlutterFlowTheme.of(context)
                                             .titleMedium
                                             .override(
@@ -7567,16 +6645,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                     ),
                                   ),
                                   Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 10.0, 10.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                     child: Container(
                                       width: double.infinity,
                                       decoration: BoxDecoration(
-                                        color: Color(0xFFF0F0F0),
+                                        color: FlutterFlowTheme.of(context).secondaryBackground,
                                         borderRadius:
                                             BorderRadius.circular(12.0),
                                         border: Border.all(
-                                          color: Color(0xFFE0E0E0),
+                                          color: FlutterFlowTheme.of(context).alternate,
                                           width: 1.0,
                                         ),
                                       ),
@@ -7638,8 +6715,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   Align(
                                     alignment: AlignmentDirectional(-1.0, 0.0),
                                     child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 15.0, 0.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 15.0, 0.0, 0.0),
                                       child: Text(
                                         'Entry Fee Details',
                                         style: FlutterFlowTheme.of(context)
@@ -7667,8 +6743,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   ),
                                   if (false)
                                     Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 10.0, 10.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                       child: FutureBuilder<
                                           List<MecoKartingSupportRecord>>(
                                         future:
@@ -7708,11 +6783,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                           return Container(
                                             width: double.infinity,
                                             decoration: BoxDecoration(
-                                              color: Color(0xFFF0F0F0),
+                                              color: FlutterFlowTheme.of(context).secondaryBackground,
                                               borderRadius:
                                                   BorderRadius.circular(12.0),
                                               border: Border.all(
-                                                color: Color(0xFFE0E0E0),
+                                                color: FlutterFlowTheme.of(context).alternate,
                                                 width: 1.0,
                                               ),
                                             ),
@@ -7837,18 +6912,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -7945,18 +7008,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -8090,18 +7141,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -8198,18 +7237,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -8231,22 +7258,10 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                       ),
                                     ),
                                   Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 10.0, 10.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                     child:
                                         FutureBuilder<List<EventCategoriesRow>>(
-                                      future:
-                                          EventCategoriesTable().querySingleRow(
-                                        queryFn: (q) => q
-                                            .eqOrNull(
-                                              'event_id',
-                                              widget.eventID,
-                                            )
-                                            .eqOrNull(
-                                              'category_name',
-                                              widget.category,
-                                            ),
-                                      ),
+                                      future: _categoryFuture(),
                                       builder: (context, snapshot) {
                                         // Customize what your widget looks like when it's loading.
                                         if (!snapshot.hasData) {
@@ -8277,11 +7292,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                         return Container(
                                           width: double.infinity,
                                           decoration: BoxDecoration(
-                                            color: Color(0xFFF0F0F0),
+                                            color: FlutterFlowTheme.of(context).secondaryBackground,
                                             borderRadius:
                                                 BorderRadius.circular(12.0),
                                             border: Border.all(
-                                              color: Color(0xFFE0E0E0),
+                                              color: FlutterFlowTheme.of(context).alternate,
                                               width: 1.0,
                                             ),
                                           ),
@@ -8367,7 +7382,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             String>(
                                                           containerEventCategoriesRow
                                                               ?.entryFee,
-                                                          '....',
+                                                          '-',
                                                         ),
                                                         style:
                                                             FlutterFlowTheme.of(
@@ -8406,19 +7421,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -8476,7 +7478,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             String>(
                                                           containerEventCategoriesRow
                                                               ?.lateEntryFee,
-                                                          '....',
+                                                          '-',
                                                         ),
                                                         style:
                                                             FlutterFlowTheme.of(
@@ -8515,19 +7517,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -8552,8 +7541,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   Align(
                                     alignment: AlignmentDirectional(-1.0, 0.0),
                                     child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 15.0, 0.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 15.0, 0.0, 0.0),
                                       child: Text(
                                         'Payment Details',
                                         style: FlutterFlowTheme.of(context)
@@ -8634,16 +7622,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                       ),
                                     ),
                                   Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 10.0, 10.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                     child: Container(
                                       width: double.infinity,
                                       decoration: BoxDecoration(
-                                        color: Color(0xFFF0F0F0),
+                                        color: FlutterFlowTheme.of(context).secondaryBackground,
                                         borderRadius:
                                             BorderRadius.circular(12.0),
                                         border: Border.all(
-                                          color: Color(0xFFE0E0E0),
+                                          color: FlutterFlowTheme.of(context).alternate,
                                           width: 1.0,
                                         ),
                                       ),
@@ -8660,7 +7647,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                             children: [
                                               SelectionArea(
                                                   child: Text(
-                                                'Payment Mode ',
+                                                'Payment Mode',
                                                 style:
                                                     FlutterFlowTheme.of(context)
                                                         .titleMedium
@@ -8717,19 +7704,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -8743,7 +7717,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .fontStyle,
                                                         ),
                                                 hintText:
-                                                    'Select Payment Mode ...',
+                                                    'Select Payment Mode...',
                                                 icon: Icon(
                                                   Icons
                                                       .keyboard_arrow_down_rounded,
@@ -8756,12 +7730,13 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .secondaryBackground,
                                                 elevation: 2.0,
-                                                borderColor: Colors.transparent,
-                                                borderWidth: 0.0,
+                                                borderColor: FlutterFlowTheme.of(context).alternate,
+ borderWidth: 1.0,
                                                 borderRadius: 8.0,
                                                 margin: EdgeInsetsDirectional
                                                     .fromSTEB(
                                                         12.0, 0.0, 12.0, 0.0),
+                                                disabled: locked,
                                                 hidesUnderline: true,
                                                 isOverButton: false,
                                                 isSearchable: false,
@@ -8850,18 +7825,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -8881,23 +7844,13 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     borderRadius: 8.0,
                                                     buttonSize: 40.0,
                                                     fillColor:
-                                                        colorFromCssString(
-                                                      widget.eventpColour ?? '',
-                                                      defaultColor:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .secondaryBackground,
-                                                    ),
+                                                        eventAccent(context, widget.eventpColour),
                                                     icon: Icon(
                                                       Icons.calendar_month,
-                                                      color: colorFromCssString(
-                                                        widget.eventpText ?? '',
-                                                        defaultColor:
-                                                            Colors.black,
-                                                      ),
+                                                      color: onAccent(eventAccent(context, widget.eventpColour)),
                                                       size: 24.0,
                                                     ),
-                                                    onPressed: () async {
+                                                    onPressed: locked ? null : () async {
                                                       final _datePicked1Date =
                                                           await showDatePicker(
                                                         context: context,
@@ -8925,14 +7878,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .headlineLarge
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .interTight(
-                                                                        fontWeight:
-                                                                            FontWeight.w600,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .headlineLarge
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           32.0,
                                                                       letterSpacing:
@@ -8970,27 +7915,17 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         },
                                                       );
 
-                                                      if (_datePicked1Date !=
-                                                          null) {
-                                                        safeSetState(() {
-                                                          _model.datePicked1 =
-                                                              DateTime(
-                                                            _datePicked1Date
-                                                                .year,
-                                                            _datePicked1Date
-                                                                .month,
-                                                            _datePicked1Date
-                                                                .day,
-                                                          );
-                                                        });
-                                                      } else if (_model
-                                                              .datePicked1 !=
-                                                          null) {
-                                                        safeSetState(() {
-                                                          _model.datePicked1 =
-                                                              getCurrentTimestamp;
-                                                        });
-                                                      }
+                                                      // A cancelled picker keeps the
+                                                      // picked date (M5).
+                                                      safeSetState(() {
+                                                        _model.datePicked1 =
+                                                            mecoDateAfterPicker(
+                                                          picked:
+                                                              _datePicked1Date,
+                                                          current: _model
+                                                              .datePicked1,
+                                                        );
+                                                      });
                                                     },
                                                   ),
                                                 ],
@@ -9093,18 +8028,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -9121,18 +8044,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -9168,18 +8079,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                 ),
                                               FutureBuilder<
                                                   List<EventCategoriesRow>>(
-                                                future: EventCategoriesTable()
-                                                    .querySingleRow(
-                                                  queryFn: (q) => q
-                                                      .eqOrNull(
-                                                        'event_id',
-                                                        widget.eventID,
-                                                      )
-                                                      .eqOrNull(
-                                                        'category_name',
-                                                        widget.category,
-                                                      ),
-                                                ),
+                                                future: _categoryFuture(),
                                                 builder: (context, snapshot) {
                                                   // Customize what your widget looks like when it's loading.
                                                   if (!snapshot.hasData) {
@@ -9207,7 +8107,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               .first
                                                           : null;
 
-                                                  return Row(
+                                                  return keepRadioColoursWhenLocked(
+                                                    locked: locked,
+                                                    selected: FlutterFlowTheme.of(context).error,
+                                                    unselected: FlutterFlowTheme.of(context).secondaryText,
+                                                    child: Row(
                                                     mainAxisSize:
                                                         MainAxisSize.max,
                                                     children: [
@@ -9216,7 +8120,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           mecoFeeOrZero(rowEventCategoriesRow?.entryFee)
                                                         ].toList(),
                                                         onChanged:
-                                                            lateFeeApplies(widget.lateFeeDate, getCurrentTimestamp)
+                                                            locked || lateFeeApplies(widget.lateFeeDate, getCurrentTimestamp)
                                                                 ? null
                                                                 : (val) =>
                                                                     safeSetState(
@@ -9237,18 +8141,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -9265,18 +8157,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -9314,7 +8194,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               rowEventCategoriesRow?.entryFee))
                                                         ].toList(),
                                                         onChanged:
-                                                            !lateFeeApplies(widget.lateFeeDate, getCurrentTimestamp)
+                                                            locked || !lateFeeApplies(widget.lateFeeDate, getCurrentTimestamp)
                                                                 ? null
                                                                 : (val) =>
                                                                     safeSetState(
@@ -9335,18 +8215,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -9363,18 +8231,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     context)
                                                                 .bodyMedium
                                                                 .override(
-                                                                  font:
-                                                                      GoogleFonts
-                                                                          .inter(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .fontStyle,
-                                                                  ),
                                                                   letterSpacing:
                                                                       0.0,
                                                                   fontWeight: FlutterFlowTheme.of(
@@ -9407,12 +8263,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 .start,
                                                       ),
                                                     ],
-                                                  );
+                                                  ));
                                                 },
                                               ),
                                               SelectionArea(
                                                   child: Text(
-                                                'UTR Number - For Fee Payment ',
+                                                'UTR Number - For Fee Payment',
                                                 style:
                                                     FlutterFlowTheme.of(context)
                                                         .titleMedium
@@ -9462,6 +8318,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         .feeUTRTextFieldFocusNode,
                                                     autofocus: false,
                                                     enabled: true,
+                                                    readOnly: locked,
                                                     textCapitalization:
                                                         TextCapitalization
                                                             .characters,
@@ -9475,18 +8332,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -9499,24 +8344,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     .fontStyle,
                                                               ),
                                                       hintText:
-                                                          'Transcation Reference Number',
+                                                          'Transaction Reference Number',
                                                       hintStyle:
                                                           FlutterFlowTheme.of(
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -9532,7 +8365,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              Colors.transparent,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -9543,7 +8376,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              Colors.transparent,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -9583,19 +8416,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -9665,43 +8485,20 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                             size: 15.0,
                                           ),
                                           options: FFButtonOptions(
-                                            height: 40.0,
+                                            height: 48.0,
                                             padding:
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     16.0, 0.0, 16.0, 0.0),
                                             iconPadding:
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     0.0, 0.0, 0.0, 0.0),
-                                            iconColor: colorFromCssString(
-                                              widget.eventpText ?? '',
-                                              defaultColor: Colors.black,
-                                            ),
-                                            color: colorFromCssString(
-                                              widget.eventpColour ?? '',
-                                              defaultColor:
-                                                  FlutterFlowTheme.of(context)
-                                                      .secondaryBackground,
-                                            ),
+                                            iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                            color: eventAccent(context, widget.eventpColour),
                                             textStyle: FlutterFlowTheme.of(
                                                     context)
                                                 .titleSmall
                                                 .override(
-                                                  font: GoogleFonts.interTight(
-                                                    fontWeight:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleSmall
-                                                            .fontWeight,
-                                                    fontStyle:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleSmall
-                                                            .fontStyle,
-                                                  ),
-                                                  color: colorFromCssString(
-                                                    widget.eventpText ?? '',
-                                                    defaultColor: Colors.black,
-                                                  ),
+                                                  color: onAccent(eventAccent(context, widget.eventpColour)),
                                                   letterSpacing: 0.0,
                                                   fontWeight:
                                                       FlutterFlowTheme.of(
@@ -9737,13 +8534,13 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     curve: Curves.ease,
                                                   );
                                                 },
-                                                text: 'Next ',
+                                                text: 'Next',
                                                 icon: Icon(
                                                   Icons.arrow_forward_sharp,
                                                   size: 15.0,
                                                 ),
                                                 options: FFButtonOptions(
-                                                  height: 40.0,
+                                                  height: 48.0,
                                                   padding: EdgeInsetsDirectional
                                                       .fromSTEB(
                                                           16.0, 0.0, 16.0, 0.0),
@@ -9753,34 +8550,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       EdgeInsetsDirectional
                                                           .fromSTEB(0.0, 0.0,
                                                               0.0, 0.0),
-                                                  iconColor:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .primaryBackground,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .secondaryText,
+                                                  iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                                  color: eventAccent(context, widget.eventpColour),
                                                   textStyle:
                                                       FlutterFlowTheme.of(
                                                               context)
                                                           .titleSmall
                                                           .override(
-                                                            font: GoogleFonts
-                                                                .interTight(
-                                                              fontWeight:
-                                                                  FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleSmall
-                                                                      .fontWeight,
-                                                              fontStyle:
-                                                                  FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleSmall
-                                                                      .fontStyle,
-                                                            ),
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .primaryBackground,
+                                                            color: onAccent(eventAccent(context, widget.eventpColour)),
                                                             letterSpacing: 0.0,
                                                             fontWeight:
                                                                 FlutterFlowTheme.of(
@@ -9802,49 +8579,41 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                             } else {
                                               return FFButtonWidget(
                                                 onPressed: () async {
+                                                  _model.normalizeTextCase();
+                                                  // M9: a free ("0") entry fee needs no
+                                                  // payment mode / amount / UTR / date.
+                                                  final freeEntryFee =
+                                                      _freeEntryFee();
                                                   _model.aOVValidate = true;
-                                                  if (_model.formKey5
-                                                              .currentState ==
-                                                          null ||
-                                                      !_model.formKey5
-                                                          .currentState!
-                                                          .validate()) {
+                                                  if (freeEntryFee == null &&
+                                                      (_model.formKey5
+                                                                  .currentState ==
+                                                              null ||
+                                                          !_model.formKey5
+                                                              .currentState!
+                                                              .validate())) {
                                                     safeSetState(() => _model
                                                         .aOVValidate = false);
                                                     return;
                                                   }
-                                                  if (_model
-                                                          .feePayModeDropDownValue ==
-                                                      null) {
-                                                    ScaffoldMessenger.of(
-                                                            context)
-                                                        .showSnackBar(
-                                                      SnackBar(
-                                                        content: Text(
-                                                          'Select Payment Mode',
-                                                          style: TextStyle(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .primaryBackground,
-                                                          ),
-                                                        ),
-                                                        duration: Duration(
-                                                            milliseconds: 1600),
-                                                        backgroundColor:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .error,
-                                                      ),
-                                                    );
+                                                  if (freeEntryFee == null &&
+                                                      _model.feePayModeDropDownValue ==
+                                                          null) {
+                                                    // Unreachable in practice (the dropdown
+                                                    // starts at '-'); kept as a guard.
+                                                    showAppMessage(context,
+                                                        'Please select the payment mode.');
                                                     _model.aOVValidate = false;
                                                     safeSetState(() {});
                                                     return;
                                                   }
-                                                  if ((_model.psFeeTransDate !=
+                                                  if (freeEntryFee != null ||
+                                                      (_model.psFeeTransDate !=
                                                           null) ||
                                                       (_model.datePicked1 !=
                                                           null)) {
-                                                    if (valueOrDefault<bool>(
+                                                    if (freeEntryFee != null ||
+                                                        valueOrDefault<bool>(
                                                           (_model.feePayModeDropDownValue !=
                                                                       null &&
                                                                   _model.feePayModeDropDownValue !=
@@ -9865,37 +8634,50 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         '') &&
                                                                 (_model.earlyfeeRadioButtonValue !=
                                                                     '0')))) {
-                                                      await EventRegistrationsTable()
-                                                          .update(
-                                                        data: {
-                                                          'payment_mode': _model
-                                                              .feePayModeDropDownValue,
-                                                          'paid_at': supaSerialize<
-                                                              DateTime>(_model
-                                                                      .datePicked1 !=
-                                                                  null
-                                                              ? _model
-                                                                  .datePicked1
-                                                              : _model
-                                                                  .psFeeTransDate),
-                                                          'payment_reference':
-                                                              _model
+                                                      if (!_canWrite([
+                                                        mecoRegistrationEventRegistrationsRow
+                                                            ?.id
+                                                      ])) {
+                                                        return;
+                                                      }
+                                                      final saved = await _save(() =>
+                                                          EventRegistrationsTable()
+                                                              .update(
+                                                            data:
+                                                                mecoEntryFeeData(
+                                                              paymentMode: _model
+                                                                  .feePayModeDropDownValue,
+                                                              paidAt: mecoTransactionDate(
+                                                                  _model
+                                                                      .datePicked1,
+                                                                  _model
+                                                                      .psFeeTransDate),
+                                                              reference: _model
                                                                   .feeUTRTextFieldTextController
                                                                   .text,
-                                                          'payment_amount':
-                                                              lateFeeApplies(widget.lateFeeDate, getCurrentTimestamp)
-                                                                  ? _model
-                                                                      .latefeeRadioButtonValue
-                                                                  : _model
-                                                                      .earlyfeeRadioButtonValue,
-                                                        },
-                                                        matchingRows: (rows) =>
-                                                            rows.eqOrNull(
-                                                          'id',
-                                                          mecoRegistrationEventRegistrationsRow
-                                                              ?.id,
-                                                        ),
-                                                      );
+                                                              amount: freeEntryFee ??
+                                                                  mecoEntryFeeAmount(
+                                                                lateFeeDate: widget
+                                                                    .lateFeeDate,
+                                                                now:
+                                                                    getCurrentTimestamp,
+                                                                earlyFeeValue: _model
+                                                                    .earlyfeeRadioButtonValue,
+                                                                lateFeeValue: _model
+                                                                    .latefeeRadioButtonValue,
+                                                              ),
+                                                            ),
+                                                            matchingRows: (rows) =>
+                                                                rows.eqOrNull(
+                                                              'id',
+                                                              mecoRegistrationEventRegistrationsRow
+                                                                  ?.id,
+                                                            ),
+                                                          ));
+                                                      if (!saved) {
+                                                        return;
+                                                      }
+                                                      _refreshRegistrationRow();
                                                       await _model
                                                           .pageViewController
                                                           ?.nextPage(
@@ -9904,60 +8686,23 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         curve: Curves.ease,
                                                       );
                                                     } else {
-                                                      ScaffoldMessenger.of(
-                                                              context)
-                                                          .showSnackBar(
-                                                        SnackBar(
-                                                          content: Text(
-                                                            'Choose Payment Mode and Amount Paid !!',
-                                                            style: TextStyle(
-                                                              color: FlutterFlowTheme
-                                                                      .of(context)
-                                                                  .primaryBackground,
-                                                            ),
-                                                          ),
-                                                          duration: Duration(
-                                                              milliseconds:
-                                                                  1850),
-                                                          backgroundColor:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .error,
-                                                        ),
-                                                      );
+                                                      showAppMessage(context,
+                                                          'Please choose the payment mode and the amount paid.');
                                                     }
                                                   } else {
-                                                    ScaffoldMessenger.of(
-                                                            context)
-                                                        .showSnackBar(
-                                                      SnackBar(
-                                                        content: Text(
-                                                          'Fee Transcation Date Not Selected!!',
-                                                          style: TextStyle(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .primaryBackground,
-                                                          ),
-                                                        ),
-                                                        duration: Duration(
-                                                            milliseconds: 1850),
-                                                        backgroundColor:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .error,
-                                                      ),
-                                                    );
+                                                    showAppMessage(context,
+                                                        'Please select the fee transaction date.');
                                                   }
 
                                                   safeSetState(() {});
                                                 },
-                                                text: 'Next ',
+                                                text: 'Save & Next',
                                                 icon: Icon(
                                                   Icons.arrow_forward_sharp,
                                                   size: 15.0,
                                                 ),
                                                 options: FFButtonOptions(
-                                                  height: 40.0,
+                                                  height: 48.0,
                                                   padding: EdgeInsetsDirectional
                                                       .fromSTEB(
                                                           16.0, 0.0, 16.0, 0.0),
@@ -9967,40 +8712,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       EdgeInsetsDirectional
                                                           .fromSTEB(0.0, 0.0,
                                                               0.0, 0.0),
-                                                  iconColor: colorFromCssString(
-                                                    widget.eventpText ?? '',
-                                                    defaultColor: Colors.black,
-                                                  ),
-                                                  color: colorFromCssString(
-                                                    widget.eventpColour ?? '',
-                                                    defaultColor:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .secondaryBackground,
-                                                  ),
+                                                  iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                                  color: eventAccent(context, widget.eventpColour),
                                                   textStyle: FlutterFlowTheme
                                                           .of(context)
                                                       .titleSmall
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
-                                                            colorFromCssString(
-                                                          widget.eventpText ?? '',
-                                                          defaultColor:
-                                                              Colors.black,
-                                                        ),
+                                                            onAccent(eventAccent(context, widget.eventpColour)),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -10040,8 +8759,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   Align(
                                     alignment: AlignmentDirectional(0.0, 0.0),
                                     child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 20.0, 0.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 20.0, 0.0, 0.0),
                                       child: Text(
                                         'PAYMENT - TYRES FEE',
                                         style: FlutterFlowTheme.of(context)
@@ -10070,20 +8788,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   Align(
                                     alignment: AlignmentDirectional(-1.0, 0.0),
                                     child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 10.0, 0.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 0.0, 0.0),
                                       child: Text(
                                         'Bank Details - Racing Tyres',
                                         style: FlutterFlowTheme.of(context)
                                             .titleMedium
                                             .override(
-                                              font: GoogleFonts.interTight(
-                                                fontWeight: FontWeight.w600,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleMedium
-                                                        .fontStyle,
-                                              ),
                                               color:
                                                   FlutterFlowTheme.of(context)
                                                       .error,
@@ -10098,16 +8808,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                     ),
                                   ),
                                   Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 10.0, 10.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                     child: Container(
                                       width: double.infinity,
                                       decoration: BoxDecoration(
-                                        color: Color(0xFFF0F0F0),
+                                        color: FlutterFlowTheme.of(context).secondaryBackground,
                                         borderRadius:
                                             BorderRadius.circular(12.0),
                                         border: Border.all(
-                                          color: Color(0xFFE0E0E0),
+                                          color: FlutterFlowTheme.of(context).alternate,
                                           width: 1.0,
                                         ),
                                       ),
@@ -10213,19 +8922,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -10305,19 +9001,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -10397,19 +9080,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -10489,19 +9159,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -10524,20 +9181,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   Align(
                                     alignment: AlignmentDirectional(-1.0, 0.0),
                                     child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 10.0, 0.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 0.0, 0.0),
                                       child: Text(
-                                        'UPI QR Details ',
+                                        'UPI QR Details',
                                         style: FlutterFlowTheme.of(context)
                                             .titleMedium
                                             .override(
-                                              font: GoogleFonts.interTight(
-                                                fontWeight: FontWeight.w600,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleMedium
-                                                        .fontStyle,
-                                              ),
                                               color:
                                                   FlutterFlowTheme.of(context)
                                                       .error,
@@ -10552,16 +9201,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                     ),
                                   ),
                                   Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 10.0, 10.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                     child: Container(
                                       width: double.infinity,
                                       decoration: BoxDecoration(
-                                        color: Color(0xFFF0F0F0),
+                                        color: FlutterFlowTheme.of(context).secondaryBackground,
                                         borderRadius:
                                             BorderRadius.circular(12.0),
                                         border: Border.all(
-                                          color: Color(0xFFE0E0E0),
+                                          color: FlutterFlowTheme.of(context).alternate,
                                           width: 1.0,
                                         ),
                                       ),
@@ -10623,20 +9271,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   Align(
                                     alignment: AlignmentDirectional(-1.0, 0.0),
                                     child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 15.0, 0.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 15.0, 0.0, 0.0),
                                       child: Text(
                                         'Tyres Fee Details',
                                         style: FlutterFlowTheme.of(context)
                                             .titleMedium
                                             .override(
-                                              font: GoogleFonts.interTight(
-                                                fontWeight: FontWeight.w600,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleMedium
-                                                        .fontStyle,
-                                              ),
                                               color:
                                                   FlutterFlowTheme.of(context)
                                                       .error,
@@ -10651,22 +9291,10 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                     ),
                                   ),
                                   Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 10.0, 10.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                     child:
                                         FutureBuilder<List<EventCategoriesRow>>(
-                                      future:
-                                          EventCategoriesTable().querySingleRow(
-                                        queryFn: (q) => q
-                                            .eqOrNull(
-                                              'event_id',
-                                              widget.eventID,
-                                            )
-                                            .eqOrNull(
-                                              'category_name',
-                                              widget.category,
-                                            ),
-                                      ),
+                                      future: _categoryFuture(),
                                       builder: (context, snapshot) {
                                         // Customize what your widget looks like when it's loading.
                                         if (!snapshot.hasData) {
@@ -10697,11 +9325,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                         return Container(
                                           width: double.infinity,
                                           decoration: BoxDecoration(
-                                            color: Color(0xFFF0F0F0),
+                                            color: FlutterFlowTheme.of(context).secondaryBackground,
                                             borderRadius:
                                                 BorderRadius.circular(12.0),
                                             border: Border.all(
-                                              color: Color(0xFFE0E0E0),
+                                              color: FlutterFlowTheme.of(context).alternate,
                                               width: 1.0,
                                             ),
                                           ),
@@ -10789,19 +9417,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           fontSize: 13.0,
                                                           letterSpacing: 0.0,
                                                           fontWeight:
@@ -10839,19 +9454,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           fontSize: 13.0,
                                                           letterSpacing: 0.0,
                                                           fontWeight:
@@ -10869,13 +9471,9 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   maxLines: 2,
                                                 ),
                                               ),
-                                              if (valueOrDefault<bool>(
-                                                (widget.category ==
-                                                        'JuniorMAX') ||
-                                                    (widget.category ==
-                                                        'SeniorMAX'),
-                                                false,
-                                              ))
+                                              // MD6: case-insensitive JuniorMAX/SeniorMAX.
+                                              if (mecoShowsTwoTyreSets(
+                                                  widget.category))
                                                 RichText(
                                                   textScaler:
                                                       MediaQuery.of(context)
@@ -10892,19 +9490,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           fontSize: 13.0,
                                                           letterSpacing: 0.0,
                                                           fontWeight:
@@ -10920,11 +9505,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         ),
                                                   ),
                                                 ),
-                                              FlutterFlowRadioButton(
+                                              keepRadioColoursWhenLocked(
+                                                locked: locked,
+                                                selected: FlutterFlowTheme.of(context).error,
+                                                unselected: FlutterFlowTheme.of(context).secondaryText,
+                                                child: FlutterFlowRadioButton(
                                                 options: [
                                                   mecoFeeOrZero(containerEventCategoriesRow?.tyreFee)
                                                 ].toList(),
-                                                onChanged: (val) =>
+                                                onChanged: locked ? null : (val) =>
                                                     safeSetState(() {}),
                                                 controller: _model
                                                         .tyreFeeRadioButtonValueController ??=
@@ -10939,19 +9528,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .labelMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -11002,7 +9578,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     WrapAlignment.start,
                                                 verticalAlignment:
                                                     WrapCrossAlignment.start,
-                                              ),
+                                              )),
                                             ],
                                           ),
                                         );
@@ -11012,20 +9588,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                   Align(
                                     alignment: AlignmentDirectional(-1.0, 0.0),
                                     child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          10.0, 15.0, 0.0, 0.0),
+                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 15.0, 0.0, 0.0),
                                       child: Text(
                                         'Payment Details',
                                         style: FlutterFlowTheme.of(context)
                                             .titleMedium
                                             .override(
-                                              font: GoogleFonts.interTight(
-                                                fontWeight: FontWeight.w600,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleMedium
-                                                        .fontStyle,
-                                              ),
                                               color:
                                                   FlutterFlowTheme.of(context)
                                                       .error,
@@ -11094,16 +9662,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                       ),
                                     ),
                                   Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 10.0, 10.0, 0.0),
+                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
                                     child: Container(
                                       width: double.infinity,
                                       decoration: BoxDecoration(
-                                        color: Color(0xFFF0F0F0),
+                                        color: FlutterFlowTheme.of(context).secondaryBackground,
                                         borderRadius:
                                             BorderRadius.circular(12.0),
                                         border: Border.all(
-                                          color: Color(0xFFE0E0E0),
+                                          color: FlutterFlowTheme.of(context).alternate,
                                           width: 1.0,
                                         ),
                                       ),
@@ -11120,7 +9687,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                             children: [
                                               SelectionArea(
                                                   child: Text(
-                                                'Payment Mode ',
+                                                'Payment Mode',
                                                 style:
                                                     FlutterFlowTheme.of(context)
                                                         .titleMedium
@@ -11177,19 +9744,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -11203,7 +9757,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .fontStyle,
                                                         ),
                                                 hintText:
-                                                    'Select Payment Mode ...',
+                                                    'Select Payment Mode...',
                                                 icon: Icon(
                                                   Icons
                                                       .keyboard_arrow_down_rounded,
@@ -11216,12 +9770,13 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     FlutterFlowTheme.of(context)
                                                         .secondaryBackground,
                                                 elevation: 2.0,
-                                                borderColor: Colors.transparent,
-                                                borderWidth: 0.0,
+                                                borderColor: FlutterFlowTheme.of(context).alternate,
+ borderWidth: 1.0,
                                                 borderRadius: 8.0,
                                                 margin: EdgeInsetsDirectional
                                                     .fromSTEB(
                                                         12.0, 0.0, 12.0, 0.0),
+                                                disabled: locked,
                                                 hidesUnderline: true,
                                                 isOverButton: false,
                                                 isSearchable: false,
@@ -11310,18 +9865,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .of(context)
                                                               .bodyMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -11341,23 +9884,13 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     borderRadius: 8.0,
                                                     buttonSize: 40.0,
                                                     fillColor:
-                                                        colorFromCssString(
-                                                      widget.eventpColour ?? '',
-                                                      defaultColor:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .secondaryBackground,
-                                                    ),
+                                                        eventAccent(context, widget.eventpColour),
                                                     icon: Icon(
                                                       Icons.calendar_month,
-                                                      color: colorFromCssString(
-                                                        widget.eventpText ?? '',
-                                                        defaultColor:
-                                                            Colors.black,
-                                                      ),
+                                                      color: onAccent(eventAccent(context, widget.eventpColour)),
                                                       size: 24.0,
                                                     ),
-                                                    onPressed: () async {
+                                                    onPressed: locked ? null : () async {
                                                       final _datePicked2Date =
                                                           await showDatePicker(
                                                         context: context,
@@ -11385,14 +9918,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .headlineLarge
                                                                     .override(
-                                                                      font: GoogleFonts
-                                                                          .interTight(
-                                                                        fontWeight:
-                                                                            FontWeight.w600,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .headlineLarge
-                                                                            .fontStyle,
-                                                                      ),
                                                                       fontSize:
                                                                           32.0,
                                                                       letterSpacing:
@@ -11430,27 +9955,17 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         },
                                                       );
 
-                                                      if (_datePicked2Date !=
-                                                          null) {
-                                                        safeSetState(() {
-                                                          _model.datePicked2 =
-                                                              DateTime(
-                                                            _datePicked2Date
-                                                                .year,
-                                                            _datePicked2Date
-                                                                .month,
-                                                            _datePicked2Date
-                                                                .day,
-                                                          );
-                                                        });
-                                                      } else if (_model
-                                                              .datePicked2 !=
-                                                          null) {
-                                                        safeSetState(() {
-                                                          _model.datePicked2 =
-                                                              getCurrentTimestamp;
-                                                        });
-                                                      }
+                                                      // A cancelled picker keeps the
+                                                      // picked date (M5).
+                                                      safeSetState(() {
+                                                        _model.datePicked2 =
+                                                            mecoDateAfterPicker(
+                                                          picked:
+                                                              _datePicked2Date,
+                                                          current: _model
+                                                              .datePicked2,
+                                                        );
+                                                      });
                                                     },
                                                   ),
                                                 ],
@@ -11461,7 +9976,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         0.0, 5.0, 0.0, 0.0),
                                                 child: SelectionArea(
                                                     child: Text(
-                                                  'UTR Number - For Tyre Payment ',
+                                                  'UTR Number - For Tyre Payment',
                                                   style: FlutterFlowTheme.of(
                                                           context)
                                                       .titleMedium
@@ -11513,6 +10028,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         .textFieldFocusNode2,
                                                     autofocus: false,
                                                     enabled: true,
+                                                    readOnly: locked,
                                                     textCapitalization:
                                                         TextCapitalization
                                                             .characters,
@@ -11526,18 +10042,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -11550,24 +10054,12 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     .fontStyle,
                                                               ),
                                                       hintText:
-                                                          'Transcation Reference Number',
+                                                          'Transaction Reference Number',
                                                       hintStyle:
                                                           FlutterFlowTheme.of(
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
                                                                 letterSpacing:
                                                                     0.0,
                                                                 fontWeight: FlutterFlowTheme.of(
@@ -11583,7 +10075,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              Colors.transparent,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -11594,7 +10086,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           OutlineInputBorder(
                                                         borderSide: BorderSide(
                                                           color:
-                                                              Color(0x00000000),
+                                                              Colors.transparent,
                                                           width: 1.0,
                                                         ),
                                                         borderRadius:
@@ -11634,19 +10126,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font:
-                                                              GoogleFonts.inter(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -11721,6 +10200,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                           ),
                                           autofocus: false,
                                           enabled: true,
+                                          readOnly: locked,
                                           textCapitalization:
                                               TextCapitalization.sentences,
                                           obscureText: false,
@@ -11731,18 +10211,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                 FlutterFlowTheme.of(context)
                                                     .labelMedium
                                                     .override(
-                                                      font: GoogleFonts.inter(
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontStyle,
-                                                      ),
                                                       letterSpacing: 0.0,
                                                       fontWeight:
                                                           FlutterFlowTheme.of(
@@ -11755,23 +10223,11 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               .labelMedium
                                                               .fontStyle,
                                                     ),
-                                            hintText: 'Remarks ',
+                                            hintText: 'Remarks',
                                             hintStyle:
                                                 FlutterFlowTheme.of(context)
                                                     .labelMedium
                                                     .override(
-                                                      font: GoogleFonts.inter(
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontStyle,
-                                                      ),
                                                       letterSpacing: 0.0,
                                                       fontWeight:
                                                           FlutterFlowTheme.of(
@@ -11829,7 +10285,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                             fillColor:
                                                 FlutterFlowTheme.of(context)
                                                     .secondaryBackground,
-                                            suffixIcon: _model.textController19!
+                                            suffixIcon: !locked && _model.textController19!
                                                     .text.isNotEmpty
                                                 ? InkWell(
                                                     onTap: () async {
@@ -11847,18 +10303,6 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                           style: FlutterFlowTheme.of(context)
                                               .bodyMedium
                                               .override(
-                                                font: GoogleFonts.inter(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodyMedium
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodyMedium
-                                                          .fontStyle,
-                                                ),
                                                 letterSpacing: 0.0,
                                                 fontWeight:
                                                     FlutterFlowTheme.of(context)
@@ -11917,43 +10361,20 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                             size: 15.0,
                                           ),
                                           options: FFButtonOptions(
-                                            height: 40.0,
+                                            height: 48.0,
                                             padding:
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     16.0, 0.0, 16.0, 0.0),
                                             iconPadding:
                                                 EdgeInsetsDirectional.fromSTEB(
                                                     0.0, 0.0, 0.0, 0.0),
-                                            iconColor: colorFromCssString(
-                                              widget.eventpText ?? '',
-                                              defaultColor: Colors.black,
-                                            ),
-                                            color: colorFromCssString(
-                                              widget.eventpColour ?? '',
-                                              defaultColor:
-                                                  FlutterFlowTheme.of(context)
-                                                      .secondaryBackground,
-                                            ),
+                                            iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                            color: eventAccent(context, widget.eventpColour),
                                             textStyle: FlutterFlowTheme.of(
                                                     context)
                                                 .titleSmall
                                                 .override(
-                                                  font: GoogleFonts.interTight(
-                                                    fontWeight:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleSmall
-                                                            .fontWeight,
-                                                    fontStyle:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleSmall
-                                                            .fontStyle,
-                                                  ),
-                                                  color: colorFromCssString(
-                                                    widget.eventpText ?? '',
-                                                    defaultColor: Colors.black,
-                                                  ),
+                                                  color: onAccent(eventAccent(context, widget.eventpColour)),
                                                   letterSpacing: 0.0,
                                                   fontWeight:
                                                       FlutterFlowTheme.of(
@@ -11979,18 +10400,27 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                         ))
                                           FFButtonWidget(
                                             onPressed: () async {
-                                              if (_model.formKey6
-                                                          .currentState ==
-                                                      null ||
-                                                  !_model.formKey6.currentState!
-                                                      .validate()) {
+                                              _model.normalizeTextCase();
+                                              // M9: a free ("0") tyre fee needs no
+                                              // payment mode / amount / UTR / date.
+                                              final freeTyreFee =
+                                                  _freeTyreFee();
+                                              if (freeTyreFee == null &&
+                                                  (_model.formKey6
+                                                              .currentState ==
+                                                          null ||
+                                                      !_model.formKey6
+                                                          .currentState!
+                                                          .validate())) {
                                                 return;
                                               }
-                                              if (_model.tyrePaymentModeValue ==
-                                                  null) {
+                                              if (freeTyreFee == null &&
+                                                  _model.tyrePaymentModeValue ==
+                                                      null) {
                                                 return;
                                               }
-                                              if (valueOrDefault<bool>(
+                                              if (freeTyreFee != null ||
+                                                  valueOrDefault<bool>(
                                                     (_model.tyrePaymentModeValue !=
                                                                 null &&
                                                             _model.tyrePaymentModeValue !=
@@ -12015,73 +10445,53 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             '-'),
                                                     false,
                                                   )) {
-                                                await EventRegistrationsTable()
-                                                    .update(
-                                                  data: {
-                                                    'tyre_paymentMode': _model
-                                                        .tyrePaymentModeValue,
-                                                    'typre_paymentUTR': _model
-                                                        .textController18.text,
-                                                    'tyre_PaymentTime':
-                                                        supaSerialize<
-                                                            DateTime>(_model
-                                                                    .datePicked2 !=
-                                                                null
-                                                            ? _model.datePicked2
-                                                            : _model
-                                                                .psTyreTransDate),
-                                                    'tyre_amount': _model
-                                                        .tyreFeeRadioButtonValue,
-                                                    'driverRemarks': _model
-                                                        .textController19.text,
-                                                  },
-                                                  matchingRows: (rows) =>
-                                                      rows.eqOrNull(
-                                                    'id',
-                                                    mecoRegistrationEventRegistrationsRow
-                                                        ?.id,
-                                                  ),
-                                                );
-                                                ScaffoldMessenger.of(context)
-                                                    .showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      'Saved !!',
-                                                      style: TextStyle(
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .primaryText,
+                                                if (!_canWrite([
+                                                  mecoRegistrationEventRegistrationsRow
+                                                      ?.id
+                                                ])) {
+                                                  return;
+                                                }
+                                                final saved = await _save(() =>
+                                                    EventRegistrationsTable()
+                                                        .update(
+                                                      data: mecoTyreSaveData(
+                                                        paymentMode: _model
+                                                            .tyrePaymentModeValue,
+                                                        utr: _model
+                                                            .textController18
+                                                            .text,
+                                                        paymentTime:
+                                                            mecoTransactionDate(
+                                                                _model
+                                                                    .datePicked2,
+                                                                _model
+                                                                    .psTyreTransDate),
+                                                        amount: freeTyreFee ??
+                                                            _model
+                                                                .tyreFeeRadioButtonValue,
+                                                        remarks: _model
+                                                            .textController19
+                                                            .text,
                                                       ),
-                                                    ),
-                                                    duration: Duration(
-                                                        milliseconds: 1050),
-                                                    backgroundColor:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .error,
-                                                  ),
+                                                      matchingRows: (rows) =>
+                                                          rows.eqOrNull(
+                                                        'id',
+                                                        mecoRegistrationEventRegistrationsRow
+                                                            ?.id,
+                                                      ),
+                                                    ));
+                                                if (!saved || !context.mounted) {
+                                                  return;
+                                                }
+                                                _refreshRegistrationRow();
+                                                showAppMessage(
+                                                  context,
+                                                  'Saved.',
+                                                  type: AppMessageType.success,
                                                 );
                                               } else {
-                                                ScaffoldMessenger.of(context)
-                                                    .showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      'Choose Payment Amount, Mode and Transaction Date !!',
-                                                      style: TextStyle(
-                                                        color: FlutterFlowTheme
-                                                                .of(context)
-                                                            .primaryBackground,
-                                                      ),
-                                                    ),
-                                                    duration: Duration(
-                                                        milliseconds: 1800),
-                                                    backgroundColor:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .error,
-                                                  ),
-                                                );
+                                                showAppMessage(context,
+                                                    'Please choose the payment amount, mode and transaction date.');
                                               }
                                             },
                                             text: 'Save',
@@ -12090,44 +10500,19 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                               size: 15.0,
                                             ),
                                             options: FFButtonOptions(
-                                              height: 40.0,
+                                              height: 48.0,
                                               padding: EdgeInsetsDirectional
                                                   .fromSTEB(
                                                       16.0, 0.0, 16.0, 0.0),
                                               iconPadding: EdgeInsetsDirectional
                                                   .fromSTEB(0.0, 0.0, 0.0, 0.0),
-                                              iconColor: colorFromCssString(
-                                                widget.eventpText ?? '',
-                                                defaultColor: Colors.black,
-                                              ),
-                                              color: colorFromCssString(
-                                                widget.eventpColour ?? '',
-                                                defaultColor:
-                                                    FlutterFlowTheme.of(context)
-                                                        .secondaryBackground,
-                                              ),
+                                              iconColor: FlutterFlowTheme.of(context).primaryText,
+                                              color: FlutterFlowTheme.of(context).secondaryBackground,
                                               textStyle: FlutterFlowTheme.of(
                                                       context)
                                                   .titleSmall
                                                   .override(
-                                                    font:
-                                                        GoogleFonts.interTight(
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleSmall
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleSmall
-                                                              .fontStyle,
-                                                    ),
-                                                    color: colorFromCssString(
-                                                      widget.eventpText ?? '',
-                                                      defaultColor:
-                                                          Colors.black,
-                                                    ),
+                                                    color: FlutterFlowTheme.of(context).primaryText,
                                                     letterSpacing: 0.0,
                                                     fontWeight:
                                                         FlutterFlowTheme.of(
@@ -12141,6 +10526,10 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             .fontStyle,
                                                   ),
                                               elevation: 0.0,
+                                              borderSide: BorderSide(
+                                                color: eventAccent(context, widget.eventpColour),
+                                                width: 1.5,
+                                              ),
                                               borderRadius:
                                                   BorderRadius.circular(8.0),
                                             ),
@@ -12161,149 +10550,49 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                             if (mecoRegistrationEventRegistrationsRow
                                                     ?.status ==
                                                 'submitted') {
-                                              return FFButtonWidget(
-                                                onPressed: () {
-                                                  print(
-                                                      'submitted pressed ...');
-                                                },
-                                                text:
-                                                    'Your Form is Submitted - Under Review',
-                                                icon: Icon(
-                                                  Icons.subject,
-                                                  size: 15.0,
-                                                ),
-                                                options: FFButtonOptions(
-                                                  height: 40.0,
-                                                  padding: EdgeInsetsDirectional
-                                                      .fromSTEB(
-                                                          16.0, 0.0, 16.0, 0.0),
-                                                  iconPadding:
-                                                      EdgeInsetsDirectional
-                                                          .fromSTEB(0.0, 0.0,
-                                                              0.0, 0.0),
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .success,
-                                                  textStyle: FlutterFlowTheme
-                                                          .of(context)
-                                                      .titleSmall
-                                                      .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontStyle,
-                                                        ),
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .secondaryText,
-                                                        letterSpacing: 0.0,
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleSmall
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleSmall
-                                                                .fontStyle,
-                                                      ),
-                                                  elevation: 0.0,
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          8.0),
-                                                ),
-                                              );
+                                              return Flexible(
+  child: StatusChip(
+    type: AppMessageType.info,
+    icon: Icons.hourglass_top_rounded,
+    label: 'Submitted — under review',
+  ),
+);
                                             } else if (mecoRegistrationEventRegistrationsRow
                                                     ?.status ==
                                                 'approved') {
-                                              return FFButtonWidget(
-                                                onPressed: () {
-                                                  print('approved pressed ...');
-                                                },
-                                                text:
-                                                    'Registration Approved !!',
-                                                icon: Icon(
-                                                  Icons.check,
-                                                  size: 15.0,
-                                                ),
-                                                options: FFButtonOptions(
-                                                  height: 40.0,
-                                                  padding: EdgeInsetsDirectional
-                                                      .fromSTEB(
-                                                          16.0, 0.0, 16.0, 0.0),
-                                                  iconPadding:
-                                                      EdgeInsetsDirectional
-                                                          .fromSTEB(0.0, 0.0,
-                                                              0.0, 0.0),
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .success,
-                                                  textStyle: FlutterFlowTheme
-                                                          .of(context)
-                                                      .titleSmall
-                                                      .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontStyle,
-                                                        ),
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .secondaryText,
-                                                        letterSpacing: 0.0,
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleSmall
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .titleSmall
-                                                                .fontStyle,
-                                                      ),
-                                                  elevation: 0.0,
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          8.0),
-                                                ),
-                                              );
-                                            } else {
+                                              return Flexible(
+  child: StatusChip(
+    type: AppMessageType.success,
+    icon: Icons.verified_rounded,
+    label: 'Registration approved',
+  ),
+);
+                                            } else if (mecoCanSubmit(
+                                                mecoRegistrationEventRegistrationsRow
+                                                    ?.status)) {
                                               return FFButtonWidget(
                                                 onPressed: () async {
-                                                  if (_model.formKey6
-                                                              .currentState ==
-                                                          null ||
-                                                      !_model.formKey6
-                                                          .currentState!
-                                                          .validate()) {
+                                                  _model.normalizeTextCase();
+                                                  // M9: a free ("0") tyre fee needs no
+                                                  // payment mode / amount / UTR / date.
+                                                  final freeTyreFee =
+                                                      _freeTyreFee();
+                                                  if (freeTyreFee == null &&
+                                                      (_model.formKey6
+                                                                  .currentState ==
+                                                              null ||
+                                                          !_model.formKey6
+                                                              .currentState!
+                                                              .validate())) {
                                                     return;
                                                   }
-                                                  if (_model
-                                                          .tyrePaymentModeValue ==
-                                                      null) {
+                                                  if (freeTyreFee == null &&
+                                                      _model.tyrePaymentModeValue ==
+                                                          null) {
                                                     return;
                                                   }
-                                                  if (valueOrDefault<bool>(
+                                                  if (freeTyreFee != null ||
+                                                      valueOrDefault<bool>(
                                                         (_model.tyrePaymentModeValue !=
                                                                     null &&
                                                                 _model.tyrePaymentModeValue !=
@@ -12337,9 +10626,9 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   child:
                                                                       AlertDialog(
                                                                     title: Text(
-                                                                        'Event Registration  !!'),
+                                                                        'Submit your entry?'),
                                                                     content: Text(
-                                                                        'Submit the form for Event Entry . No Further Modification Allowed !!'),
+                                                                        'After you submit, the entry form can no longer be changed. Please check your details first.'),
                                                                     actions: [
                                                                       TextButton(
                                                                         onPressed: () => Navigator.pop(
@@ -12362,63 +10651,55 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             ) ??
                                                             false;
                                                     if (confirmDialogResponse) {
-                                                      await EventRegistrationsTable()
-                                                          .update(
-                                                        data: {
-                                                          'tyre_paymentMode': _model
-                                                              .tyrePaymentModeValue,
-                                                          'typre_paymentUTR':
-                                                              _model
-                                                                  .textController18
-                                                                  .text,
-                                                          'tyre_PaymentTime': supaSerialize<
-                                                              DateTime>(_model
-                                                                      .datePicked2 !=
-                                                                  null
-                                                              ? _model
-                                                                  .datePicked2
-                                                              : _model
-                                                                  .psTyreTransDate),
-                                                          'status': 'submitted',
-                                                          'registered_at':
-                                                              supaSerialize<
-                                                                      DateTime>(
-                                                                  getCurrentTimestamp),
-                                                          'tyre_amount': _model
-                                                              .tyreFeeRadioButtonValue,
-                                                          'driverRemarks':
-                                                              mecoRegistrationEventRegistrationsRow
-                                                                  ?.driverRemarks,
-                                                        },
-                                                        matchingRows: (rows) =>
-                                                            rows.eqOrNull(
-                                                          'id',
-                                                          mecoRegistrationEventRegistrationsRow
-                                                              ?.id,
-                                                        ),
-                                                      );
-                                                      await showDialog(
-                                                        context: context,
-                                                        builder:
-                                                            (alertDialogContext) {
-                                                          return WebViewAware(
-                                                            child: AlertDialog(
-                                                              title: Text(
-                                                                  'Successful !!'),
-                                                              content: Text(
-                                                                  'Entry Registered  !!'),
-                                                              actions: [
-                                                                TextButton(
-                                                                  onPressed: () =>
-                                                                      Navigator.pop(
-                                                                          alertDialogContext),
-                                                                  child: Text(
-                                                                      'Ok'),
+                                                      if (!_canWrite([
+                                                        mecoRegistrationEventRegistrationsRow
+                                                            ?.id
+                                                      ])) {
+                                                        return;
+                                                      }
+                                                      final saved =
+                                                          await _save(() =>
+                                                              EventRegistrationsTable()
+                                                                  .update(
+                                                                data:
+                                                                    mecoSubmitData(
+                                                                  paymentMode: _model
+                                                                      .tyrePaymentModeValue,
+                                                                  utr: _model
+                                                                      .textController18
+                                                                      .text,
+                                                                  paymentTime:
+                                                                      mecoTransactionDate(
+                                                                          _model
+                                                                              .datePicked2,
+                                                                          _model
+                                                                              .psTyreTransDate),
+                                                                  amount: freeTyreFee ??
+                                                                      _model
+                                                                          .tyreFeeRadioButtonValue,
+                                                                  remarks: _model
+                                                                      .textController19
+                                                                      .text,
+                                                                  now:
+                                                                      getCurrentTimestamp,
                                                                 ),
-                                                              ],
-                                                            ),
-                                                          );
-                                                        },
+                                                                matchingRows:
+                                                                    (rows) =>
+                                                                        rows.eqOrNull(
+                                                                  'id',
+                                                                  mecoRegistrationEventRegistrationsRow
+                                                                      ?.id,
+                                                                ),
+                                                              ));
+                                                      if (!saved ||
+                                                          !context.mounted) {
+                                                        return;
+                                                      }
+                                                      showAppMessage(
+                                                        context,
+                                                        'Entry submitted. The organiser will review it; follow its status under Registered Events.',
+                                                        type: AppMessageType
+                                                            .success,
                                                       );
 
                                                       context.goNamed(
@@ -12426,26 +10707,8 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               .routeName);
                                                     }
                                                   } else {
-                                                    ScaffoldMessenger.of(
-                                                            context)
-                                                        .showSnackBar(
-                                                      SnackBar(
-                                                        content: Text(
-                                                          'Choose Payment Mode and Transaction Date !!',
-                                                          style: TextStyle(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .primaryBackground,
-                                                          ),
-                                                        ),
-                                                        duration: Duration(
-                                                            milliseconds: 1800),
-                                                        backgroundColor:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .error,
-                                                      ),
-                                                    );
+                                                    showAppMessage(context,
+                                                        'Please choose the payment mode and the transaction date.');
                                                   }
                                                 },
                                                 text: 'Submit',
@@ -12454,7 +10717,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   size: 15.0,
                                                 ),
                                                 options: FFButtonOptions(
-                                                  height: 40.0,
+                                                  height: 48.0,
                                                   padding: EdgeInsetsDirectional
                                                       .fromSTEB(
                                                           16.0, 0.0, 16.0, 0.0),
@@ -12462,30 +10725,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       EdgeInsetsDirectional
                                                           .fromSTEB(0.0, 0.0,
                                                               0.0, 0.0),
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .success,
+                                                  iconColor: onAccent(eventAccent(context, widget.eventpColour)),
+                                                  color: eventAccent(context, widget.eventpColour),
                                                   textStyle: FlutterFlowTheme
                                                           .of(context)
                                                       .titleSmall
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .interTight(
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleSmall
-                                                                  .fontStyle,
-                                                        ),
                                                         color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .secondaryText,
+                                                            onAccent(eventAccent(context, widget.eventpColour)),
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -12504,6 +10751,23 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           8.0),
                                                 ),
                                               );
+                                            } else if (mecoRegistrationEventRegistrationsRow
+                                                    ?.status ==
+                                                'rejected') {
+                                              // Rejected: no Submit, same red
+                                              // label as IAME (M1/B6). Flexible:
+                                              // the parent Row is unbounded.
+                                              return Flexible(
+                                                child: StatusChip(
+                                                  type: AppMessageType.error,
+                                                  icon: Icons.block_rounded,
+                                                  label:
+                                                      "This entry was rejected and can't be submitted again.",
+                                                ),
+                                              );
+                                            } else {
+                                              // No row / unknown status: no Submit (M1).
+                                              return SizedBox.shrink();
                                             }
                                           },
                                         ),
@@ -12520,11 +10784,13 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                             ),
                           ],
                         ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
             ),
           ),
         );

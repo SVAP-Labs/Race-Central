@@ -1,4 +1,8 @@
 import '/auth/firebase_auth/auth_util.dart';
+import '/components/app_message.dart';
+import '/components/status_chip.dart';
+import '/pages/user_pages/meco_pages/meco_form_helpers.dart';
+import '/pages/user_pages/registration_form_helpers.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
@@ -70,18 +74,42 @@ class _EventRegistrationComponentWidgetState
     super.dispose();
   }
 
+  /// Categories of the event, queried once (M8). No event id: no query
+  /// (`eqOrNull` would drop the filter and list every category, M2).
+  Future<List<EventCategoriesRow>> _categoriesFuture() {
+    if (!hasMatchId(widget.pEventUD)) {
+      return _model.categoriesFuture ??=
+          Future.value(<EventCategoriesRow>[]);
+    }
+    return _model.categoriesFuture ??= EventCategoriesTable().queryRows(
+      queryFn: (q) => q
+          .eqOrNull(
+            'event_id',
+            widget.pEventUD,
+          )
+          .order('category_order', ascending: true),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<EventCategoriesRow>>(
-      future: EventCategoriesTable().queryRows(
-        queryFn: (q) => q
-            .eqOrNull(
-              'event_id',
-              widget.pEventUD,
-            )
-            .order('category_order', ascending: true),
-      ),
+      future: _categoriesFuture(),
       builder: (context, snapshot) {
+        // Category query failed: a message instead of an endless spinner
+        // (M8); tap to try again.
+        if (snapshot.hasError) {
+          return Padding(
+            padding: EdgeInsets.all(24.0),
+            child: StatusChip(
+              type: AppMessageType.error,
+              icon: Icons.error_outline_rounded,
+              label:
+                  'Could not load the categories. Tap here to try again.',
+              onTap: () => safeSetState(() => _model.categoriesFuture = null),
+            ),
+          );
+        }
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
           return Center(
@@ -108,15 +136,17 @@ class _EventRegistrationComponentWidgetState
               boxShadow: [
                 BoxShadow(
                   blurRadius: 8.0,
-                  color: Color(0x33000000),
+                  color: FlutterFlowTheme.of(context)
+                      .tertiary
+                      .withValues(alpha: 0.14),
                   offset: Offset(
                     0.0,
-                    2.0,
+                    -2.0,
                   ),
                   spreadRadius: 0.0,
                 )
               ],
-              borderRadius: BorderRadius.circular(16.0),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20.0)),
             ),
             child: Form(
               key: _model.formKey,
@@ -126,18 +156,21 @@ class _EventRegistrationComponentWidgetState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Semantics(
+                      excludeSemantics: true,
+                      child: Container(
+                        width: 40.0,
+                        height: 4.0,
+                        decoration: BoxDecoration(
+                          color: FlutterFlowTheme.of(context).alternate,
+                          borderRadius: BorderRadius.circular(2.0),
+                        ),
+                      ),
+                    ),
                     Text(
                       'Event Registration',
                       style:
                           FlutterFlowTheme.of(context).headlineSmall.override(
-                                font: GoogleFonts.interTight(
-                                  fontWeight: FlutterFlowTheme.of(context)
-                                      .headlineSmall
-                                      .fontWeight,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .headlineSmall
-                                      .fontStyle,
-                                ),
                                 letterSpacing: 0.0,
                                 fontWeight: FlutterFlowTheme.of(context)
                                     .headlineSmall
@@ -148,16 +181,8 @@ class _EventRegistrationComponentWidgetState
                               ),
                     ),
                     Text(
-                      'Please fill in the details below to  Register for the event.',
+                      'Please fill in the details below to register for the event.',
                       style: FlutterFlowTheme.of(context).labelMedium.override(
-                            font: GoogleFonts.inter(
-                              fontWeight: FlutterFlowTheme.of(context)
-                                  .labelMedium
-                                  .fontWeight,
-                              fontStyle: FlutterFlowTheme.of(context)
-                                  .labelMedium
-                                  .fontStyle,
-                            ),
                             fontSize: 12.0,
                             letterSpacing: 0.0,
                             fontWeight: FlutterFlowTheme.of(context)
@@ -214,14 +239,6 @@ class _EventRegistrationComponentWidgetState
                             textStyle: FlutterFlowTheme.of(context)
                                 .bodyMedium
                                 .override(
-                                  font: GoogleFonts.inter(
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
                                   letterSpacing: 0.0,
                                   fontWeight: FlutterFlowTheme.of(context)
                                       .bodyMedium
@@ -331,14 +348,6 @@ class _EventRegistrationComponentWidgetState
                                 textStyle: FlutterFlowTheme.of(context)
                                     .bodyMedium
                                     .override(
-                                      font: GoogleFonts.inter(
-                                        fontWeight: FlutterFlowTheme.of(context)
-                                            .bodyMedium
-                                            .fontWeight,
-                                        fontStyle: FlutterFlowTheme.of(context)
-                                            .bodyMedium
-                                            .fontStyle,
-                                      ),
                                       letterSpacing: 0.0,
                                       fontWeight: FlutterFlowTheme.of(context)
                                           .bodyMedium
@@ -372,18 +381,28 @@ class _EventRegistrationComponentWidgetState
                         ),
                       ].divide(SizedBox(height: 8.0)),
                     ),
+                    if (_model.formError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8.0),
+                        child: StatusChip(
+                          type: AppMessageType.error,
+                          icon: Icons.error_outline_rounded,
+                          label: _model.formError!,
+                        ),
+                      ),
                     Row(
                       mainAxisSize: MainAxisSize.max,
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        FFButtonWidget(
+                        Expanded(
+ flex: 2,
+ child: FFButtonWidget(
                           onPressed: () async {
                             Navigator.pop(context);
                           },
                           text: 'Cancel',
                           options: FFButtonOptions(
-                            width: 150.0,
-                            height: 32.0,
+                            height: 48.0,
                             padding: EdgeInsets.all(8.0),
                             iconPadding: EdgeInsetsDirectional.fromSTEB(
                                 0.0, 0.0, 0.0, 0.0),
@@ -392,14 +411,6 @@ class _EventRegistrationComponentWidgetState
                             textStyle: FlutterFlowTheme.of(context)
                                 .titleSmall
                                 .override(
-                                  font: GoogleFonts.interTight(
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontStyle,
-                                  ),
                                   color: FlutterFlowTheme.of(context)
                                       .secondaryText,
                                   letterSpacing: 0.0,
@@ -419,46 +430,60 @@ class _EventRegistrationComponentWidgetState
                             hoverColor: FlutterFlowTheme.of(context).error,
                           ),
                         ),
-                        FFButtonWidget(
+),
+                        Expanded(
+ flex: 3,
+ child: FFButtonWidget(
                           onPressed: () async {
-                            _model.queryExistingApplication =
-                                await EventRegistrationsTable().queryRows(
-                              queryFn: (q) => q
-                                  .eqOrNull(
-                                    'driver_id',
-                                    valueOrDefault(
-                                        currentUserDocument?.supaBaseUID, ''),
-                                  )
-                                  .eqOrNull(
-                                    'event_id',
-                                    widget.pEventUD,
-                                  )
-                                  .eqOrNull(
-                                    'category',
-                                    _model.categoryValue,
-                                  ),
-                            );
+                            // Category and team are both required (M4, as in
+                            // the IAME sheet): no query or insert without them.
+                            if ((_model.categoryValue ?? '').isEmpty) {
+                              safeSetState(() => _model.formError =
+                                  'Please choose your entry category.');
+                              return;
+                            }
+                            if ((_model.teamNameValue ?? '').isEmpty) {
+                              safeSetState(() => _model.formError =
+                                  'Please choose your team.');
+                              return;
+                            }
+                            // Never query or insert without the driver and
+                            // event ids (M2).
+                            final driverId = valueOrDefault(
+                                currentUserDocument?.supaBaseUID, '');
+                            if (!hasMatchId(driverId) ||
+                                !hasMatchId(widget.pEventUD)) {
+                              safeSetState(() => _model.formError =
+                                  kRegistrationMissingIdMessage);
+                              return;
+                            }
+                            safeSetState(() => _model.formError = null);
+                            try {
+                              _model.queryExistingApplication =
+                                  await EventRegistrationsTable().queryRows(
+                                queryFn: (q) => q
+                                    .eqOrNull(
+                                      'driver_id',
+                                      driverId,
+                                    )
+                                    .eqOrNull(
+                                      'event_id',
+                                      widget.pEventUD,
+                                    )
+                                    .eqOrNull(
+                                      'category',
+                                      _model.categoryValue,
+                                    ),
+                              );
+                            } catch (_) {
+                              safeSetState(() => _model.formError =
+                                  kRegistrationSaveFailedMessage);
+                              return;
+                            }
                             if (_model.queryExistingApplication?.firstOrNull !=
                                 null) {
-                              await showDialog(
-                                context: context,
-                                builder: (alertDialogContext) {
-                                  return WebViewAware(
-                                    child: AlertDialog(
-                                      title: Text('Alert !!'),
-                                      content: Text(
-                                          'You have already Registered for this category in the selected event.'),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(alertDialogContext),
-                                          child: Text('Ok'),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              );
+                              safeSetState(() => _model.formError =
+                                  'You have already registered for this category in this event.');
                             } else {
                               var confirmDialogResponse = await showDialog<
                                       bool>(
@@ -467,9 +492,9 @@ class _EventRegistrationComponentWidgetState
                                       return WebViewAware(
                                         child: AlertDialog(
                                           title:
-                                              Text('Register for the Event  !'),
+                                              Text('Register for this event?'),
                                           content: Text(
-                                              'Proceed to Register for the Event !!'),
+                                              'This creates your entry form. You can complete it now or later from Registered Events.'),
                                           actions: [
                                             TextButton(
                                               onPressed: () => Navigator.pop(
@@ -479,7 +504,7 @@ class _EventRegistrationComponentWidgetState
                                             TextButton(
                                               onPressed: () => Navigator.pop(
                                                   alertDialogContext, true),
-                                              child: Text('Confirm'),
+                                              child: Text('Register'),
                                             ),
                                           ],
                                         ),
@@ -488,37 +513,31 @@ class _EventRegistrationComponentWidgetState
                                   ) ??
                                   false;
                               if (confirmDialogResponse) {
-                                _model.entryApplicationCreated =
-                                    await EventRegistrationsTable().insert({
-                                  'driver_id': valueOrDefault(
-                                      currentUserDocument?.supaBaseUID, ''),
-                                  'event_id': widget.pEventUD,
-                                  'category': _model.categoryValue,
-                                  'registered_at': supaSerialize<DateTime>(
-                                      getCurrentTimestamp),
-                                  'teamName': _model.teamNameValue,
-                                  'status': 'pending_submission',
-                                  'championship_id': widget.pChmpshipID,
-                                });
-                                await showDialog(
-                                  context: context,
-                                  builder: (alertDialogContext) {
-                                    return WebViewAware(
-                                      child: AlertDialog(
-                                        title: Text(
-                                            'Registration form Created !!'),
-                                        content: Text(
-                                            'Please complete the Registration form . Check in Registered Events Tab .'),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () => Navigator.pop(
-                                                alertDialogContext),
-                                            child: Text('OK'),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
+                                try {
+                                  _model.entryApplicationCreated =
+                                      await EventRegistrationsTable()
+                                          .insert(mecoNewEntryData(
+                                    driverId: driverId,
+                                    eventId: widget.pEventUD,
+                                    category: _model.categoryValue,
+                                    teamName: _model.teamNameValue,
+                                    championshipId: widget.pChmpshipID,
+                                    now: getCurrentTimestamp,
+                                  ));
+                                } catch (_) {
+                                  // Insert failed: message, Register stays
+                                  // usable (M3).
+                                  safeSetState(() => _model.formError =
+                                      kRegistrationSaveFailedMessage);
+                                  return;
+                                }
+                                if (!context.mounted) {
+                                  return;
+                                }
+                                showAppMessage(
+                                  context,
+                                  'Entry form created. Please complete all pages and submit it.',
+                                  type: AppMessageType.success,
                                 );
 
                                 context.goNamed(
@@ -571,43 +590,23 @@ class _EventRegistrationComponentWidgetState
                           },
                           text: 'Register',
                           options: FFButtonOptions(
-                            width: 180.0,
-                            height: 32.0,
+                            height: 48.0,
                             padding: EdgeInsets.all(8.0),
                             iconPadding: EdgeInsetsDirectional.fromSTEB(
                                 0.0, 0.0, 0.0, 0.0),
-                            color:
-                                FlutterFlowTheme.of(context).primaryBackground,
+                            color: eventAccent(context, widget.eventpColour),
                             textStyle: FlutterFlowTheme.of(context)
                                 .titleSmall
                                 .override(
-                                  font: GoogleFonts.interTight(
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontStyle,
-                                  ),
-                                  color: FlutterFlowTheme.of(context)
-                                      .secondaryText,
+                                  color: onAccent(eventAccent(
+                                      context, widget.eventpColour)),
                                   letterSpacing: 0.0,
-                                  fontWeight: FlutterFlowTheme.of(context)
-                                      .titleSmall
-                                      .fontWeight,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .titleSmall
-                                      .fontStyle,
                                 ),
-                            elevation: 10.0,
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).alternate,
-                              width: 1.0,
-                            ),
+                            elevation: 2.0,
                             borderRadius: BorderRadius.circular(25.0),
-                            hoverColor: FlutterFlowTheme.of(context).success,
                           ),
                         ),
+),
                       ].divide(SizedBox(width: 12.0)),
                     ),
                     Container(

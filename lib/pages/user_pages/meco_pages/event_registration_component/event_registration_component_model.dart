@@ -11,6 +11,13 @@ class EventRegistrationComponentModel
 
   bool? psIsUserAlreadyRegistered;
 
+  /// Problem shown inline above the buttons (a SnackBar would be hidden
+  /// behind the bottom sheet), as in the IAME sheet (M4).
+  String? formError;
+
+  /// Categories of the event, queried once (M8).
+  Future<List<EventCategoriesRow>>? categoriesFuture;
+
   ///  State fields for stateful widgets in this component.
 
   final formKey = GlobalKey<FormState>();

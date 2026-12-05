@@ -1,7 +1,13 @@
 import '/backend/api_requests/api_calls.dart';
+import '/backend/backend.dart' show RacingControlAppSupportRecord;
+import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/index.dart';
+import '/pages/user_pages/meco_pages/meco_form_helpers.dart'
+    show MecoTextField, kMecoTextFieldCase;
+import '/pages/user_pages/registration_form_helpers.dart'
+    show normalizeControllerCase;
 import 'meco_registration_widget.dart' show MecoRegistrationWidget;
 import 'package:flutter/material.dart';
 
@@ -38,6 +44,58 @@ class MecoRegistrationModel extends FlutterFlowModel<MecoRegistrationWidget> {
   void updatePsallCategoryNumbersAtIndex(
           int index, Function(String) updateFn) =>
       psallCategoryNumbers[index] = updateFn(psallCategoryNumbers[index]);
+
+  /// Page shown in the PageView (0-5), for the step header (M17).
+  int currentStep = 0;
+
+  /// Set once the page has refused an approved/rejected entry (M1/J7).
+  bool refusedEntryHandled = false;
+
+  /// Set once the missing-id message has been shown (M2).
+  bool missingIdHandled = false;
+
+  /// Queries cached once instead of on every rebuild (M8, as JK J12). The
+  /// registration row is re-read after every save.
+  Future<List<EventRegistrationsRow>>? registrationRowFuture;
+  /// Rows of the last successful load (kept when a re-read fails).
+  List<EventRegistrationsRow>? loadedRegistrationRows;
+  Future<List<EventsRow>>? eventFuture;
+  Future<List<RacingControlAppSupportRecord>>? supportFuture;
+  Future<List<EventCategoriesRow>>? categoriesFuture;
+  Future<List<EventCategoriesRow>>? categoryFuture;
+  /// Result of [categoryFuture] once loaded (null while loading). Used by the
+  /// fee pages to tell a free ("0") fee (M9).
+  List<EventCategoriesRow>? loadedCategoryRows;
+
+  /// The driver's category row, null while loading or when not found.
+  EventCategoriesRow? get loadedCategoryRow {
+    final rows = loadedCategoryRows;
+    return rows == null || rows.isEmpty ? null : rows.first;
+  }
+
+  /// Upper/Title/Sentence-case the typed text the same way on every platform
+  /// before a page is saved (M20, as IAME/JK J10; the as-you-type formatter
+  /// only runs on web). Same mode as each field's web formatter
+  /// ([kMecoTextFieldCase]).
+  void normalizeTextCase() {
+    final controllers = <MecoTextField, TextEditingController?>{
+      MecoTextField.fmsciLicence: fmsciLicenseTextController,
+      MecoTextField.addressLane: addressLaneTextController,
+      MecoTextField.streetLane: streetLaneTextController,
+      MecoTextField.city: cityTextTextController,
+      MecoTextField.state: stateTextFieldTextController,
+      MecoTextField.country: countryTextFieldTextController,
+      MecoTextField.emergencyName: emergencyTextFieldTextController,
+      MecoTextField.relationship: relationshipTextFieldTextController,
+      MecoTextField.entrantManager: entrantManagerTextController,
+      MecoTextField.entrantFmsci: entrantFmsciTextController,
+      MecoTextField.entryFeeUtr: feeUTRTextFieldTextController,
+      MecoTextField.tyreFeeUtr: textController18,
+      MecoTextField.remarks: textController19,
+    };
+    controllers.forEach((field, controller) =>
+        normalizeControllerCase(controller, kMecoTextFieldCase[field]!));
+  }
 
   ///  State fields for stateful widgets in this page.
 
@@ -222,7 +280,7 @@ class MecoRegistrationModel extends FlutterFlowModel<MecoRegistrationWidget> {
     }
 
     if (!RegExp(kTextValidatorEmailRegex).hasMatch(val)) {
-      return 'Enter vaild e-mail Address';
+      return 'Enter a valid e-mail address';
     }
     return null;
   }
@@ -277,7 +335,7 @@ class MecoRegistrationModel extends FlutterFlowModel<MecoRegistrationWidget> {
   String? _entrantFmsciTextControllerValidator(
       BuildContext context, String? val) {
     if (val == null || val.isEmpty) {
-      return '2026 FMSCI LICENCE # of the Number Of Enterant / Team is required';
+      return '2026 FMSCI LICENCE # of the Number Of Entrant / Team is required';
     }
 
     if (val.length < 3) {

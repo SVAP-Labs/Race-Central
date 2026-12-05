@@ -1440,13 +1440,11 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                             child:
                                                                                 FFButtonWidget(
                                                                               onPressed: () async {
-                                                                                _model.selectedEvent = await EventsTable().queryRows(
-                                                                                  queryFn: (q) => q.eqOrNull(
-                                                                                    'event_uid',
-                                                                                    listViewEventRegistrationsRow.eventId,
-                                                                                  ),
-                                                                                );
-                                                                                if (_model.selectedEvent?.firstOrNull?.eventType == 'Karting_IAME') {
+                                                                                // The card's event is the same row
+                                                                                // (event_uid == registration event_id),
+                                                                                // so no second query (M14).
+                                                                                final eventType = cardEventsRow.eventType;
+                                                                                if (eventType == 'Karting_IAME') {
                                                                                   context.pushNamed(
                                                                                     IameRegistrationWidget.routeName,
                                                                                     queryParameters: {
@@ -1484,7 +1482,7 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                                       ),
                                                                                     }.withoutNulls,
                                                                                   );
-                                                                                } else if (_model.selectedEvent?.firstOrNull?.eventType == 'Racing') {
+                                                                                } else if (eventType == 'Racing') {
                                                                                   context.pushNamed(
                                                                                     JKRegistrationWidget.routeName,
                                                                                     queryParameters: {
@@ -1522,7 +1520,7 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                                       ),
                                                                                     }.withoutNulls,
                                                                                   );
-                                                                                } else {
+                                                                                } else if (eventType == 'Karting') {
                                                                                   context.pushNamed(
                                                                                     MecoRegistrationWidget.routeName,
                                                                                     queryParameters: {
@@ -1563,6 +1561,14 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                                         ParamType.bool,
                                                                                       ),
                                                                                     }.withoutNulls,
+                                                                                  );
+                                                                                } else {
+                                                                                  // No entry form for this event type:
+                                                                                  // never fall back to the MECO form (M14).
+                                                                                  showAppMessage(
+                                                                                    context,
+                                                                                    kEntryFormUnknownMessage,
+                                                                                    type: AppMessageType.info,
                                                                                   );
                                                                                 }
 

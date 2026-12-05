@@ -40,3 +40,6 @@ metadata:
 - Serialization: empty list -> null; bool only `== 'true'`; DateTime ms + UTC flag.
 - Rows from maps: `AppUsersRow({'dob': '2011-11-30', 'age': 14})` (import backend/supabase/database/database.dart) - getters deserialize like prod.
 - Form helpers: driver_scrutiny_helpers (age/U15, 2W gear map, result data), iame_form_helpers/lock, registration_form_helpers (JK), vehicle_scrutiny_helpers + kart_scrutiny_helpers (written data maps, route params), hub_form_launcher, weighment sheet.
+
+## Entry-form frame replicas (2026-12-05)
+- `test/unit/pages/meco_form_layout_test.dart` replicates the IAME/MECO frame (banner 0.1h + Expanded(Padding 40 > Column[StepProgressHeader, Expanded PageView])). Keyboard case: `tester.view.viewInsets = FakeViewPadding(bottom: N)`; Scaffold shrinks the body but `MediaQuery.sizeOf(...).height * 0.1` still uses the full height. 320x568 and 360x640+280 keyboard fit.

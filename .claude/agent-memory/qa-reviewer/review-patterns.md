@@ -37,6 +37,9 @@ Recurring problems seen in reviews; check for them on every similar change.
 - Checkbox `onChanged: null` ignores activeColor (grey fill, theme tick).
 - Font cleanup: removing `font: GoogleFonts.x(fontWeight: W)` is a no-op only if W/family equal the base style (title/headline/display = InterTight w600; body/label = Inter normal). Removed overrides inside FF `if (false)` dead blocks are fine.
 - "No visual change" claims: check the hunk list ends before `build()`.
+- Visual pass stacked on uncommitted work: ui-designer scripts leave pre-pass copies (`form.orig`, `sheet.orig`) in the session scratchpad -> diff callbacks/readOnly/enabled and font keys against them, not HEAD (MECO D 2026-12-06).
+- Font removal is safe only if inner GoogleFonts family+weight AND outer fontWeight equal the base style: GoogleFonts registers one family per weight, so `font.copyWith(fontWeight: other)` keeps the inner weight's glyphs (`override` in flutter_flow_theme.dart).
+- Accent restyles: text gets `onAccent`, but `iconColor:` set to a theme colour (white) is often missed -> invisible on light event colours (MECO page-4 locked Next, 2026-12-06).
 - Adding a fixed-width child to an FF row with `0.4*MediaQuery.width` boxes: sum the fixed widths vs width minus paddings; a `Spacer` doesn't help (gets 0). 2026-11-30 hub card header + 40px menu overflowed below ~397px. Verify with a throwaway replica test (SizedBox placeholders) in test/tmp_*, then delete it.
 
 ## Null-safety of organiser-filled data (2026-12-03)
@@ -50,4 +53,6 @@ Recurring problems seen in reviews; check for them on every similar change.
 - Lock-a-form inventory: grep `TextFormField\(|FlutterFlowDropDown|RadioButton\(|Checkbox\(|IconButton\(|selectMedia|showDatePicker|onTap:|onPressed:|onChanged:`.
 - Lock reviews: a guard `if (locked) return;` in onChanged/onTap keeps the control looking enabled (checkbox, Switch, clear 'x'); acceptable but note it. JK forms gate with `_beginSave` then a manual `_saving = false` on early return before `try` (2026-11-30).
 - Check-all reviews: compare fields set to true vs Checkbox `value: _model.X` vs keys in the scrutineer save map; JK `ballastValue` is a driver field, not a check item (2026-11-30).
+- Source-check tests: a NEGATIVE `contains('...exact indentation...')` passes whatever the formatting (vacuous). Use whitespace-tolerant RegExp and prove it matches `git show HEAD:<file>` (MECO M14, 2026-12-05).
+- Cached row future + `_refresh` after save: a failed re-read (`querySingleRow` -> []) makes `status` null -> form locked (`registrationFormLocked(null)` true) with no message, and no Save to retry (MECO 2026-12-05).
 - Known leftover (2026-11-29): JK vehicle forms keep `scrutinyOKValue ??= row!.passed!` (crash if passed NULL; kart form fixed).

@@ -2,6 +2,98 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-06 — PG (10) MECO: round 2 + visual pass verified (uncommitted)
+- meco OK with notes (no current Karting category has an empty/"0" fee, so M9 changes nothing on today's
+  data; an empty fee now = free); QA PASS with notes (673 tests, analyze 0/45; font removals and handlers
+  verified unchanged). Orchestrator fix: locked page-4 Next arrow iconColor → `onAccent` (was white on
+  yellow accent).
+- User check-list round 2: free fee not testable on current data (needs a test category with fee 0);
+  remarks typed then Submit (no Save) → saved; Next on Racing number page without Option 1 → message;
+  phone: lower-case city/address → saved upper/title case; SeniorMAX/JuniorMAX tyre note; status pills;
+  "Save & Next" labels; event colours yellow / dark / missing → readable buttons and app bar.
+
+## 2026-12-05 — PG (10) MECO entry form: visual pass D, M24–M28 (uncommitted; ui-designer)
+- Same rules as the JK D pass; behaviour, validators, writes and `meco_form_helpers.dart` untouched.
+- M24: hard-coded colours in `meco_registration_widget.dart` 56 → 0 (14 F0F0F0 → `secondaryBackground`,
+  14 E0E0E0 → `alternate`, 23 `Colors.black` + 1 `Colors.white` gone with M25); sheet 1 → 0 (shadow
+  `tertiary` alpha 0.14). 40 `Color(0x00000000)` → `Colors.transparent` (same value).
+- M25: 39 `colorFromCssString(eventpColour/eventpText)` → `eventAccent()` / `onAccent(eventAccent())` (app bar,
+  buttons, icons). Submitted/approved big green buttons → `StatusChip` (info hourglass "Submitted — under
+  review", success "Registration approved", as IAME). Submit = filled accent; Save (page 6) = white fill,
+  `primaryText`, accent 1.5 border (as JK). Locked-form "Next" was grey `secondaryText` → accent fill.
+- M26: all 18 form buttons 48 high; sheet like JK D9 (handle, 20 top radius, Expanded 2:3, Cancel outlined
+  look, Register filled accent). Back/Cancel stay accent-filled (JK/IAME convention, not changed). The 5
+  Next buttons that save read "Save & Next" (pages 1–5); "Next " trailing space removed.
+- M27: 198 + 8 `font: GoogleFonts...` → 137 + 6 removed; KEPT 61 (33 bodyMedium bold, 26 titleMedium bold, 2
+  bodyMedium w600 = weight differs from base) + 2 sheet labels (w500). Rule applied by script: removed only
+  when family, weight and style equal the base style and the outer override weight.
+- M28: cards 16 page margin / 12 gap (14 card wrappers, 15 headings left 16, page-1 outer margin 10 → 0);
+  5 dropdowns `alternate` 1dp border (the one dark `focusBorderColor` removed). Fractional widths left alone.
+- M21: fee card '....' → '-'. M23 UI text: Transcation → Transaction, "Loading .."/"Loading.." → "Loading...", trailing
+  spaces (8 labels), "Door No , Address", sheet "to  Register"; validator typos "vaild", "Enterant" in
+  `meco_registration_model.dart` (strings only). "Remarks to SOM" kept (not in design-system).
+- Proof: analyze 0 errors / 45, 672 tests pass. Not seen on a device; user to check a real event colour
+  (yellow, dark, missing) on phone + web.
+- QA (qa-reviewer, 2026-12-06) on follow-up + D: PASS with notes. D vs the pre-pass snapshot: every
+  onPressed/onChanged/validator/readOnly/enabled identical (only date-picker header font + 2 dead print buttons
+  → StatusChip); 137+6 removed fonts all had base family+weight (safe); 0 hard-coded colours; onAccent >= 4.5:1.
+  M9 precedence `free || (A && (B||C))` ok, non-zero path identical; M10 only driverRemarks changed vs HEAD;
+  M20 modes = web formatters (new pin test). Notes: page-4 locked "Next" arrow keeps `iconColor: primaryBackground`
+  (white) on the accent fill (~1:1 on a yellow event; use onAccent) — line ~8553; an EMPTY organiser fee shows
+  "0" and now counts as free (no payment asked). analyze 0 errors / 45, 673 tests pass.
+
+## 2026-12-05 — PG (10) MECO follow-up round: M9, M10, M18, M20, MD6 (uncommitted)
+- User picks (decisions.md 2026-12-05, follow-up) done by flutter-dev. Kept: M11 Option 2 "0", M12
+  registered_at (B3), MECO emergency phone split, every other write.
+- M9: a free fee (category row loaded, shown fee numerically 0 after `mecoFeeOrZero`) skips the UTR
+  validator, payment-mode, date and amount checks on the entry-fee page and on tyre Save/Submit
+  (`mecoFreeEntryFee` / `mecoFreeTyreFee`). Same keys written: amount = the shown fee (e.g. "0"),
+  payment mode / UTR / transaction date = what the fields hold (dropdown value, typed text, picked ??
+  stored date). No category row (loading / not found) → payment still required. Non-zero fees unchanged.
+- M10: Submit sends `driverRemarks` = remarks text box (was the stored row value). Rest of Submit identical.
+- M18: Next on the numbers page without Option 1 shows a message (pick a number / none available, contact
+  the organiser / still loading) via `mecoNumberChoiceMessage`. No data change.
+- M20: `MecoRegistrationModel.normalizeTextCase()` (J10 approach: normalise at save, web formatters kept)
+  called first in the 6 text-saving handlers; modes = each web formatter (`kMecoTextFieldCase`, incl.
+  remarks = sentences, both UTRs = caps). Side effect: untouched prefilled fields are also cased at save
+  (web before: only edited fields).
+- MD6: `mecoShowsTwoTyreSets` (JuniorMAX/SeniorMAX, any case, no trim, no other names).
+- Tests: meco_form_helpers_test (+13, Submit pin updated for M10), meco_form_rules_test (+5 source checks).
+  672 tests pass, analyze 45 (0 errors). Not tried in the app; qa-reviewer + meco-championship to verify.
+
+## 2026-12-05 — PG (10) MECO entry form: approved fixes (uncommitted)
+- User picks (decisions.md 2026-12-05) done by flutter-dev: M1–M8, M13–M17, M19. Not changed: M9–M12, M18,
+  M20, MD6, group D visuals, dead `if (false)` blocks.
+- New `meco_pages/meco_form_helpers.dart`: exact write maps of the sheet insert and every page
+  (event_registrations, app_users, Firestore users), pinned BEFORE the call sites were switched
+  (`test/unit/pages/meco_form_helpers_test.dart`); same data for the same input.
+- Form: id guards before every write and the row query (M2); every write in try/catch + styled error,
+  button stays usable (M3); RPC lists via `jsonStringList` (M6); null-safe stored phone with the OLD split
+  (`mecoStoredPhone`, not `splitStoredPhone` — differs for values with several '-') (M7); row / event /
+  categories / category / Firestore support futures cached, row re-read after each save (M8);
+  approved/rejected refused like IAME/JK, Submit only for pending_submission, rejected red chip (M1);
+  date-picker cancel keeps the date (M5); IAME frame + `StepProgressHeader` (M15/M17, titles
+  `kMecoFormSteps`); view-only lock when status != pending_submission (M16); SnackBars/dialogs →
+  `showAppMessage`, Submit confirm kept as dialog with IAME text (M13/M19).
+- Sheet: Category + Team required (inline StatusChip), ids guarded, insert in try/catch, categories cached
+  with a tap-to-retry error chip (M4/M2/M3/M8/M19).
+- Events list "Continue Registration": event type from the card's event row; MECO form only for
+  `Karting`, other types → info message (`kEntryFormUnknownMessage` in event_registration_guard.dart) (M14).
+- Tests: meco_form_helpers_test, meco_form_layout_test, meco_form_rules_test (source checks).
+  648 tests pass, analyze 45 (baseline). Not tried in the app; qa-reviewer + meco-championship to verify.
+- QA PASS with notes; follow-up fix (same day): the row re-read after a save used `querySingleRow` (errors →
+  empty list → form silently view-only). Now `queryRows(limit: 1)` + `mecoRowAfterLoad`: a failed/empty
+  re-read keeps the last row and shows "Couldn't refresh your entry…"; a failed first load shows a message
+  instead of a silent locked form. Writes unchanged. Tests in meco_form_helpers_test. 654 tests pass,
+  analyze 45 (0 errors).
+- QA (qa-reviewer, 2026-12-05): PASS with notes. All 8 Supabase writes + 2 Firestore + sheet insert
+  send the same keys/values/match ids as HEAD (M9–M12 kept); lock covers 19 text fields, 15 clear icons,
+  5 dropdowns, 2 radios, 2 date buttons; Save/Submit only for pending_submission. Notes: a failed row
+  re-read after a save leaves the form view-only with no message until reopened (querySingleRow
+  swallows errors); Submit within one round trip of Save may still send the previous remarks (HEAD had the
+  same window). Tests: +3 small-phone/keyboard frame cases, 2 whitespace-exact source checks made
+  regex-based (the M14 one now fails on HEAD). analyze 0 errors / 45, 651 tests pass.
+
 ## 2026-12-05 — PG (10) MECO entry form: review list (no code changed)
 - flutter-dev (M1–M28) + meco-championship (MD1–MD11) reviewed `meco_pages` (sheet + 6-page form).
   analyze meco_pages: 0 errors / 4 warnings.
@@ -20,6 +112,13 @@ Newest first. Each entry: date, what changed, why, files, follow-ups.
   M24–M28 colours (28 hex + 24 Colors.*), accent fallback white-on-white, 40/32 px buttons, ~206 font
   overrides, spacing.
 - No open MECO/RMC event for 2026-27 yet (RMC R6 reg closed 2026-11-18). Waiting: user picks.
+
+- User check-list (test event, web + phone): Register sheet blocks without Category / Team and shows
+  "already registered" for a taken category; 6-step header in event colour, steps move with Next/Back;
+  page bottoms reachable (phone, iPhone, web, keyboard open); fill all pages → Save → Submit (green
+  messages); reopen submitted entry → everything read-only, numbers shown; rejected entry by URL →
+  refused; date picker: pick, reopen, Cancel → date kept; Continue Registration on IAME/JK/MECO events
+  opens the right form.
 
 ## 2026-12-04 — iOS: ask for Photos access before the gallery opens (uncommitted)
 - User tested on iPhone: picking a photo showed no permission prompt. Cause: image_picker on iOS 14+ uses

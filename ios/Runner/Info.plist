@@ -76,6 +76,8 @@
     <false/>
     <key>NSCameraUsageDescription</key>
     <string>Race Central uses the camera so you can take your profile photo and photograph registration, vehicle, engine seal and scrutiny documents.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Race Central does not use your location. This text is required because a library included in the app can access location; the app never asks for it.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Race Central needs access to your photos so you can choose a profile photo or upload registration and scrutiny documents.</string>
     <key>UILaunchStoryboardName</key>

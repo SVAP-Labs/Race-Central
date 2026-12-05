@@ -44,8 +44,9 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   all platforms, MD6 2 Set Tyres case-insensitive (672 tests, analyze 0/45). Kept: M11 "0", M12
   (B3), emergency phone split. Visual pass D (M21, M23–M28) DONE (ui-designer). Round 2 + D: meco OK
   with notes, QA PASS with notes (673 tests, analyze 0/45); locked page-4 Next arrow → onAccent
-  (2026-12-06). NEXT: user tests both rounds on the test event (check-list in project-log), commits;
-  then event info pages.
+  (2026-12-06). Committed by user (fa089f2); user tests on the test event (check-list in project-log).
+- **DOING 2026-12-06: PG (11) event info pages** (event details, schedule, regulations, notice board,
+  PDF viewer, entry list, results/track info, live timing, streaming) — review list in progress.
 
 ## Previous handoff (2026-11-29, session ended on token limit)
 - **FIRST on resume: PG (9) driver scrutiny forms — only `qa-reviewer` still to (re-)run** (update maps

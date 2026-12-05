@@ -8,7 +8,7 @@ with the DEBUG key (not uploadable). iOS not built (Mac).
 | ID | Item | Status |
 |---|---|---|
 | A1 | Info.plist camera/photo texts say WHY (profile photo, registration documents, engine seal photos) | DONE 2026-11-30 (verify on Mac) |
-| A2 | Remove unused location: 3 NSLocation* keys (Info.plist), `PERMISSION_LOCATION=1` in ios/Podfile, `locationPermission` in permissions_util.dart | DONE 2026-11-30 (verify on Mac) |
+| A2 | Remove unused location: 3 NSLocation* keys (Info.plist), `PERMISSION_LOCATION=1` in ios/Podfile, `locationPermission` in permissions_util.dart | DONE 2026-11-30; 2026-12-06 NSLocationWhenInUseUsageDescription added back (ITMS-90683 on build 13), location still never requested |
 | A3 | Delete Account: dialog says which records are kept (Supabase app_users / registrations / results) + how to request full erasure; re-authenticate in-flow instead of "sign in again" error | DONE 2026-11-30 (QA PASS; user tests reauth on web/APK) |
 | A7 | PrivacyInfo.xcprivacy: NSPrivacyTracking=false, NSPrivacyCollectedDataTypes, missing required-reason APIs (check Xcode Privacy Report) | DONE 2026-11-30 (verify on Mac) |
 | A8 | Info.plist `ITSAppUsesNonExemptEncryption=false` | DONE 2026-11-30 (verify on Mac) |

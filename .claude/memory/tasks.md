@@ -56,7 +56,8 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   (driver) shows "not available yet" until then.
 - **Play Store 2026-12-06:** B1 signing wired; `android/key.properties` filled from the FlutterFlow keystore
   (git-ignored; keystore still in Downloads — user to move + back up). Upload cert SHA1 F7:10:F3:EA:…:12:FA:43.
-  Waiting: live versionCode (B2).
+  B2: live Play 1.0.3 (4) → pubspec 1.0.4+14; signed .aab built 2026-12-06 (incl. uncommitted PG 11
+  work). NEXT: user uploads to Internal testing, tests on a phone, then Production. Never publish from FlutterFlow again.
   Later: E10, E11, E14, E18, E19, visuals E20-E22.
 
 ## Previous handoff (2026-11-29, session ended on token limit)

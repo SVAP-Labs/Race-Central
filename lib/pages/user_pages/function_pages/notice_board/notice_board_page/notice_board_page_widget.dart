@@ -1,7 +1,8 @@
 import '/backend/supabase/supabase.dart';
-import '/components/to_display_nothing_widget.dart';
+import '/components/app_empty_state.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import '/pages/user_pages/function_pages/as_a_pdf/as_a_pdf_widget.dart';
 import '/pages/user_pages/function_pages/session_tile/session_tile_widget.dart';
 import 'package:flutter/material.dart';
@@ -40,6 +41,9 @@ class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
   void initState() {
     super.initState();
     _model = createModel(context, () => NoticeBoardPageModel());
+    if (hasEventInfoId(widget.eventId)) {
+      _noticesFuture = _loadNotices();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -51,18 +55,78 @@ class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<EventNoticeboardRow>>(
-      future: EventNoticeboardTable().queryRows(
+  /// Event notices, loaded once (E7); replaced by Retry.
+  Future<List<EventNoticeboardRow>>? _noticesFuture;
+
+  Future<List<EventNoticeboardRow>> _loadNotices() => EventNoticeboardTable().queryRows(
         queryFn: (q) => q
-            .eqOrNull(
+            .eq(
               'event_id',
-              widget.eventId,
+              widget.eventId!,
             )
             .order('notice_order'),
+      );
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+      automaticallyImplyLeading: true,
+      leading: InkWell(
+        splashColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        onTap: () async {
+          context.safePop();
+        },
+        child: Icon(
+          Icons.arrow_back,
+          color: FlutterFlowTheme.of(context).primaryText,
+          size: 24.0,
+        ),
       ),
+      title: Text(
+        'Notice Board',
+        style: FlutterFlowTheme.of(context).bodyMedium.override(
+              font: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                fontStyle:
+                    FlutterFlowTheme.of(context).bodyMedium.fontStyle,
+              ),
+              fontSize: 20.0,
+              letterSpacing: 0.0,
+              fontWeight: FontWeight.w600,
+              fontStyle:
+                  FlutterFlowTheme.of(context).bodyMedium.fontStyle,
+            ),
+      ),
+      actions: [],
+      centerTitle: true,
+      elevation: 10.0,
+    );
+  }
+
+  Widget _statusScaffold(Widget child) => Scaffold(
+        key: scaffoldKey,
+        backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+        appBar: _buildAppBar(),
+        body: SafeArea(child: EventInfoMessageBody(child: child)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    // E1: no id -> no query (a null id would drop the filter).
+    if (_noticesFuture == null) {
+      return _statusScaffold(const EventInfoMissingState());
+    }
+    return FutureBuilder<List<EventNoticeboardRow>>(
+      future: _noticesFuture,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _statusScaffold(EventInfoErrorState(
+            onRetry: () => safeSetState(() => _noticesFuture = _loadNotices()),
+          ));
+        }
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
           return Scaffold(
@@ -90,42 +154,7 @@ class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
           child: Scaffold(
             key: scaffoldKey,
             backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-            appBar: AppBar(
-              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-              automaticallyImplyLeading: true,
-              leading: InkWell(
-                splashColor: Colors.transparent,
-                focusColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                onTap: () async {
-                  context.safePop();
-                },
-                child: Icon(
-                  Icons.arrow_back,
-                  color: FlutterFlowTheme.of(context).primaryText,
-                  size: 24.0,
-                ),
-              ),
-              title: Text(
-                'Notice Board',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(
-                      font: GoogleFonts.inter(
-                        fontWeight: FontWeight.w600,
-                        fontStyle:
-                            FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                      ),
-                      fontSize: 20.0,
-                      letterSpacing: 0.0,
-                      fontWeight: FontWeight.w600,
-                      fontStyle:
-                          FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                    ),
-              ),
-              actions: [],
-              centerTitle: true,
-              elevation: 10.0,
-            ),
+            appBar: _buildAppBar(),
             body: Column(
               mainAxisSize: MainAxisSize.max,
               mainAxisAlignment: MainAxisAlignment.start,
@@ -154,7 +183,7 @@ class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
                                   Text(
                                     valueOrDefault<String>(
                                       widget.eventName,
-                                      'Event Name Loading ..',
+                                      kMissingValue,
                                     ),
                                     maxLines: 2,
                                     style: FlutterFlowTheme.of(context)
@@ -184,17 +213,10 @@ class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
                                               .map((e) => e)
                                               .toList();
                                       if (listOfNotice.isEmpty) {
-                                        return Container(
-                                          width:
-                                              MediaQuery.sizeOf(context).width *
-                                                  1.0,
-                                          child: ToDisplayNothingWidget(
-                                            icon: Icon(
-                                              Icons.sticky_note_2_outlined,
-                                              size: 25.0,
-                                            ),
-                                            message: 'No Notice Available',
-                                          ),
+                                        return const AppEmptyState(
+                                          icon: Icons.sticky_note_2_outlined,
+                                          title: kNoticesEmptyTitle,
+                                          message: kNoticesEmptyMessage,
                                         );
                                       }
 

@@ -46,7 +46,18 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   with notes, QA PASS with notes (673 tests, analyze 0/45); locked page-4 Next arrow → onAccent
   (2026-12-06). Committed by user (fa089f2); user tests on the test event (check-list in project-log).
 - **DOING 2026-12-06: PG (11) event info pages** (event details, schedule, regulations, notice board,
-  PDF viewer, entry list, results/track info, live timing, streaming) — review list in progress.
+  PDF viewer, entry list, results/track info, live timing, streaming) — review list E1-E25 delivered
+  (project-log 2026-12-06). Round 1 (E1-E9, E12, E13, E15-E17 + app-wide placeholder sweep) DONE by
+  flutter-dev 2026-12-06; QA PASS with notes (691 tests, analyze 0/45). E3 changed by user: flag not
+  used, all existing result rows shown; race without rows -> "Results are yet to be published." (orchestrator,
+  analyze 0/45, page tests pass). User checks on the test event.
+- **TODO (user 2026-12-06): TA1 tyre allocation on the scrutineer side** — spec first (scrutineer agent +
+  championship reps: what is recorded per driver, tables, sheet?), then build. Race Day "Allocated Tyres"
+  (driver) shows "not available yet" until then.
+- **Play Store 2026-12-06:** B1 signing wired; `android/key.properties` filled from the FlutterFlow keystore
+  (git-ignored; keystore still in Downloads — user to move + back up). Upload cert SHA1 F7:10:F3:EA:…:12:FA:43.
+  Waiting: live versionCode (B2).
+  Later: E10, E11, E14, E18, E19, visuals E20-E22.
 
 ## Previous handoff (2026-11-29, session ended on token limit)
 - **FIRST on resume: PG (9) driver scrutiny forms — only `qa-reviewer` still to (re-)run** (update maps

@@ -236,18 +236,27 @@ class _YoutubeFullScreenWrapperState extends State<YoutubeFullScreenWrapper> {
       : widget.child;
 }
 
+/// YouTube video id from a watch / embed / youtu.be / live URL (http or
+/// https) or a bare 11-character id; null when the URL is not recognised.
+String? youtubeVideoIdFromUrl(String url) =>
+    url.trim().isEmpty ? null : _convertUrlToId(url);
+
 String? _convertUrlToId(String url, {bool trimWhitespaces = true}) {
   assert(url.isNotEmpty, 'Url cannot be empty');
   if (!url.contains("http") && (url.length == 11)) return url;
   if (trimWhitespaces) url = url.trim();
   for (final regex in [
     RegExp(
-      r"^https:\/\/(?:www\.|m\.)?youtube\.com\/watch\?v=([_\-a-zA-Z0-9]{11}).*$",
+      r"^https?:\/\/(?:www\.|m\.)?youtube\.com\/watch\?v=([_\-a-zA-Z0-9]{11}).*$",
     ),
     RegExp(
-      r"^https:\/\/(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/embed\/([_\-a-zA-Z0-9]{11}).*$",
+      r"^https?:\/\/(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/embed\/([_\-a-zA-Z0-9]{11}).*$",
     ),
-    RegExp(r"^https:\/\/youtu\.be\/([_\-a-zA-Z0-9]{11}).*$")
+    RegExp(r"^https?:\/\/youtu\.be\/([_\-a-zA-Z0-9]{11}).*$"),
+    // Live streams: youtube.com/live/<id>.
+    RegExp(
+      r"^https?:\/\/(?:www\.|m\.)?youtube\.com\/live\/([_\-a-zA-Z0-9]{11}).*$",
+    ),
   ]) {
     final match = regex.firstMatch(url);
     if (match != null && match.groupCount >= 1) return match.group(1);

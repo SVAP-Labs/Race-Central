@@ -2,6 +2,18 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-12-06 — Results (E3, replaces the earlier E3 rule): `events.results_published` is NOT used.
+  Whatever `race_results` rows exist are shown ("show all we have"); a race with no rows shows
+  "Results are yet to be published." New task TA1: tyre allocation on the scrutineer side.
+
+- 2026-12-06 — PG (11) event info pages, round 1: E1, E2, E4, E5, E6, E7, E8, E9, E12, E13, E16, E17.
+  E3: results not published → show "Results are yet to be published" (no rows). E15: entry list shows
+  `status = 'approved'` entries, sorted by entry number. **No real/international names or fake
+  placeholder data anywhere in the app** (e.g. "Max Verstappen", "Lewis Hamilton", "Red Bull Racing",
+  "Formula 1", "Spa", "7.004 km", "LIVE") — dangerous for the business (implies endorsement / fake
+  data). Empty values show '-' or a generic message. Later: E10, E11, E14, E18; visual pass E20–E22.
+  After this: Play Store.
+
 - 2026-12-05 — PG (10) MECO follow-up: M9 a "0" fee (free category) passes the payment step (no
   payment mode / amount / UTR / date required for that fee); M10 Submit saves the remarks as typed;
   M11 KEEP "0" for unchosen Option 2 (organiser app reads it; '-' only after it's confirmed there);

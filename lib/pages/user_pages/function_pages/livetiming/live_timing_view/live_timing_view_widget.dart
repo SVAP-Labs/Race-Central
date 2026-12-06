@@ -1,6 +1,8 @@
 import '/backend/supabase/supabase.dart';
+import '/components/app_empty_state.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import '/flutter_flow/flutter_flow_web_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -32,6 +34,9 @@ class _LiveTimingViewWidgetState extends State<LiveTimingViewWidget> {
   void initState() {
     super.initState();
     _model = createModel(context, () => LiveTimingViewModel());
+    if (hasEventInfoId(widget.eventID)) {
+      _eventFuture = _loadEvent();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -43,16 +48,79 @@ class _LiveTimingViewWidgetState extends State<LiveTimingViewWidget> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<EventsRow>>(
-      future: EventsTable().querySingleRow(
-        queryFn: (q) => q.eqOrNull(
+  /// Event row, loaded once (E7); replaced by Retry.
+  Future<List<EventsRow>>? _eventFuture;
+
+  Future<List<EventsRow>> _loadEvent() => EventsTable().queryRows(
+        queryFn: (q) => q.eq(
           'event_uid',
-          widget.eventID,
+          widget.eventID!,
+        ),
+        limit: 1,
+      );
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+      automaticallyImplyLeading: false,
+      leading: InkWell(
+        splashColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        onTap: () async {
+          context.safePop();
+        },
+        child: Icon(
+          Icons.arrow_back,
+          color: FlutterFlowTheme.of(context).primaryText,
+          size: 24.0,
         ),
       ),
+      title: Text(
+        'Live Timing',
+        style: FlutterFlowTheme.of(context).headlineMedium.override(
+              font: GoogleFonts.interTight(
+                fontWeight: FontWeight.w500,
+                fontStyle: FlutterFlowTheme.of(context)
+                    .headlineMedium
+                    .fontStyle,
+              ),
+              color: FlutterFlowTheme.of(context).primaryText,
+              fontSize: 22.0,
+              letterSpacing: 0.0,
+              fontWeight: FontWeight.w500,
+              fontStyle:
+                  FlutterFlowTheme.of(context).headlineMedium.fontStyle,
+            ),
+      ),
+      actions: [],
+      centerTitle: false,
+      elevation: 15.0,
+    );
+  }
+
+  Widget _statusScaffold(Widget child) => Scaffold(
+        key: scaffoldKey,
+        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        appBar: _buildAppBar(),
+        body: SafeArea(child: EventInfoMessageBody(child: child)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    // E1: no id -> no query (a null id would drop the filter).
+    if (_eventFuture == null) {
+      return _statusScaffold(const EventInfoMissingState());
+    }
+    return FutureBuilder<List<EventsRow>>(
+      future: _eventFuture,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _statusScaffold(EventInfoErrorState(
+            onRetry: () => safeSetState(() => _eventFuture = _loadEvent()),
+          ));
+        }
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
           return Scaffold(
@@ -85,55 +153,15 @@ class _LiveTimingViewWidgetState extends State<LiveTimingViewWidget> {
           child: Scaffold(
             key: scaffoldKey,
             backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-            appBar: AppBar(
-              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-              automaticallyImplyLeading: false,
-              leading: InkWell(
-                splashColor: Colors.transparent,
-                focusColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                onTap: () async {
-                  context.safePop();
-                },
-                child: Icon(
-                  Icons.arrow_back,
-                  color: FlutterFlowTheme.of(context).primaryText,
-                  size: 24.0,
-                ),
-              ),
-              title: Text(
-                'Live Timing',
-                style: FlutterFlowTheme.of(context).headlineMedium.override(
-                      font: GoogleFonts.interTight(
-                        fontWeight: FontWeight.w500,
-                        fontStyle: FlutterFlowTheme.of(context)
-                            .headlineMedium
-                            .fontStyle,
-                      ),
-                      color: FlutterFlowTheme.of(context).primaryText,
-                      fontSize: 22.0,
-                      letterSpacing: 0.0,
-                      fontWeight: FontWeight.w500,
-                      fontStyle:
-                          FlutterFlowTheme.of(context).headlineMedium.fontStyle,
-                    ),
-              ),
-              actions: [],
-              centerTitle: false,
-              elevation: 15.0,
-            ),
+            appBar: _buildAppBar(),
             body: SafeArea(
               top: true,
               child: liveTimingLink.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24.0),
-                        child: Text(
-                          'Live timing is not available for this event yet.',
-                          textAlign: TextAlign.center,
-                          style: FlutterFlowTheme.of(context).bodyMedium,
-                        ),
+                  ? const EventInfoMessageBody(
+                      child: AppEmptyState(
+                        icon: Icons.timer_off_rounded,
+                        title: kLiveTimingMissingTitle,
+                        message: kLiveTimingMissingMessage,
                       ),
                     )
                   // The web view fills the space below the app bar. It used to be

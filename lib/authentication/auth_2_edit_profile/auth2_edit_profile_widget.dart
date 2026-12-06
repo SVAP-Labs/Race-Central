@@ -340,21 +340,29 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget>
                                           builder: (context) => ClipRRect(
                                             borderRadius:
                                                 BorderRadius.circular(60.0),
-                                            child: CachedNetworkImage(
-                                              fadeInDuration:
-                                                  Duration(milliseconds: 200),
-                                              fadeOutDuration:
-                                                  Duration(milliseconds: 200),
-                                              imageUrl: getCORSProxyUrl(
-                                                valueOrDefault<String>(
-                                                  currentUserPhoto,
-                                                  'https://images.unsplash.com/photo-1772371272228-f4a8247cfe6d?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
+                                            child: currentUserPhoto.isEmpty
+                                                  // No photo: a person icon (was a stock photo from the web).
+                                                  ? SizedBox(
+                                                      width: 92.0,
+                                                      height: 92.0,
+                                                      child: Icon(
+                                                        Icons.person_rounded,
+                                                        size: 56.0,
+                                                        color: FlutterFlowTheme.of(context).secondaryBackground,
+                                                      ),
+                                                    )
+                                                  : CachedNetworkImage(
+                                                  fadeInDuration:
+                                                      Duration(milliseconds: 200),
+                                                  fadeOutDuration:
+                                                      Duration(milliseconds: 200),
+                                                  imageUrl: getCORSProxyUrl(
+                                                    currentUserPhoto,
+                                                  ),
+                                                  width: 300.0,
+                                                  height: 200.0,
+                                                  fit: BoxFit.cover,
                                                 ),
-                                              ),
-                                              width: 300.0,
-                                              height: 200.0,
-                                              fit: BoxFit.cover,
-                                            ),
                                           ),
                                         ),
                                       ),

@@ -4,9 +4,9 @@ import '/components/event_cover_image.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import '/index.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'event_details_model.dart';
 export 'event_details_model.dart';
@@ -46,10 +46,21 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
     _model.onUpdate();
   }
 
+  /// Event row, loaded once (E7); replaced by Retry.
+  Future<List<EventsRow>>? _eventFuture;
+
+  Future<List<EventsRow>> _loadEvent() => EventsTable().queryRows(
+        queryFn: (q) => q.eq('event_uid', widget.pEventUD!),
+        limit: 1,
+      );
+
   @override
   void initState() {
     super.initState();
     _model = createModel(context, () => EventDetailsModel());
+    if (hasEventInfoId(widget.pEventUD)) {
+      _eventFuture = _loadEvent();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -61,30 +72,36 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
     super.dispose();
   }
 
+  Widget _messageCard(Widget child) => Container(
+        decoration: BoxDecoration(
+          color: FlutterFlowTheme.of(context).secondaryBackground,
+          borderRadius: BorderRadius.circular(14.0),
+        ),
+        child: EventInfoMessageBody(child: child),
+      );
+
   @override
   Widget build(BuildContext context) {
+    // E1: no event id -> no query (a null id would drop the filter).
+    if (_eventFuture == null) {
+      return Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(10.0, 10.0, 10.0, 10.0),
+        child: _messageCard(const EventInfoMissingState()),
+      );
+    }
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(10.0, 10.0, 10.0, 10.0),
       child: FutureBuilder<List<EventsRow>>(
-        future: EventsTable().querySingleRow(
-          queryFn: (q) => q.eqOrNull(
-            'event_uid',
-            widget.pEventUD,
-          ),
-        ),
+        future: _eventFuture,
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return _messageCard(EventInfoErrorState(
+              onRetry: () => safeSetState(() => _eventFuture = _loadEvent()),
+            ));
+          }
           // Customize what your widget looks like when it's loading.
           if (!snapshot.hasData) {
-            return Center(
-              child: SizedBox(
-                width: 40.0,
-                height: 40.0,
-                child: SpinKitWave(
-                  color: FlutterFlowTheme.of(context).primary,
-                  size: 40.0,
-                ),
-              ),
-            );
+            return const EventInfoLoading();
           }
           List<EventsRow> containerEventsRowList = snapshot.data!;
 
@@ -110,8 +127,10 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
               color: FlutterFlowTheme.of(context).secondaryBackground,
               borderRadius: BorderRadius.circular(14.0),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.max,
+            // E12: scrolls on short windows / landscape instead of overflowing.
+            child: SingleChildScrollView(
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
                   padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 5.0),
@@ -123,7 +142,11 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
                     ),
                     child: Container(
                       width: MediaQuery.sizeOf(context).width * 1.0,
-                      height: MediaQuery.sizeOf(context).height * 0.37,
+                      // Same size as before on tall screens; grows with its
+                      // content on short ones (was a fixed height).
+                      constraints: BoxConstraints(
+                        minHeight: MediaQuery.sizeOf(context).height * 0.37,
+                      ),
                       decoration: BoxDecoration(
                         color: FlutterFlowTheme.of(context).secondaryBackground,
                         borderRadius: BorderRadius.circular(16.0),
@@ -141,7 +164,7 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
                                   child: Text(
                                 valueOrDefault<String>(
                                   containerEventsRow.eventName,
-                                  'Event Name',
+                                  kMissingValue,
                                 ),
                                 textAlign: TextAlign.center,
                                 style: FlutterFlowTheme.of(context)
@@ -723,6 +746,7 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
                   ),
                 ),
               ],
+            ),
             ),
           );
         },

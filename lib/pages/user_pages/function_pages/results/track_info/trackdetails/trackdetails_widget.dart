@@ -1,6 +1,8 @@
 import '/backend/supabase/supabase.dart';
+import '/components/app_empty_state.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import '/pages/user_pages/function_pages/results/track_info/track_stat/track_stat_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -34,6 +36,9 @@ class _TrackdetailsWidgetState extends State<TrackdetailsWidget> {
   void initState() {
     super.initState();
     _model = createModel(context, () => TrackdetailsModel());
+    if (hasEventInfoId(widget.trackID)) {
+      _trackFuture = _loadTrack();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -45,16 +50,81 @@ class _TrackdetailsWidgetState extends State<TrackdetailsWidget> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<RaceTracksRow>>(
-      future: RaceTracksTable().querySingleRow(
-        queryFn: (q) => q.eqOrNull(
+  /// Track row, loaded once (E7); replaced by Retry.
+  Future<List<RaceTracksRow>>? _trackFuture;
+
+  Future<List<RaceTracksRow>> _loadTrack() => RaceTracksTable().queryRows(
+        queryFn: (q) => q.eq(
           'id',
-          widget.trackID,
+          widget.trackID!,
+        ),
+        limit: 1,
+      );
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+      automaticallyImplyLeading: true,
+      leading: InkWell(
+        splashColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        onTap: () async {
+          context.safePop();
+        },
+        child: Icon(
+          Icons.arrow_back,
+          color: FlutterFlowTheme.of(context).primaryText,
+          size: 24.0,
         ),
       ),
+      title: Text(
+        'Track Info',
+        style: FlutterFlowTheme.of(context).bodyMedium.override(
+              font: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                fontStyle:
+                    FlutterFlowTheme.of(context).bodyMedium.fontStyle,
+              ),
+              fontSize: 22.0,
+              letterSpacing: 0.0,
+              fontWeight: FontWeight.w600,
+              fontStyle:
+                  FlutterFlowTheme.of(context).bodyMedium.fontStyle,
+            ),
+      ),
+      actions: [],
+      centerTitle: true,
+      elevation: 10.0,
+    );
+  }
+
+  Widget _statusScaffold(Widget child) => Scaffold(
+        key: scaffoldKey,
+        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        appBar: _buildAppBar(),
+        body: SafeArea(child: EventInfoMessageBody(child: child)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    // E1: no id -> no query (a null id would drop the filter).
+    if (_trackFuture == null) {
+      return _statusScaffold(const AppEmptyState(
+        icon: Icons.map_rounded,
+        title: kTrackMissingTitle,
+        message: kTrackMissingMessage,
+      ));
+    }
+    return FutureBuilder<List<RaceTracksRow>>(
+      future: _trackFuture,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _statusScaffold(EventInfoErrorState(
+            onRetry: () => safeSetState(() => _trackFuture = _loadTrack()),
+          ));
+        }
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
           return Scaffold(
@@ -77,6 +147,13 @@ class _TrackdetailsWidgetState extends State<TrackdetailsWidget> {
             trackdetailsRaceTracksRowList.isNotEmpty
                 ? trackdetailsRaceTracksRowList.first
                 : null;
+        if (trackdetailsRaceTracksRow == null) {
+          return _statusScaffold(const AppEmptyState(
+            icon: Icons.map_rounded,
+            title: kTrackMissingTitle,
+            message: kTrackMissingMessage,
+          ));
+        }
 
         return GestureDetector(
           onTap: () {
@@ -86,42 +163,7 @@ class _TrackdetailsWidgetState extends State<TrackdetailsWidget> {
           child: Scaffold(
             key: scaffoldKey,
             backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-            appBar: AppBar(
-              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-              automaticallyImplyLeading: true,
-              leading: InkWell(
-                splashColor: Colors.transparent,
-                focusColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                onTap: () async {
-                  context.safePop();
-                },
-                child: Icon(
-                  Icons.arrow_back,
-                  color: FlutterFlowTheme.of(context).primaryText,
-                  size: 24.0,
-                ),
-              ),
-              title: Text(
-                'Track Info',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(
-                      font: GoogleFonts.inter(
-                        fontWeight: FontWeight.w600,
-                        fontStyle:
-                            FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                      ),
-                      fontSize: 22.0,
-                      letterSpacing: 0.0,
-                      fontWeight: FontWeight.w600,
-                      fontStyle:
-                          FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                    ),
-              ),
-              actions: [],
-              centerTitle: true,
-              elevation: 10.0,
-            ),
+            appBar: _buildAppBar(),
             body: Column(
               mainAxisSize: MainAxisSize.max,
               mainAxisAlignment: MainAxisAlignment.start,
@@ -168,8 +210,8 @@ class _TrackdetailsWidgetState extends State<TrackdetailsWidget> {
                                   children: [
                                     Text(
                                       valueOrDefault<String>(
-                                        trackdetailsRaceTracksRow?.trackName,
-                                        'Loading...',
+                                        trackdetailsRaceTracksRow.trackName,
+                                        kMissingValue,
                                       ),
                                       style: FlutterFlowTheme.of(context)
                                           .titleLarge
@@ -207,8 +249,8 @@ class _TrackdetailsWidgetState extends State<TrackdetailsWidget> {
                                         Text(
                                           valueOrDefault<String>(
                                             trackdetailsRaceTracksRow
-                                                ?.trackLocation,
-                                            'Loading...',
+                                                .trackLocation,
+                                            kMissingValue,
                                           ),
                                           style: FlutterFlowTheme.of(context)
                                               .bodySmall
@@ -288,10 +330,10 @@ class _TrackdetailsWidgetState extends State<TrackdetailsWidget> {
                                     ),
                                     child: Visibility(
                                       visible: valueOrDefault<bool>(
-                                        trackdetailsRaceTracksRow?.trackImage !=
+                                        trackdetailsRaceTracksRow.trackImage !=
                                                 null &&
                                             trackdetailsRaceTracksRow
-                                                    ?.trackImage !=
+                                                    .trackImage !=
                                                 '',
                                         false,
                                       ),
@@ -307,7 +349,7 @@ class _TrackdetailsWidgetState extends State<TrackdetailsWidget> {
                                               getCORSProxyUrl(
                                                 valueOrDefault<String>(
                                                   trackdetailsRaceTracksRow
-                                                      ?.trackImage,
+                                                      .trackImage,
                                                   '-',
                                                 ),
                                               ),
@@ -350,7 +392,7 @@ class _TrackdetailsWidgetState extends State<TrackdetailsWidget> {
                                                   .primary,
                                               label: 'Total Length',
                                               value: trackdetailsRaceTracksRow
-                                                  ?.trackLength,
+                                                  .trackLength,
                                             ),
                                           ),
                                         ),
@@ -382,7 +424,7 @@ class _TrackdetailsWidgetState extends State<TrackdetailsWidget> {
                                               label: 'Start Pole',
                                               value: valueOrDefault<String>(
                                                 trackdetailsRaceTracksRow
-                                                    ?.poleDirection,
+                                                    .poleDirection,
                                                 '-',
                                               ),
                                             ),
@@ -406,7 +448,7 @@ class _TrackdetailsWidgetState extends State<TrackdetailsWidget> {
                                                   .tertiary,
                                               label: 'Corners',
                                               value: trackdetailsRaceTracksRow
-                                                  ?.trackCorners
+                                                  .trackCorners
                                                   ?.toString(),
                                             ),
                                           ),

@@ -1,5 +1,6 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'entry_card_model.dart';
@@ -11,8 +12,8 @@ class EntryCardWidget extends StatefulWidget {
     String? compNumber,
     String? name,
     this.teamName,
-  })  : this.compNumber = compNumber ?? '44',
-        this.name = name ?? 'Lewis Hamilton';
+  })  : this.compNumber = compNumber ?? kMissingValue,
+        this.name = name ?? kMissingValue;
 
   final String compNumber;
   final String name;
@@ -82,7 +83,7 @@ class _EntryCardWidgetState extends State<EntryCardWidget> {
                   child: Text(
                     valueOrDefault<String>(
                       widget.compNumber,
-                      '44',
+                      kMissingValue,
                     ),
                     style: FlutterFlowTheme.of(context).headlineSmall.override(
                           font: GoogleFonts.interTight(
@@ -108,7 +109,7 @@ class _EntryCardWidgetState extends State<EntryCardWidget> {
                       Text(
                         valueOrDefault<String>(
                           widget.name,
-                          'Lewis Hamilton',
+                          kMissingValue,
                         ),
                         maxLines: 2,
                         style: FlutterFlowTheme.of(context)
@@ -139,7 +140,7 @@ class _EntryCardWidgetState extends State<EntryCardWidget> {
                           Expanded(
                             flex: 1,
                             child: Text(
-                              widget.teamName!,
+                              valueOrDash(widget.teamName),
                               maxLines: 1,
                               style: FlutterFlowTheme.of(context)
                                   .bodyMedium

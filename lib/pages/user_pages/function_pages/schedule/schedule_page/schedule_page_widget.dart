@@ -1,9 +1,11 @@
 import '/backend/supabase/supabase.dart';
-import '/components/to_display_nothing_widget.dart';
+import '/components/app_empty_state.dart';
+import '/components/app_message.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_pdf_viewer.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -38,6 +40,9 @@ class _SchedulePageWidgetState extends State<SchedulePageWidget> {
   void initState() {
     super.initState();
     _model = createModel(context, () => SchedulePageModel());
+    if (hasEventInfoId(widget.eventID)) {
+      _scheduleFuture = _loadSchedule();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -49,22 +54,85 @@ class _SchedulePageWidgetState extends State<SchedulePageWidget> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<PdfScheduleRow>>(
-      future: PdfScheduleTable().queryRows(
+  /// Published schedule rows, loaded once (E7); replaced by Retry.
+  Future<List<PdfScheduleRow>>? _scheduleFuture;
+
+  Future<List<PdfScheduleRow>> _loadSchedule() => PdfScheduleTable().queryRows(
         queryFn: (q) => q
-            .eqOrNull(
+            .eq(
               'eventID',
-              widget.eventID,
+              widget.eventID!,
             )
             .eqOrNull(
               'isPublished',
               true,
             )
             .order('order'),
+      );
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+      automaticallyImplyLeading: true,
+      leading: InkWell(
+        splashColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        onTap: () async {
+          context.safePop();
+        },
+        child: Icon(
+          Icons.arrow_back,
+          color: FlutterFlowTheme.of(context).primaryText,
+          size: 24.0,
+        ),
       ),
+      title: Text(
+        'Schedule',
+        style: FlutterFlowTheme.of(context).headlineMedium.override(
+              font: GoogleFonts.interTight(
+                fontWeight: FontWeight.bold,
+                fontStyle: FlutterFlowTheme.of(context)
+                    .headlineMedium
+                    .fontStyle,
+              ),
+              fontSize: 24.0,
+              letterSpacing: 0.0,
+              fontWeight: FontWeight.bold,
+              fontStyle:
+                  FlutterFlowTheme.of(context).headlineMedium.fontStyle,
+              lineHeight: 1.4,
+            ),
+      ),
+      actions: [],
+      centerTitle: true,
+      elevation: 10.0,
+    );
+  }
+
+  Widget _statusScaffold(Widget child) => Scaffold(
+        key: scaffoldKey,
+        backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+        appBar: _buildAppBar(),
+        body: SafeArea(child: EventInfoMessageBody(child: child)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    // E1: no event id -> no query (a null id would drop the filter).
+    if (_scheduleFuture == null) {
+      return _statusScaffold(const EventInfoMissingState());
+    }
+    return FutureBuilder<List<PdfScheduleRow>>(
+      future: _scheduleFuture,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _statusScaffold(EventInfoErrorState(
+            onRetry: () =>
+                safeSetState(() => _scheduleFuture = _loadSchedule()),
+          ));
+        }
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
           return Scaffold(
@@ -91,44 +159,7 @@ class _SchedulePageWidgetState extends State<SchedulePageWidget> {
           child: Scaffold(
             key: scaffoldKey,
             backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-            appBar: AppBar(
-              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-              automaticallyImplyLeading: true,
-              leading: InkWell(
-                splashColor: Colors.transparent,
-                focusColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                onTap: () async {
-                  context.safePop();
-                },
-                child: Icon(
-                  Icons.arrow_back,
-                  color: FlutterFlowTheme.of(context).primaryText,
-                  size: 24.0,
-                ),
-              ),
-              title: Text(
-                'Schedule',
-                style: FlutterFlowTheme.of(context).headlineMedium.override(
-                      font: GoogleFonts.interTight(
-                        fontWeight: FontWeight.bold,
-                        fontStyle: FlutterFlowTheme.of(context)
-                            .headlineMedium
-                            .fontStyle,
-                      ),
-                      fontSize: 24.0,
-                      letterSpacing: 0.0,
-                      fontWeight: FontWeight.bold,
-                      fontStyle:
-                          FlutterFlowTheme.of(context).headlineMedium.fontStyle,
-                      lineHeight: 1.4,
-                    ),
-              ),
-              actions: [],
-              centerTitle: true,
-              elevation: 10.0,
-            ),
+            appBar: _buildAppBar(),
             body: SingleChildScrollView(
               primary: false,
               child: Column(
@@ -189,7 +220,7 @@ class _SchedulePageWidgetState extends State<SchedulePageWidget> {
                                               Text(
                                                 valueOrDefault<String>(
                                                   widget.eventName,
-                                                  'Loading..',
+                                                  kMissingValue,
                                                 ),
                                                 textAlign: TextAlign.center,
                                                 maxLines: 3,
@@ -238,16 +269,10 @@ class _SchedulePageWidgetState extends State<SchedulePageWidget> {
                                         .map((e) => e)
                                         .toList();
                                 if (scheduleList.isEmpty) {
-                                  return Container(
-                                    width:
-                                        MediaQuery.sizeOf(context).width * 1.0,
-                                    child: ToDisplayNothingWidget(
-                                      icon: Icon(
-                                        Icons.schema_outlined,
-                                        size: 25.0,
-                                      ),
-                                      message: 'Schedule yet to be released ',
-                                    ),
+                                  return const AppEmptyState(
+                                    icon: Icons.event_note_rounded,
+                                    title: kScheduleEmptyTitle,
+                                    message: kScheduleEmptyMessage,
                                   );
                                 }
 
@@ -280,10 +305,14 @@ class _SchedulePageWidgetState extends State<SchedulePageWidget> {
                                                 size: 24.0,
                                               ),
                                               Text(
-                                                dateTimeFormat(
-                                                    "yMMMd",
-                                                    scheduleListItem
-                                                        .eventDate!),
+                                                // E5: no date -> '-'.
+                                                scheduleListItem.eventDate !=
+                                                        null
+                                                    ? dateTimeFormat(
+                                                        "yMMMd",
+                                                        scheduleListItem
+                                                            .eventDate)
+                                                    : kMissingValue,
                                                 style:
                                                     FlutterFlowTheme.of(context)
                                                         .titleMedium
@@ -319,17 +348,66 @@ class _SchedulePageWidgetState extends State<SchedulePageWidget> {
                                                         .alternate,
                                               ),
                                             ),
-                                            child: FlutterFlowPdfViewer(
-                                              networkPath: scheduleListItem
-                                                  .scheduleLink!,
-                                              width: MediaQuery.sizeOf(context)
-                                                      .width *
-                                                  1.0,
-                                              height: MediaQuery.sizeOf(context)
-                                                      .height *
-                                                  0.6,
-                                              horizontalScroll: false,
-                                            ),
+                                            // E5: no link -> no PDF viewer;
+                                            // a tap explains why.
+                                            child: isUsableLink(
+                                                    scheduleListItem
+                                                        .scheduleLink)
+                                                ? FlutterFlowPdfViewer(
+                                                    networkPath:
+                                                        scheduleListItem
+                                                            .scheduleLink!
+                                                            .trim(),
+                                                    width: MediaQuery.sizeOf(
+                                                                context)
+                                                            .width *
+                                                        1.0,
+                                                    height: MediaQuery.sizeOf(
+                                                                context)
+                                                            .height *
+                                                        0.6,
+                                                    horizontalScroll: false,
+                                                  )
+                                                : InkWell(
+                                                    onTap: () => showAppMessage(
+                                                      context,
+                                                      kScheduleDocMissingMessage,
+                                                      type:
+                                                          AppMessageType.info,
+                                                    ),
+                                                    child: Padding(
+                                                      padding:
+                                                          EdgeInsets.all(16.0),
+                                                      child: Row(
+                                                        children: [
+                                                          Icon(
+                                                            Icons
+                                                                .description_outlined,
+                                                            color: FlutterFlowTheme
+                                                                    .of(context)
+                                                                .secondaryText,
+                                                            size: 24.0,
+                                                          ),
+                                                          Expanded(
+                                                            child: Text(
+                                                              'Document not available yet.',
+                                                              style: FlutterFlowTheme
+                                                                      .of(context)
+                                                                  .bodyMedium
+                                                                  .override(
+                                                                    color: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .secondaryText,
+                                                                    letterSpacing:
+                                                                        0.0,
+                                                                  ),
+                                                            ),
+                                                          ),
+                                                        ].divide(SizedBox(
+                                                            width: 8.0)),
+                                                      ),
+                                                    ),
+                                                  ),
                                           ),
                                           Divider(
                                             thickness: 2.0,

@@ -230,10 +230,24 @@ class _AsAPdfWidgetState extends State<AsAPdfWidget> {
                         child: Padding(
                           padding: EdgeInsets.all(12.0),
                           child: Container(
-                            child: FlutterFlowPdfViewer(
-                              networkPath: widget.fileUrl,
-                              horizontalScroll: false,
-                            ),
+                            child: widget.fileUrl.trim().isEmpty
+                                ? Center(
+                                    child: Text(
+                                      kPdfLoadFailedMessage,
+                                      textAlign: TextAlign.center,
+                                      style: FlutterFlowTheme.of(context)
+                                          .bodyMedium
+                                          .override(
+                                            color: FlutterFlowTheme.of(context)
+                                                .secondaryText,
+                                            letterSpacing: 0.0,
+                                          ),
+                                    ),
+                                  )
+                                : FlutterFlowPdfViewer(
+                                    networkPath: widget.fileUrl.trim(),
+                                    horizontalScroll: false,
+                                  ),
                           ),
                         ),
                       ),

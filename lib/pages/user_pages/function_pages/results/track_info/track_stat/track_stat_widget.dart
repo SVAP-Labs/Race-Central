@@ -1,5 +1,6 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'track_stat_model.dart';
@@ -13,8 +14,8 @@ class TrackStatWidget extends StatefulWidget {
     String? label,
     String? value,
   })  : this.tone = tone ?? const Color(0x00000000),
-        this.label = label ?? 'Total Length',
-        this.value = value ?? '7.004 km';
+        this.label = label ?? kMissingValue,
+        this.value = value ?? kMissingValue;
 
   final Widget? icon;
   final Color tone;
@@ -73,7 +74,7 @@ class _TrackStatWidgetState extends State<TrackStatWidget> {
               Text(
                 valueOrDefault<String>(
                   widget.label,
-                  'Total Length',
+                  kMissingValue,
                 ),
                 style: FlutterFlowTheme.of(context).labelSmall.override(
                       font: GoogleFonts.inter(
@@ -94,7 +95,7 @@ class _TrackStatWidgetState extends State<TrackStatWidget> {
               Text(
                 valueOrDefault<String>(
                   widget.value,
-                  '7.004 km',
+                  kMissingValue,
                 ),
                 style: FlutterFlowTheme.of(context).titleLarge.override(
                       font: GoogleFonts.interTight(

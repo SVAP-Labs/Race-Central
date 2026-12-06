@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:internet_file/internet_file.dart';
 import 'package:pdfx/pdfx.dart';
+import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+
+/// Shown when a PDF can't be downloaded or opened (was an endless spinner /
+/// empty box).
+const String kPdfLoadFailedMessage =
+    'This document could not be opened. Please try again later.';
 
 class FlutterFlowPdfViewer extends StatefulWidget {
   const FlutterFlowPdfViewer({
@@ -29,23 +35,38 @@ class FlutterFlowPdfViewer extends StatefulWidget {
 class _FlutterFlowPdfViewerState extends State<FlutterFlowPdfViewer> {
   PdfController? controller;
   bool _isLoading = true;
+  bool _failed = false;
   String get networkPath => widget.networkPath ?? '';
   String get assetPath => widget.assetPath ?? '';
   Uint8List get fileBytes => widget.fileBytes ?? Uint8List.fromList([]);
 
   Future<void> _initializeController() async {
-    safeSetState(() => _isLoading = true);
-    final pdfDocument =
-        networkPath.isNotEmpty || assetPath.isNotEmpty || fileBytes.isNotEmpty
-            ? assetPath.isNotEmpty
-                ? await PdfDocument.openAsset(assetPath)
-                : networkPath.isNotEmpty
-                    ? await PdfDocument.openData(InternetFile.get(networkPath))
-                    : await PdfDocument.openData(Uint8List.fromList(fileBytes))
-            : null;
-    controller = pdfDocument != null
-        ? PdfController(document: Future.value(pdfDocument))
-        : null;
+    safeSetState(() {
+      _isLoading = true;
+      _failed = false;
+    });
+    try {
+      final pdfDocument = networkPath.isNotEmpty ||
+              assetPath.isNotEmpty ||
+              fileBytes.isNotEmpty
+          ? assetPath.isNotEmpty
+              ? await PdfDocument.openAsset(assetPath)
+              : networkPath.isNotEmpty
+                  ? await PdfDocument.openData(InternetFile.get(networkPath))
+                  : await PdfDocument.openData(Uint8List.fromList(fileBytes))
+          : null;
+      controller = pdfDocument != null
+          ? PdfController(document: Future.value(pdfDocument))
+          : null;
+    } catch (_) {
+      // Download / open failed: show a message instead of spinning forever.
+      controller = null;
+      safeSetState(() {
+        _isLoading = false;
+        _failed = true;
+      });
+      return;
+    }
     safeSetState(() => _isLoading = false);
   }
 
@@ -76,7 +97,9 @@ class _FlutterFlowPdfViewerState extends State<FlutterFlowPdfViewer> {
         height: widget.height,
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
-            : controller != null
+            : _failed
+                ? const _PdfLoadError()
+                : controller != null
                 ? PdfView(
                     controller: controller!,
                     scrollDirection: widget.horizontalScroll
@@ -88,7 +111,7 @@ class _FlutterFlowPdfViewerState extends State<FlutterFlowPdfViewer> {
                           const Center(child: CircularProgressIndicator()),
                       pageLoaderBuilder: (_) =>
                           const Center(child: CircularProgressIndicator()),
-                      errorBuilder: (_, __) => Container(),
+                      errorBuilder: (_, __) => const _PdfLoadError(),
                       pageBuilder: (context, pageImage, index, document) =>
                           PhotoViewGalleryPageOptions(
                         imageProvider:
@@ -99,4 +122,33 @@ class _FlutterFlowPdfViewerState extends State<FlutterFlowPdfViewer> {
                   )
                 : const SizedBox(),
       );
+}
+
+class _PdfLoadError extends StatelessWidget {
+  const _PdfLoadError();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline_rounded, color: theme.error, size: 32.0),
+            const SizedBox(height: 12.0),
+            Text(
+              kPdfLoadFailedMessage,
+              textAlign: TextAlign.center,
+              style: theme.bodyMedium.override(
+                color: theme.secondaryText,
+                letterSpacing: 0.0,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

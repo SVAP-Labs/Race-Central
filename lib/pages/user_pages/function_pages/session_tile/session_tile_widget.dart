@@ -1,5 +1,6 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,9 +17,9 @@ class SessionTileWidget extends StatefulWidget {
     String? time,
     bool? disableSeondRow,
   })  : this.accent = accent ?? const Color(0x00000000),
-        this.title = title ?? 'Free Practice 1',
-        this.status = status ?? 'LIVE',
-        this.time = time ?? 'Remaining: 14:02',
+        this.title = title ?? kMissingValue,
+        this.status = status ?? kMissingValue,
+        this.time = time ?? kMissingValue,
         this.disableSeondRow = disableSeondRow ?? false;
 
   final Color accent;
@@ -102,7 +103,7 @@ class _SessionTileWidgetState extends State<SessionTileWidget> {
                       child: AutoSizeText(
                         valueOrDefault<String>(
                           widget.title,
-                          'Free Practice 1',
+                          kMissingValue,
                         ),
                         maxLines: 3,
                         minFontSize: 12.0,
@@ -138,7 +139,7 @@ class _SessionTileWidgetState extends State<SessionTileWidget> {
                           Text(
                             valueOrDefault<String>(
                               widget.status,
-                              'LIVE',
+                              kMissingValue,
                             ),
                             style: FlutterFlowTheme.of(context)
                                 .labelSmall
@@ -164,7 +165,7 @@ class _SessionTileWidgetState extends State<SessionTileWidget> {
                           Text(
                             valueOrDefault<String>(
                               widget.time,
-                              'Remaining: 14:02',
+                              kMissingValue,
                             ),
                             style: FlutterFlowTheme.of(context)
                                 .labelSmall

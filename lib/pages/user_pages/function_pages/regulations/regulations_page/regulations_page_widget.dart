@@ -1,6 +1,8 @@
 import '/backend/supabase/supabase.dart';
+import '/components/app_empty_state.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import '/pages/user_pages/function_pages/as_a_pdf/as_a_pdf_widget.dart';
 import '/pages/user_pages/function_pages/session_tile/session_tile_widget.dart';
 import 'package:flutter/material.dart';
@@ -37,6 +39,9 @@ class _RegulationsPageWidgetState extends State<RegulationsPageWidget> {
   void initState() {
     super.initState();
     _model = createModel(context, () => RegulationsPageModel());
+    if (hasEventInfoId(widget.championshipId)) {
+      _regulationsFuture = _loadRegulations();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -48,18 +53,78 @@ class _RegulationsPageWidgetState extends State<RegulationsPageWidget> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<YenRegulationsRow>>(
-      future: YenRegulationsTable().queryRows(
+  /// Championship regulations, loaded once (E7); replaced by Retry.
+  Future<List<YenRegulationsRow>>? _regulationsFuture;
+
+  Future<List<YenRegulationsRow>> _loadRegulations() => YenRegulationsTable().queryRows(
         queryFn: (q) => q
-            .eqOrNull(
+            .eq(
               'chship_ref_id',
-              widget.championshipId,
+              widget.championshipId!,
             )
             .order('docu_order', ascending: true),
+      );
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+      automaticallyImplyLeading: true,
+      leading: InkWell(
+        splashColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        onTap: () async {
+          context.safePop();
+        },
+        child: Icon(
+          Icons.arrow_back,
+          color: FlutterFlowTheme.of(context).primaryText,
+          size: 24.0,
+        ),
       ),
+      title: Text(
+        'Regulations',
+        style: FlutterFlowTheme.of(context).bodyMedium.override(
+              font: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                fontStyle:
+                    FlutterFlowTheme.of(context).bodyMedium.fontStyle,
+              ),
+              fontSize: 20.0,
+              letterSpacing: 0.0,
+              fontWeight: FontWeight.w600,
+              fontStyle:
+                  FlutterFlowTheme.of(context).bodyMedium.fontStyle,
+            ),
+      ),
+      actions: [],
+      centerTitle: true,
+      elevation: 10.0,
+    );
+  }
+
+  Widget _statusScaffold(Widget child) => Scaffold(
+        key: scaffoldKey,
+        backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+        appBar: _buildAppBar(),
+        body: SafeArea(child: EventInfoMessageBody(child: child)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    // E1: no id -> no query (a null id would drop the filter).
+    if (_regulationsFuture == null) {
+      return _statusScaffold(const EventInfoMissingState());
+    }
+    return FutureBuilder<List<YenRegulationsRow>>(
+      future: _regulationsFuture,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _statusScaffold(EventInfoErrorState(
+            onRetry: () => safeSetState(() => _regulationsFuture = _loadRegulations()),
+          ));
+        }
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
           return Scaffold(
@@ -87,42 +152,7 @@ class _RegulationsPageWidgetState extends State<RegulationsPageWidget> {
           child: Scaffold(
             key: scaffoldKey,
             backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-            appBar: AppBar(
-              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-              automaticallyImplyLeading: true,
-              leading: InkWell(
-                splashColor: Colors.transparent,
-                focusColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                onTap: () async {
-                  context.safePop();
-                },
-                child: Icon(
-                  Icons.arrow_back,
-                  color: FlutterFlowTheme.of(context).primaryText,
-                  size: 24.0,
-                ),
-              ),
-              title: Text(
-                'Regulations',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(
-                      font: GoogleFonts.inter(
-                        fontWeight: FontWeight.w600,
-                        fontStyle:
-                            FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                      ),
-                      fontSize: 20.0,
-                      letterSpacing: 0.0,
-                      fontWeight: FontWeight.w600,
-                      fontStyle:
-                          FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                    ),
-              ),
-              actions: [],
-              centerTitle: true,
-              elevation: 10.0,
-            ),
+            appBar: _buildAppBar(),
             body: Column(
               mainAxisSize: MainAxisSize.max,
               mainAxisAlignment: MainAxisAlignment.start,
@@ -174,6 +204,13 @@ class _RegulationsPageWidgetState extends State<RegulationsPageWidget> {
                                           regulationsPageYenRegulationsRowList
                                               .map((e) => e)
                                               .toList();
+                                      if (listOfRegulations.isEmpty) {
+                                        return const AppEmptyState(
+                                          icon: Icons.menu_book_rounded,
+                                          title: kRegulationsEmptyTitle,
+                                          message: kRegulationsEmptyMessage,
+                                        );
+                                      }
 
                                       return ListView.separated(
                                         padding: EdgeInsets.zero,
@@ -252,8 +289,6 @@ class _RegulationsPageWidgetState extends State<RegulationsPageWidget> {
                                               ),
                                               title: listOfRegulationsItem
                                                   .docuTitle,
-                                              status: 'SCHEDULED',
-                                              time: 'Starts in 2h 15m',
                                               disableSeondRow: true,
                                             ),
                                           );

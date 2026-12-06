@@ -1,8 +1,9 @@
 import '/backend/supabase/supabase.dart';
-import '/components/to_display_nothing_widget.dart';
+import '/components/app_empty_state.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/pages/user_pages/function_pages/entry_list/entry_card/entry_card_widget.dart';
@@ -46,6 +47,10 @@ class _OfEntryListPageWidgetState extends State<OfEntryListPageWidget> {
   void initState() {
     super.initState();
     _model = createModel(context, () => OfEntryListPageModel());
+    if (hasEventInfoId(widget.eventID) &&
+        hasEventInfoId(widget.category)) {
+      _entriesFuture = _loadEntries();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -57,25 +62,106 @@ class _OfEntryListPageWidgetState extends State<OfEntryListPageWidget> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<EventRegistrationsRow>>(
-      future: EventRegistrationsTable().queryRows(
-        queryFn: (q) => q
-            .eqOrNull(
-              'somOK',
-              true,
-            )
-            .eqOrNull(
-              'event_id',
-              widget.eventID,
-            )
-            .eqOrNull(
-              'category',
-              widget.category,
+  /// Approved entries (sorted) + driver names, loaded once (E7); replaced by Retry.
+  Future<List<EventRegistrationsRow>>? _entriesFuture;
+
+  /// Driver name per `app_users.id`, filled by [_loadEntries].
+  Map<String, String?> _driverNames = {};
+
+  Future<List<EventRegistrationsRow>> _loadEntries() async {
+    // E15: approved entries of this event + category, sorted by number.
+    final rows = await EventRegistrationsTable().queryRows(
+      queryFn: (q) => q
+          .eq(
+            'status',
+            kEntryListStatus,
+          )
+          .eq(
+            'event_id',
+            widget.eventID!,
+          )
+          .eq(
+            'category',
+            widget.category!,
+          ),
+    );
+    final entries = entryListRows(rows);
+    // E7: all driver names in one query (was one query per card).
+    final ids = entryDriverIds(entries);
+    final users = ids.isEmpty
+        ? <AppUsersRow>[]
+        : await AppUsersTable().queryRows(
+            queryFn: (q) => q.inFilter('id', ids),
+          );
+    _driverNames = {
+      for (final u in users)
+        if (u.id != null) u.id!: u.name,
+    };
+    return entries;
+  }
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+      automaticallyImplyLeading: true,
+      leading: InkWell(
+        splashColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        onTap: () async {
+          context.safePop();
+        },
+        child: Icon(
+          Icons.arrow_back,
+          color: FlutterFlowTheme.of(context).primaryText,
+          size: 24.0,
+        ),
+      ),
+      title: Text(
+        'Entry List',
+        style: FlutterFlowTheme.of(context).headlineMedium.override(
+              font: GoogleFonts.interTight(
+                fontWeight: FontWeight.bold,
+                fontStyle: FlutterFlowTheme.of(context)
+                    .headlineMedium
+                    .fontStyle,
+              ),
+              fontSize: 20.0,
+              letterSpacing: 0.0,
+              fontWeight: FontWeight.bold,
+              fontStyle:
+                  FlutterFlowTheme.of(context).headlineMedium.fontStyle,
+              lineHeight: 1.4,
             ),
       ),
+      actions: [],
+      centerTitle: true,
+      elevation: 10.0,
+    );
+  }
+
+  Widget _statusScaffold(Widget child) => Scaffold(
+        key: scaffoldKey,
+        backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+        appBar: _buildAppBar(),
+        body: SafeArea(child: EventInfoMessageBody(child: child)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    // E1: no id -> no query (a null id would drop the filter).
+    if (_entriesFuture == null) {
+      return _statusScaffold(const EventInfoMissingState());
+    }
+    return FutureBuilder<List<EventRegistrationsRow>>(
+      future: _entriesFuture,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _statusScaffold(EventInfoErrorState(
+            onRetry: () => safeSetState(() => _entriesFuture = _loadEntries()),
+          ));
+        }
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
           return Scaffold(
@@ -103,44 +189,7 @@ class _OfEntryListPageWidgetState extends State<OfEntryListPageWidget> {
           child: Scaffold(
             key: scaffoldKey,
             backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-            appBar: AppBar(
-              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-              automaticallyImplyLeading: true,
-              leading: InkWell(
-                splashColor: Colors.transparent,
-                focusColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                onTap: () async {
-                  context.safePop();
-                },
-                child: Icon(
-                  Icons.arrow_back,
-                  color: FlutterFlowTheme.of(context).primaryText,
-                  size: 24.0,
-                ),
-              ),
-              title: Text(
-                'Entry List',
-                style: FlutterFlowTheme.of(context).headlineMedium.override(
-                      font: GoogleFonts.interTight(
-                        fontWeight: FontWeight.bold,
-                        fontStyle: FlutterFlowTheme.of(context)
-                            .headlineMedium
-                            .fontStyle,
-                      ),
-                      fontSize: 20.0,
-                      letterSpacing: 0.0,
-                      fontWeight: FontWeight.bold,
-                      fontStyle:
-                          FlutterFlowTheme.of(context).headlineMedium.fontStyle,
-                      lineHeight: 1.4,
-                    ),
-              ),
-              actions: [],
-              centerTitle: true,
-              elevation: 10.0,
-            ),
+            appBar: _buildAppBar(),
             body: Padding(
               padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0),
               child: Column(
@@ -494,12 +543,10 @@ class _OfEntryListPageWidgetState extends State<OfEntryListPageWidget> {
                                             ofEntryListPageEventRegistrationsRowList
                                                 .toList();
                                         if (entryList.isEmpty) {
-                                          return ToDisplayNothingWidget(
-                                            icon: Icon(
-                                              Icons.people,
-                                              size: 25.0,
-                                            ),
-                                            message: 'List Yet to be Updated.',
+                                          return const AppEmptyState(
+                                            icon: Icons.people_rounded,
+                                            title: kEntryListEmptyTitle,
+                                            message: kEntryListEmptyMessage,
                                           );
                                         }
 
@@ -515,54 +562,16 @@ class _OfEntryListPageWidgetState extends State<OfEntryListPageWidget> {
                                             return Padding(
                                               padding: EdgeInsetsDirectional
                                                   .fromSTEB(0.0, 5.0, 0.0, 0.0),
-                                              child: FutureBuilder<
-                                                  List<AppUsersRow>>(
-                                                future: AppUsersTable()
-                                                    .querySingleRow(
-                                                  queryFn: (q) => q.eqOrNull(
-                                                    'id',
-                                                    entryListItem.driverId,
-                                                  ),
-                                                ),
-                                                builder: (context, snapshot) {
-                                                  // Customize what your widget looks like when it's loading.
-                                                  if (!snapshot.hasData) {
-                                                    return Center(
-                                                      child: SizedBox(
-                                                        width: 40.0,
-                                                        height: 40.0,
-                                                        child: SpinKitWave(
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .primary,
-                                                          size: 40.0,
-                                                        ),
-                                                      ),
-                                                    );
-                                                  }
-                                                  List<AppUsersRow>
-                                                      entryCardAppUsersRowList =
-                                                      snapshot.data!;
-
-                                                  final entryCardAppUsersRow =
-                                                      entryCardAppUsersRowList
-                                                              .isNotEmpty
-                                                          ? entryCardAppUsersRowList
-                                                              .first
-                                                          : null;
-
-                                                  return EntryCardWidget(
-                                                    key: Key(
-                                                        'Keyo6a_${entryListIndex}_of_${entryList.length}'),
-                                                    compNumber: entryListItem
-                                                        .entryNumber
-                                                        ?.toString(),
-                                                    name: entryCardAppUsersRow
-                                                        ?.name,
-                                                    teamName:
-                                                        entryListItem.teamName,
-                                                  );
-                                                },
+                                              child: EntryCardWidget(
+                                                key: Key(
+                                                    'Keyo6a_${entryListIndex}_of_${entryList.length}'),
+                                                compNumber: entryListItem
+                                                    .entryNumber
+                                                    ?.toString(),
+                                                name: _driverNames[
+                                                    entryListItem.driverId],
+                                                teamName:
+                                                    entryListItem.teamName,
                                               ),
                                             );
                                           },

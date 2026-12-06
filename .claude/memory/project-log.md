@@ -2,6 +2,69 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-06 — PG (11) event info pages: round 1 (uncommitted; flutter-dev)
+- User picks (decisions.md 2026-12-06). Routes unchanged (open to all logged-in roles). Shared rules +
+  texts + small widgets: `function_pages/event_info_helpers.dart`; new `lib/components/app_error_state.dart`
+  (AppEmptyState look + Retry; for ui-designer to add to design-system.md).
+- E1: no query with a missing id: event details, schedule, regulations (championship), notices, entry list
+  (event AND category), results, track, live timing, streaming → `AppEmptyState`; track with no
+  id / not found → "No Track Details". Id filters are now `.eq` (never `eqOrNull`).
+- E2/E3 results: event row loaded first; shown only when `events.results_published == true` (only flag
+  used; no per-race flag exists), else "Results are yet to be published." and no search UI. No
+  'Formula 1' default; Race dropdown after a category (new dropdown per category); category change
+  clears race + results; search refuses without category/race (message), no race match → message
+  (no query); try/catch → styled error. Empty text: choose vs. "No results ... yet".
+- E4 entry card `valueOrDash(teamName)`; E5 schedule date '-' / no link → "Document not available yet."
+  row, tap → info message. E6 every page: `snapshot.hasError` → `AppErrorState` + Retry (single-row
+  reads use `queryRows(limit: 1)` so errors surface); PDF viewer download/open failure → message
+  (`kPdfLoadFailedMessage`, also `errorBuilder`); AsAPdf with no URL → same message.
+- E7 futures cached in initState (Retry replaces them); entry list names in ONE `app_users` query
+  (`inFilter('id', ids)`), same names. E15 entry list `status = 'approved'` (+ client filter), sorted by
+  entry_number (int), no number last.
+- E8 placeholders → '-': EntryCard ('44', 'Lewis Hamilton'), ResultRow ('Max Verstappen', 'Red Bull
+  Racing', rank 'NA', empty compNo), TrackStat ('Total Length', '7.004 km'), SessionTile ('Free Practice
+  1', 'LIVE', 'Remaining: 14:02'), RaceCard (unused; '09:00', '10:30', 'Formula 1', 'Free Practice 1'),
+  regulations tile ('SCHEDULED', 'Starts in 2h 15m' removed), event name / track 'Loading...' defaults,
+  streaming dead `if (false)` 'LIVE' / 'Streaming now'. App-wide sweep: stock unsplash photo as default
+  avatar in `auth2_edit_profile_widget.dart` + `edit_profile_auth2_widget.dart` → person icon when no
+  photo. Legacy s_o_m/admin + test/: none found.
+- E9 streaming: link missing/'NA'/not a YouTube URL → "Live stream not available yet." (button stays);
+  channel via `launchEventInfoLink` (no 'NA' launch, try/catch). `youtubeVideoIdFromUrl` (public) +
+  `_convertUrlToId` accepts http:// and youtube.com/live/<id> (additive). E12 event details sheet
+  scrolls; header box minHeight 0.37 h (was fixed). E13 Allocated Tyres (user_home_page) → info message
+  "Tyre allocation is not available yet." (no tyre page exists). E16/E17 empty states + wording,
+  "Live Streaming", "Comp. No".
+- Tests: test/unit/pages/event_info_helpers_test.dart (+18). 691 tests pass, analyze 0 errors / 45.
+  Not run in the app; qa-reviewer + user (test event: published/unpublished results, entry list order,
+  no-team entry, schedule without link, stream link formats) to check.
+- QA (qa-reviewer, 2026-12-06): PASS with notes. analyze 0 err / 39 warn / 6 info (=45, dead_code only
+  pre-existing); 691 tests pass. Verified: no widget-id `eqOrNull` left (source regex fails on HEAD for
+  9 files, so the test is meaningful); results gate/search, entry list approved+numeric sort + one
+  `inFilter` name lookup (missing user -> '-'), Retry recreates futures, back arrow on every status
+  scaffold, legacy sporting callers pass ids. Placeholder grep (F1 names/teams/tracks, Formula 1,
+  Lorem, unsplash/picsum) clean in lib/. No new hard-coded colours. Notes: entry list category
+  dropdown (dead `if (false)`) still builds a future in build; event details header grows with content
+  (verify short screens in app).
+
+## 2026-12-06 — PG (11) event info pages: review list (no code changed)
+- flutter-dev reviewed event_details + function_pages (schedule, regulations, notice board, PDF viewer,
+  entry list, results/track info, live timing, streaming). analyze: 0 errors / 5 dead_code warnings.
+  Routes have no allowedRoles; legacy sporting_landing_page also opens Schedule/Regulations/Notice/Track.
+- A: E1 null ids drop filters -> other events' schedule/notices/regulations/entries/track shown; E2
+  results search defaults 'Formula 1', no race -> first race, no match -> ALL race_results rows; E3
+  results ignore `results_published`/status (seeded rows show before results are entered); E4 entry card
+  `teamName!` crash (no-team entries); E5 schedule `eventDate!`/`scheduleLink!`; E6 endless spinners on
+  errors (incl. PDF download fail); E7 futures in build, one app_users query per entry card; E8 FF
+  placeholder data shown ('Max Verstappen', 'Lewis Hamilton', '7.004 km', 'LIVE'); E9 streaming black
+  box / launchURL('NA') crash / youtube.com/live not parsed; E10 live timing iframe blank on web, no
+  open-in-browser; E11 notices ignore file_type; E12 event details sheet overflow on short screens; E13
+  Race Day "Allocated Tyres" opens Live Streaming.
+- B/C/D: E14 no pull-to-refresh; E15 entry list uses `somOK` not status='approved', unsorted; E16 old
+  empty states; E17 wording; E18 PDF sheet dismiss / open-in-browser; E19 dead code (RaceCard unused);
+  E20 ~13 hard-coded colours; E21 page titles inconsistent; E22 no event accent, 30 dp buttons; E23-E25
+  data sources (anon reads; view_pdf_entry_lists not used here). No 5h30 display issue on these pages.
+- Waiting: user picks.
+
 ## 2026-12-06 — PG (10) MECO: round 2 + visual pass verified (uncommitted)
 - meco OK with notes (no current Karting category has an empty/"0" fee, so M9 changes nothing on today's
   data; an empty fee now = free); QA PASS with notes (673 tests, analyze 0/45; font removals and handlers

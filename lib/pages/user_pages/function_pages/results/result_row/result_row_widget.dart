@@ -1,5 +1,6 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'result_row_model.dart';
@@ -14,8 +15,8 @@ class ResultRowWidget extends StatefulWidget {
     String? team,
     String? compNo,
   })  : this.isPodium = isPodium ?? true,
-        this.driver = driver ?? 'Max Verstappen',
-        this.team = team ?? 'Red Bull Racing',
+        this.driver = driver ?? kMissingValue,
+        this.team = team ?? kMissingValue,
         this.compNo = compNo ?? '';
 
   final int? rank;
@@ -85,9 +86,9 @@ class _ResultRowWidgetState extends State<ResultRowWidget> {
                       valueOrDefault<String>(
                         '${valueOrDefault<String>(
                           widget.rank?.toString(),
-                          'NA',
+                          kMissingValue,
                         )}',
-                        'NA',
+                        kMissingValue,
                       ),
                       style: FlutterFlowTheme.of(context).labelLarge.override(
                             font: GoogleFonts.inter(
@@ -124,7 +125,7 @@ class _ResultRowWidgetState extends State<ResultRowWidget> {
                         Text(
                           valueOrDefault<String>(
                             widget.driver,
-                            'Max Verstappen',
+                            kMissingValue,
                           ),
                           maxLines: 1,
                           style: FlutterFlowTheme.of(context)
@@ -156,7 +157,7 @@ class _ResultRowWidgetState extends State<ResultRowWidget> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        widget.compNo,
+                        valueOrDash(widget.compNo),
                         style: FlutterFlowTheme.of(context).bodyMedium.override(
                               font: GoogleFonts.inter(
                                 fontWeight: FontWeight.w600,

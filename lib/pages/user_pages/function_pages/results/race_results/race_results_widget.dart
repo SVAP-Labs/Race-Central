@@ -1,9 +1,12 @@
 import '/backend/supabase/supabase.dart';
-import '/components/to_display_nothing_widget.dart';
+import '/components/app_empty_state.dart';
+import '/components/app_message.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/flutter_flow/flutter_flow_widgets.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/pages/user_pages/function_pages/results/result_row/result_row_widget.dart';
 import 'package:flutter/material.dart';
@@ -35,10 +38,184 @@ class _RaceResultsWidgetState extends State<RaceResultsWidget> {
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
+  /// Event row for the E3 "results published" gate, loaded once (E7).
+  Future<List<EventsRow>>? _eventFuture;
+  /// Categories of the event; created once results are published.
+  Future<List<EventCategoriesRow>>? _categoriesFuture;
+  /// Races of [_racesCategory]; replaced when the category changes.
+  Future<List<EventRacesRow>>? _racesFuture;
+  String? _racesCategory;
+  /// True after a search ran (picks the empty-list text).
+  bool _searched = false;
+  bool _searching = false;
+
+  Future<List<EventsRow>> _loadEvent() => EventsTable().queryRows(
+        queryFn: (q) => q.eq(
+          'event_uid',
+          widget.eventID!,
+        ),
+        limit: 1,
+      );
+
+  Future<List<EventCategoriesRow>> _loadCategories() =>
+      EventCategoriesTable().queryRows(
+        queryFn: (q) => q
+            .eq(
+              'event_id',
+              widget.eventID!,
+            )
+            .order('category_order', ascending: true),
+      );
+
+  Future<List<EventRacesRow>> _racesFor(String categoryId) {
+    if (_racesFuture == null || _racesCategory != categoryId) {
+      _racesCategory = categoryId;
+      _racesFuture = EventRacesTable().queryRows(
+        queryFn: (q) => q
+            .eq(
+              'event_id',
+              widget.eventID!,
+            )
+            .eq(
+              'category_id',
+              categoryId,
+            ),
+      );
+    }
+    return _racesFuture!;
+  }
+
+  void _retryAll() => safeSetState(() {
+        _eventFuture = _loadEvent();
+        _categoriesFuture = null;
+        _racesFuture = null;
+      });
+
+  /// E2: runs the results search only for a picked category + race; never
+  /// queries with a dropped filter.
+  Future<void> _searchResults() async {
+    if (_searching) {
+      return;
+    }
+    final block = resultsSearchBlockMessage(
+      categoryId: _model.categoryDropdownValue,
+      raceName: _model.raceDropdownValue,
+    );
+    if (block != null) {
+      showAppMessage(context, block, type: AppMessageType.info);
+      return;
+    }
+    _searching = true;
+    try {
+      _model.quereidRaceID = await EventRacesTable().queryRows(
+        queryFn: (q) => q
+            .eq(
+              'event_id',
+              widget.eventID!,
+            )
+            .eq(
+              'category_id',
+              _model.categoryDropdownValue!,
+            )
+            .eq(
+              'race_name',
+              _model.raceDropdownValue!,
+            ),
+      );
+      final raceId = _model.quereidRaceID?.firstOrNull?.id;
+      if (raceId == null) {
+        _model.fetchedResults = [];
+        _model.psResultsFetchec = [];
+        _searched = true;
+        safeSetState(() {});
+        if (mounted) {
+          showAppMessage(context, kResultsRaceNotFoundMessage,
+              type: AppMessageType.info);
+        }
+        return;
+      }
+      _model.fetchedResults = await RaceResultsTable().queryRows(
+        queryFn: (q) => q
+            .eq(
+              'race_id',
+              raceId,
+            )
+            .order('finish_position', ascending: true),
+      );
+      _model.psResultsFetchec =
+          _model.fetchedResults!.toList().cast<RaceResultsRow>();
+      _searched = true;
+      safeSetState(() {});
+    } catch (_) {
+      if (mounted) {
+        showAppMessage(context, kResultsLoadFailedMessage);
+      }
+    } finally {
+      _searching = false;
+    }
+  }
+
+  Widget _statusBody(Widget child) =>
+      SafeArea(child: EventInfoMessageBody(child: child));
+
+  /// E1 + E3 + E6: missing id / load error / unpublished results replace
+  /// the whole search area; [content] only when results are published.
+  Widget _gate(Widget Function() content) {
+    if (_eventFuture == null) {
+      return _statusBody(const EventInfoMissingState());
+    }
+    return FutureBuilder<List<EventsRow>>(
+      future: _eventFuture,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _statusBody(EventInfoErrorState(onRetry: _retryAll));
+        }
+        if (!snapshot.hasData) {
+          return const EventInfoLoading();
+        }
+        final event = snapshot.data!.firstOrNull;
+        if (event == null) {
+          return _statusBody(const EventInfoMissingState());
+        }
+        // User 2026-12-06: `results_published` is NOT used — whatever result
+        // rows exist are shown; a race without rows says "yet to be published".
+        _categoriesFuture ??= _loadCategories();
+        return content();
+      },
+    );
+  }
+
+  /// Small Retry button for a dropdown whose options failed to load.
+  Widget _dropdownRetry(VoidCallback onRetry) => Center(
+        child: FFButtonWidget(
+          onPressed: onRetry,
+          text: 'Retry',
+          icon: Icon(Icons.refresh_rounded, size: 18.0),
+          options: FFButtonOptions(
+            height: 40.0,
+            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+            iconColor: FlutterFlowTheme.of(context).primaryText,
+            color: FlutterFlowTheme.of(context).secondaryBackground,
+            textStyle: FlutterFlowTheme.of(context).titleSmall.override(
+                  color: FlutterFlowTheme.of(context).primaryText,
+                  letterSpacing: 0.0,
+                ),
+            elevation: 0.0,
+            borderSide: BorderSide(
+              color: FlutterFlowTheme.of(context).alternate,
+            ),
+            borderRadius: BorderRadius.circular(16.0),
+          ),
+        ),
+      );
+
   @override
   void initState() {
     super.initState();
     _model = createModel(context, () => RaceResultsModel());
+    if (hasEventInfoId(widget.eventID)) {
+      _eventFuture = _loadEvent();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -95,7 +272,7 @@ class _RaceResultsWidgetState extends State<RaceResultsWidget> {
           centerTitle: true,
           elevation: 10.0,
         ),
-        body: Column(
+        body: _gate(() => Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -167,16 +344,14 @@ class _RaceResultsWidgetState extends State<RaceResultsWidget> {
                                   Expanded(
                                     child:
                                         FutureBuilder<List<EventCategoriesRow>>(
-                                      future: EventCategoriesTable().queryRows(
-                                        queryFn: (q) => q
-                                            .eqOrNull(
-                                              'event_id',
-                                              widget.eventID,
-                                            )
-                                            .order('category_order',
-                                                ascending: true),
-                                      ),
+                                      future: _categoriesFuture,
                                       builder: (context, snapshot) {
+                                        if (snapshot.hasError) {
+                                          return _dropdownRetry(() =>
+                                              safeSetState(() =>
+                                                  _categoriesFuture =
+                                                      _loadCategories()));
+                                        }
                                         // Customize what your widget looks like when it's loading.
                                         if (!snapshot.hasData) {
                                           return Center(
@@ -200,8 +375,8 @@ class _RaceResultsWidgetState extends State<RaceResultsWidget> {
                                           controller: _model
                                                   .categoryDropdownValueController ??=
                                               FormFieldController<String>(
-                                            _model.categoryDropdownValue ??=
-                                                'Formula 1',
+                                            // E2: no category picked at start.
+                                            _model.categoryDropdownValue,
                                           ),
                                           options: List<String>.from(
                                               categoryDropdownEventCategoriesRowList
@@ -212,9 +387,20 @@ class _RaceResultsWidgetState extends State<RaceResultsWidget> {
                                               categoryDropdownEventCategoriesRowList
                                                   .map((e) => e.categoryName)
                                                   .toList(),
-                                          onChanged: (val) => safeSetState(() =>
-                                              _model.categoryDropdownValue =
-                                                  val),
+                                          onChanged: (val) => safeSetState(() {
+                                            if (val ==
+                                                _model.categoryDropdownValue) {
+                                              return;
+                                            }
+                                            _model.categoryDropdownValue = val;
+                                            // E2: a new category clears the
+                                            // race and the shown results.
+                                            _model.raceDropdownValue = null;
+                                            _model.raceDropdownValueController =
+                                                null;
+                                            _model.psResultsFetchec = [];
+                                            _searched = false;
+                                          }),
                                           width: 200.0,
                                           height: 40.0,
                                           textStyle: FlutterFlowTheme.of(
@@ -307,18 +493,18 @@ class _RaceResultsWidgetState extends State<RaceResultsWidget> {
                                     Expanded(
                                       flex: 1,
                                       child: FutureBuilder<List<EventRacesRow>>(
-                                        future: EventRacesTable().queryRows(
-                                          queryFn: (q) => q
-                                              .eqOrNull(
-                                                'event_id',
-                                                widget.eventID,
-                                              )
-                                              .eqOrNull(
-                                                'category_id',
-                                                _model.categoryDropdownValue,
-                                              ),
-                                        ),
+                                        // New dropdown per category, so the
+                                        // cleared race never lingers.
+                                        key: ValueKey(
+                                            'races-${_model.categoryDropdownValue}'),
+                                        future: _racesFor(
+                                            _model.categoryDropdownValue!),
                                         builder: (context, snapshot) {
+                                          if (snapshot.hasError) {
+                                            return _dropdownRetry(() =>
+                                                safeSetState(
+                                                    () => _racesFuture = null));
+                                          }
                                           // Customize what your widget looks like when it's loading.
                                           if (!snapshot.hasData) {
                                             return Center(
@@ -450,42 +636,7 @@ class _RaceResultsWidgetState extends State<RaceResultsWidget> {
                                           FlutterFlowTheme.of(context).accent1,
                                       size: 24.0,
                                     ),
-                                    onPressed: () async {
-                                      _model.quereidRaceID =
-                                          await EventRacesTable().queryRows(
-                                        queryFn: (q) => q
-                                            .eqOrNull(
-                                              'event_id',
-                                              widget.eventID,
-                                            )
-                                            .eqOrNull(
-                                              'category_id',
-                                              _model.categoryDropdownValue,
-                                            )
-                                            .eqOrNull(
-                                              'race_name',
-                                              _model.raceDropdownValue,
-                                            ),
-                                      );
-                                      _model.fetchedResults =
-                                          await RaceResultsTable().queryRows(
-                                        queryFn: (q) => q
-                                            .eqOrNull(
-                                              'race_id',
-                                              _model.quereidRaceID?.firstOrNull
-                                                  ?.id,
-                                            )
-                                            .order('finish_position',
-                                                ascending: true),
-                                      );
-                                      _model.psResultsFetchec = _model
-                                          .fetchedResults!
-                                          .toList()
-                                          .cast<RaceResultsRow>();
-                                      safeSetState(() {});
-
-                                      safeSetState(() {});
-                                    },
+                                    onPressed: _searchResults,
                                   ),
                                 ].divide(SizedBox(width: 16.0)),
                               ),
@@ -562,7 +713,7 @@ class _RaceResultsWidgetState extends State<RaceResultsWidget> {
                                             ),
                                       ),
                                       Text(
-                                        'COMP No',
+                                        'Comp. No',
                                         style: FlutterFlowTheme.of(context)
                                             .labelSmall
                                             .override(
@@ -599,19 +750,18 @@ class _RaceResultsWidgetState extends State<RaceResultsWidget> {
                                     final listofDriver =
                                         _model.psResultsFetchec.toList();
                                     if (listofDriver.isEmpty) {
-                                      return Container(
-                                        width:
-                                            MediaQuery.sizeOf(context).width *
-                                                1.0,
-                                        child: ToDisplayNothingWidget(
-                                          icon: Icon(
-                                            Icons.menu,
-                                            size: 25.0,
-                                          ),
-                                          message:
-                                              'Choose Category and Race to see Results',
-                                        ),
-                                      );
+                                      return _searched
+                                          ? const AppEmptyState(
+                                              icon: Icons.emoji_events_outlined,
+                                              title: kResultsNoneTitle,
+                                              message: kResultsNoneMessage,
+                                            )
+                                          : const AppEmptyState(
+                                              icon: Icons
+                                                  .content_paste_search_rounded,
+                                              title: kResultsChooseTitle,
+                                              message: kResultsChooseMessage,
+                                            );
                                     }
 
                                     return ListView.separated(
@@ -675,7 +825,7 @@ class _RaceResultsWidgetState extends State<RaceResultsWidget> {
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }

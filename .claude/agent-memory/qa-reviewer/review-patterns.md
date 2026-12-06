@@ -16,6 +16,8 @@ Recurring problems seen in reviews; check for them on every similar change.
 - FutureBuilder given a NEW future keeps old `data` -> refreshing after save doesn't flash a spinner.
 - `setState(() => x = someFuture)` trips the "callback returned a Future" assert; a `catch (_)` hides it (2026-11-28).
 - `eqOrNull('id', val)` with null val drops the filter (unfiltered query / update of every row). Check dropdown onChanged and route-param ids.
+- Event info pages (PG 11, 2026-12-06) pattern: future in initState only if `hasEventInfoId(id)`, else missing card; `queryRows(limit:1)` instead of `querySingleRow` so errors surface. Leftover check: nested FutureBuilders deeper in the same page (entry list category dropdown is dead `if (false)`, still future-in-build). Verify source-check regexes by running them on `git show HEAD:` (python).
+- Wrapping an FF Column in SingleChildScrollView: grep the column for Expanded/Spacer/Flexible and fixed `height: MediaQuery...` children (unbounded height).
 
 ## Routing (go_router 12)
 - `go` back to a page under a pushed page REUSES its State -> model caches not reloaded. pageBuilder re-runs for every stack match on each delegate notify -> didUpdateWidget reload hook works and can't loop.

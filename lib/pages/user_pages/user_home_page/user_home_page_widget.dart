@@ -8,6 +8,8 @@ import '/flutter_flow/flutter_flow_animations.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart'
+    show kTyreAllocationMissingMessage;
 import '/pages/components/driver_nav_bar/driver_nav_bar_widget.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
@@ -1886,16 +1888,12 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
                                                                           FFButtonWidget(
                                                                         onPressed:
                                                                             () async {
-                                                                          context
-                                                                              .pushNamed(
-                                                                            StreamingPageWidget.routeName,
-                                                                            queryParameters:
-                                                                                {
-                                                                              'eventID': serializeParam(
-                                                                                cardEventsRow.eventUid,
-                                                                                ParamType.String,
-                                                                              ),
-                                                                            }.withoutNulls,
+                                                                          // E13: there is no tyre-allocation page yet (this used to open
+                                                                          // Live Streaming by mistake).
+                                                                          showAppMessage(
+                                                                            context,
+                                                                            kTyreAllocationMissingMessage,
+                                                                            type: AppMessageType.info,
                                                                           );
                                                                         },
                                                                         text:

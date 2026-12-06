@@ -1,7 +1,9 @@
 import '/backend/supabase/supabase.dart';
+import '/components/app_empty_state.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/flutter_flow/flutter_flow_youtube_player.dart';
 import 'package:flutter/material.dart';
@@ -34,6 +36,9 @@ class _StreamingPageWidgetState extends State<StreamingPageWidget> {
   void initState() {
     super.initState();
     _model = createModel(context, () => StreamingPageModel());
+    if (hasEventInfoId(widget.eventID)) {
+      _eventFuture = _loadEvent();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -45,16 +50,85 @@ class _StreamingPageWidgetState extends State<StreamingPageWidget> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<EventsRow>>(
-      future: EventsTable().querySingleRow(
-        queryFn: (q) => q.eqOrNull(
+  /// Event row, loaded once (E7); replaced by Retry.
+  Future<List<EventsRow>>? _eventFuture;
+
+  Future<List<EventsRow>> _loadEvent() => EventsTable().queryRows(
+        queryFn: (q) => q.eq(
           'event_uid',
-          widget.eventID,
+          widget.eventID!,
+        ),
+        limit: 1,
+      );
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor:
+          FlutterFlowTheme.of(context).secondaryBackground,
+      automaticallyImplyLeading: false,
+      leading: InkWell(
+        splashColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        onTap: () async {
+          context.safePop();
+        },
+        child: Icon(
+          Icons.arrow_back,
+          color: FlutterFlowTheme.of(context).primaryText,
+          size: 24.0,
         ),
       ),
+      title: Text(
+        'Live Streaming',
+        style: FlutterFlowTheme.of(context).headlineMedium.override(
+              font: GoogleFonts.interTight(
+                fontWeight: FlutterFlowTheme.of(context)
+                    .headlineMedium
+                    .fontWeight,
+                fontStyle: FlutterFlowTheme.of(context)
+                    .headlineMedium
+                    .fontStyle,
+              ),
+              color: FlutterFlowTheme.of(context).primaryText,
+              fontSize: 22.0,
+              letterSpacing: 0.0,
+              fontWeight: FlutterFlowTheme.of(context)
+                  .headlineMedium
+                  .fontWeight,
+              fontStyle: FlutterFlowTheme.of(context)
+                  .headlineMedium
+                  .fontStyle,
+            ),
+      ),
+      actions: [],
+      centerTitle: false,
+      elevation: 10.0,
+    );
+  }
+
+  Widget _statusScaffold(Widget child) => Scaffold(
+        key: scaffoldKey,
+        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        appBar: _buildAppBar(),
+        body: SafeArea(child: EventInfoMessageBody(child: child)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    // E1: no id -> no query (a null id would drop the filter).
+    if (_eventFuture == null) {
+      return _statusScaffold(const EventInfoMissingState());
+    }
+    return FutureBuilder<List<EventsRow>>(
+      future: _eventFuture,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _statusScaffold(EventInfoErrorState(
+            onRetry: () => safeSetState(() => _eventFuture = _loadEvent()),
+          ));
+        }
         // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
           return Scaffold(
@@ -76,6 +150,11 @@ class _StreamingPageWidgetState extends State<StreamingPageWidget> {
         final streamingPageEventsRow = streamingPageEventsRowList.isNotEmpty
             ? streamingPageEventsRowList.first
             : null;
+        final rawStreamingLink = streamingPageEventsRow?.streamingLink?.trim();
+        final streamingLink = isUsableLink(rawStreamingLink) &&
+                youtubeVideoIdFromUrl(rawStreamingLink!) != null
+            ? rawStreamingLink
+            : null;
 
         return YoutubeFullScreenWrapper(
           child: GestureDetector(
@@ -86,50 +165,7 @@ class _StreamingPageWidgetState extends State<StreamingPageWidget> {
             child: Scaffold(
               key: scaffoldKey,
               backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-              appBar: AppBar(
-                backgroundColor:
-                    FlutterFlowTheme.of(context).secondaryBackground,
-                automaticallyImplyLeading: false,
-                leading: InkWell(
-                  splashColor: Colors.transparent,
-                  focusColor: Colors.transparent,
-                  hoverColor: Colors.transparent,
-                  highlightColor: Colors.transparent,
-                  onTap: () async {
-                    context.safePop();
-                  },
-                  child: Icon(
-                    Icons.arrow_back,
-                    color: FlutterFlowTheme.of(context).primaryText,
-                    size: 24.0,
-                  ),
-                ),
-                title: Text(
-                  'Live streaming',
-                  style: FlutterFlowTheme.of(context).headlineMedium.override(
-                        font: GoogleFonts.interTight(
-                          fontWeight: FlutterFlowTheme.of(context)
-                              .headlineMedium
-                              .fontWeight,
-                          fontStyle: FlutterFlowTheme.of(context)
-                              .headlineMedium
-                              .fontStyle,
-                        ),
-                        color: FlutterFlowTheme.of(context).primaryText,
-                        fontSize: 22.0,
-                        letterSpacing: 0.0,
-                        fontWeight: FlutterFlowTheme.of(context)
-                            .headlineMedium
-                            .fontWeight,
-                        fontStyle: FlutterFlowTheme.of(context)
-                            .headlineMedium
-                            .fontStyle,
-                      ),
-                ),
-                actions: [],
-                centerTitle: false,
-                elevation: 10.0,
-              ),
+              appBar: _buildAppBar(),
               body: SafeArea(
                 top: true,
                 child: Padding(
@@ -182,7 +218,7 @@ class _StreamingPageWidgetState extends State<StreamingPageWidget> {
                                           ),
                                         ),
                                         Text(
-                                          'LIVE',
+                                          kMissingValue,
                                           style: FlutterFlowTheme.of(context)
                                               .labelMedium
                                               .override(
@@ -215,7 +251,7 @@ class _StreamingPageWidgetState extends State<StreamingPageWidget> {
                                   ),
                                 ),
                                 Text(
-                                  'Streaming now',
+                                  kMissingValue,
                                   style: FlutterFlowTheme.of(context)
                                       .bodyMedium
                                       .override(
@@ -243,6 +279,15 @@ class _StreamingPageWidgetState extends State<StreamingPageWidget> {
                               ].divide(SizedBox(width: 10.0)),
                             ),
                           ),
+                        // E9: no (or unreadable) stream link -> message
+                        // instead of an empty black box.
+                        if (streamingLink == null)
+                          AppEmptyState(
+                            icon: Icons.live_tv_rounded,
+                            title: kStreamMissingTitle,
+                            message: kStreamMissingMessage,
+                          )
+                        else
                         Align(
                           alignment: AlignmentDirectional(0.0, 0.0),
                           child: Padding(
@@ -271,10 +316,7 @@ class _StreamingPageWidgetState extends State<StreamingPageWidget> {
                                   borderRadius: BorderRadius.circular(16.0),
                                 ),
                                 child: FlutterFlowYoutubePlayer(
-                                  url: valueOrDefault<String>(
-                                    streamingPageEventsRow?.streamingLink,
-                                    'NA',
-                                  ),
+                                  url: streamingLink,
                                   width:
                                       MediaQuery.sizeOf(context).width * 0.95,
                                   autoPlay: false,
@@ -293,10 +335,13 @@ class _StreamingPageWidgetState extends State<StreamingPageWidget> {
                               0.0, 0.0, 0.0, 10.0),
                           child: FFButtonWidget(
                             onPressed: () async {
-                              await launchURL(valueOrDefault<String>(
+                              // E9: no channel / 'NA' -> message; a failed
+                              // launch -> styled error (was an uncaught throw).
+                              await launchEventInfoLink(
+                                context,
                                 streamingPageEventsRow?.eventYTChannel,
-                                'NA',
-                              ));
+                                missingMessage: kChannelMissingMessage,
+                              );
                             },
                             text: 'Watch on YouTube Channel',
                             icon: Icon(

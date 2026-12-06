@@ -1,5 +1,6 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'race_card_model.dart';
@@ -13,11 +14,11 @@ class RaceCardWidget extends StatefulWidget {
     Color? catColor,
     String? category,
     String? description,
-  })  : this.start = start ?? '09:00',
-        this.end = end ?? '10:30',
+  })  : this.start = start ?? kMissingValue,
+        this.end = end ?? kMissingValue,
         this.catColor = catColor ?? const Color(0xFFE10600),
-        this.category = category ?? 'Formula 1',
-        this.description = description ?? 'Free Practice 1';
+        this.category = category ?? kMissingValue,
+        this.description = description ?? kMissingValue;
 
   final String start;
   final String end;
@@ -86,7 +87,7 @@ class _RaceCardWidgetState extends State<RaceCardWidget> {
                         Text(
                           valueOrDefault<String>(
                             widget.start,
-                            '09:00',
+                            kMissingValue,
                           ),
                           style: FlutterFlowTheme.of(context)
                               .labelLarge
@@ -109,7 +110,7 @@ class _RaceCardWidgetState extends State<RaceCardWidget> {
                         Text(
                           valueOrDefault<String>(
                             widget.end,
-                            '10:30',
+                            kMissingValue,
                           ),
                           style: FlutterFlowTheme.of(context)
                               .labelSmall
@@ -171,7 +172,7 @@ class _RaceCardWidgetState extends State<RaceCardWidget> {
                             Text(
                               valueOrDefault<String>(
                                 widget.category,
-                                'Formula 1',
+                                kMissingValue,
                               ),
                               maxLines: 1,
                               style: FlutterFlowTheme.of(context)
@@ -199,7 +200,7 @@ class _RaceCardWidgetState extends State<RaceCardWidget> {
                         Text(
                           valueOrDefault<String>(
                             widget.description,
-                            'Free Practice 1',
+                            kMissingValue,
                           ),
                           maxLines: 1,
                           style: FlutterFlowTheme.of(context)

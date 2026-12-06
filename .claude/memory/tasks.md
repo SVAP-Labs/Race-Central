@@ -51,6 +51,11 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   flutter-dev 2026-12-06; QA PASS with notes (691 tests, analyze 0/45). E3 changed by user: flag not
   used, all existing result rows shown; race without rows -> "Results are yet to be published." (orchestrator,
   analyze 0/45, page tests pass). User checks on the test event.
+- **DOING 2026-12-06: WS4 weighment sheet Min Weight column** (decisions.md 2026-12-06) — flutter-dev
+  DONE 2026-12-06 (project-log; helper `lib/custom_code/weighment_sheet_helpers.dart` + tests);
+  scrutineer OK with notes, QA PASS with notes (704 tests, analyze 0/45); no duplicate scrutiny rows
+  in DB. User 2026-12-06: header "Minimum Weight:" line removed (column only); event / category / race
+  lines centred (also when wrapping). NEXT: user prints a test race.
 - **TODO (user 2026-12-06): TA1 tyre allocation on the scrutineer side** — spec first (scrutineer agent +
   championship reps: what is recorded per driver, tables, sheet?), then build. Race Day "Allocated Tyres"
   (driver) shows "not available yet" until then.

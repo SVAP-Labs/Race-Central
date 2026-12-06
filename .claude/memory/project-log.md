@@ -2,6 +2,31 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-06 — WS4 weighment sheet: Min Weight column (uncommitted; flutter-dev)
+- decisions.md 2026-12-06. Table now S.No 33 | Comp No 60 | Name flex 3 | Min Weight (kgs) 72 |
+  Meas Weight (kgs) 84 | Signature flex 2 (A4 portrait, 539pt; Name ~174pt). Header labels in a
+  scaleDown FittedBox (one line). Measured weight still blank / paper only; no DB write.
+- Value per entry: `event_categories.min_weight` (> 0) of the entry's category (matched by name,
+  trim + lower case, as the sheet groups entries) → else, only for `category_type` f4/touring/
+  onemake_4w (`kMinWeightOnScrutinyFormTypes`), `kart_scrutiny_check.exhaust_org_seal` of that
+  registration (VC1 misuse) → else blank. Karting/2W/no type never read exhaust_org_seal.
+- Header "Minimum Weight: <v> kgs" only when every row on the page has the same non-blank value; else
+  the label is left out ("Date & Time" kept).
+- Queries: categories select + `min_weight, category_type`; registrations select + `id`; NEW one
+  `kart_scrutiny_check` SELECT (`registration_id, exhaust_org_seal`, inFilter registration_id) only
+  for the registrations that need it (skipped when none).
+- Files: `lib/custom_code/actions/generate_weighment_sheet.dart`, new
+  `lib/custom_code/weighment_sheet_helpers.dart`, new `test/unit/custom_code/weighment_sheet_helpers_test.dart`.
+- Follow-ups: when VC1 moves the min weight to `minVehicleWeight`, change the column read in the action.
+- QA (qa-reviewer, 2026-12-06): PASS with notes. analyze 45 issues (0 errors, none in changed files);
+  704 tests pass. Verified vs HEAD: approved-only, grouping/sort, page per race, logo, signatures,
+  returns/throws, row-height math unchanged; all queries SELECT; scrutiny query only for
+  f4/touring/onemake_4w entries without a category min, skipped when empty; category lookup uses the
+  same `_norm` key; widths 33+60+72+84 = 249 fixed + 290 flex = 539pt; pw.FittedBox is pure Dart.
+  Notes: header "Minimum Weight:" label now hidden unless all rows agree (was always printed blank for
+  hand-writing; in log, not in decisions.md — user to confirm); several kart_scrutiny_check rows per
+  registration → last row returned wins (unordered).
+
 ## 2026-12-06 — PG (11) event info pages: round 1 (uncommitted; flutter-dev)
 - User picks (decisions.md 2026-12-06). Routes unchanged (open to all logged-in roles). Shared rules +
   texts + small widgets: `function_pages/event_info_helpers.dart`; new `lib/components/app_error_state.dart`

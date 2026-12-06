@@ -19,6 +19,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '/custom_code/weighment_sheet_helpers.dart';
+
 // Prints ONLY the races whose ids are in `selectedRaceIds` (ticked in the
 // RaceSelector widget). If nothing is ticked, nothing is printed — so an
 // accidental tap never prints the whole event.
@@ -51,10 +53,11 @@ Future<bool> generateWeighmentSheet(
       .maybeSingle();
   final String eventName = (eventRow?['event_name'] ?? 'Event').toString();
 
-  // 2. Categories (for name + display order)
+  // 2. Categories (for name + display order, and min weight + type for the
+  // Min Weight column, WS4)
   final categories = await supabase
       .from('event_categories')
-      .select('id, category_name, category_order')
+      .select('id, category_name, category_order, min_weight, category_type')
       .eq('event_id', eventId);
   final Map<String, String> categoryNameById = {
     for (final c in categories)
@@ -64,6 +67,12 @@ Future<bool> generateWeighmentSheet(
     for (final c in categories)
       c['id'].toString(): ((c['category_order'] ?? 0) as num).toInt()
   };
+  // Category row by name (same key the entries are grouped by); first wins.
+  final Map<String, dynamic> categoryByName = {};
+  for (final c in categories) {
+    categoryByName.putIfAbsent(
+        _norm((c['category_name'] ?? '').toString()), () => c);
+  }
 
   // 3. Races — ONLY the selected ones. One page each.
   final races = await supabase
@@ -94,9 +103,46 @@ Future<bool> generateWeighmentSheet(
   // 4. Registrations — APPROVED only.
   final registrations = await supabase
       .from('event_registrations')
-      .select('driver_id, category, entry_number')
+      .select('id, driver_id, category, entry_number')
       .eq('event_id', eventId)
       .eq('status', 'approved');
+
+  // 4b. Min weight per registration (WS4). The category's own min_weight
+  // wins; otherwise ONLY for categories whose vehicle form records the min
+  // weight (kMinWeightOnScrutinyFormTypes) read it from the vehicle scrutiny
+  // row. Karting / 2W / no type: never read (exhaust_org_seal = seal number).
+  dynamic categoryOfEntry(dynamic r) =>
+      categoryByName[_norm((r['category'] ?? 'NA').toString())];
+  final scrutinyRegistrationIds = <String>[
+    for (final r in registrations)
+      if ((r['id']?.toString() ?? '').isNotEmpty &&
+          formatMinWeight(categoryOfEntry(r)?['min_weight']).isEmpty &&
+          scrutinyFormRecordsMinWeight(
+              categoryOfEntry(r)?['category_type']?.toString()))
+        r['id'].toString(),
+  ];
+  final Map<String, dynamic> scrutinyMinWeightByRegistration = {};
+  if (scrutinyRegistrationIds.isNotEmpty) {
+    final scrutinyRows = await supabase
+        .from('kart_scrutiny_check')
+        .select('registration_id, exhaust_org_seal')
+        .inFilter('registration_id', scrutinyRegistrationIds);
+    for (final s in scrutinyRows) {
+      final regId = s['registration_id']?.toString();
+      if (regId != null) {
+        scrutinyMinWeightByRegistration[regId] = s['exhaust_org_seal'];
+      }
+    }
+  }
+  final Map<String, String> minWeightByRegistration = {
+    for (final r in registrations)
+      if ((r['id']?.toString() ?? '').isNotEmpty)
+        r['id'].toString(): minWeightForEntry(
+          categoryMinWeight: categoryOfEntry(r)?['min_weight'],
+          categoryType: categoryOfEntry(r)?['category_type']?.toString(),
+          scrutinyMinWeight: scrutinyMinWeightByRegistration[r['id'].toString()],
+        ),
+  };
 
   // 5. Driver names
   final driverIds = registrations
@@ -150,6 +196,10 @@ Future<bool> generateWeighmentSheet(
     final entries = List<dynamic>.from(byCategory[_norm(categoryName)] ?? [])
       ..sort((a, b) =>
           _entryNo(a['entry_number']).compareTo(_entryNo(b['entry_number'])));
+    final minWeights = [
+      for (final e in entries)
+        minWeightByRegistration[e['id']?.toString()] ?? '',
+    ];
 
     doc.addPage(
       pw.Page(
@@ -163,39 +213,33 @@ Future<bool> generateWeighmentSheet(
                 pw.Center(child: pw.Image(logoImage, height: 36)),
                 pw.SizedBox(height: 4),
               ],
-              pw.Center(
-                child: pw.Text(eventName,
-                    style: pw.TextStyle(
-                        fontSize: 12, fontWeight: pw.FontWeight.bold)),
-              ),
+              // Title lines centred, also when a long event name wraps.
+              pw.Text(eventName,
+                  textAlign: pw.TextAlign.center,
+                  style: pw.TextStyle(
+                      fontSize: 12, fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 2),
-              pw.Center(
-                child: pw.Text('Category: $categoryName',
-                    style: pw.TextStyle(
-                        fontSize: 12, fontWeight: pw.FontWeight.bold)),
-              ),
+              pw.Text('Category: $categoryName',
+                  textAlign: pw.TextAlign.center,
+                  style: pw.TextStyle(
+                      fontSize: 12, fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 2),
-              pw.Center(
-                child: pw.Text(raceName,
-                    style: pw.TextStyle(
-                        fontSize: 11, fontWeight: pw.FontWeight.bold)),
-              ),
+              pw.Text(raceName,
+                  textAlign: pw.TextAlign.center,
+                  style: pw.TextStyle(
+                      fontSize: 11, fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 6),
-              pw.Row(
-                children: [
-                  pw.Expanded(
-                    child: pw.Text('Minimum Weight: ',
-                        style: pw.TextStyle(
-                            fontSize: 11, fontWeight: pw.FontWeight.bold)),
-                  ),
-                  pw.Text('Date & Time: ______________',
-                      style: const pw.TextStyle(fontSize: 11)),
-                ],
+              // Min weight is a table column (WS4), not a header line.
+              pw.Align(
+                alignment: pw.Alignment.centerRight,
+                child: pw.Text('Date & Time: ______________',
+                    style: const pw.TextStyle(fontSize: 11)),
               ),
               pw.SizedBox(height: 6),
               _buildTable(
                 entries,
                 driverNames,
+                minWeights,
                 extraReserve: logoImage != null ? 42 : 0,
               ),
               pw.Spacer(),
@@ -240,19 +284,32 @@ int _entryNo(dynamic v) {
   return int.tryParse(v?.toString().trim() ?? '') ?? (1 << 30);
 }
 
-// Entry table: S.No | Comp No | Name | Meas Weight (kgs) | Signature
+// Entry table (WS4):
+// S.No | Comp No | Name | Min Weight (kgs) | Meas Weight (kgs) | Signature
+// A4 portrait, 28pt margins → 539pt: 33 + 60 + 72 + 84 fixed, Name/Signature
+// share the remaining ~290pt 3:2 (Name ~174pt). Measured weight stays blank
+// (written on paper, never saved). `minWeights[i]` belongs to `entries[i]`.
 pw.Widget _buildTable(
   List<dynamic> entries,
-  Map<String, String> driverNames, {
+  Map<String, String> driverNames,
+  List<String> minWeights, {
   double extraReserve = 0,
 }) {
-  const headers = ['S.No', 'Comp No', 'Name', 'Meas Weight (kgs)', 'Signature'];
+  const headers = [
+    'S.No',
+    'Comp No',
+    'Name',
+    'Min Weight (kgs)',
+    'Meas Weight (kgs)',
+    'Signature',
+  ];
   const columnWidths = {
     0: pw.FixedColumnWidth(33),
-    1: pw.FixedColumnWidth(77),
+    1: pw.FixedColumnWidth(60),
     2: pw.FlexColumnWidth(3),
-    3: pw.FixedColumnWidth(100),
-    4: pw.FlexColumnWidth(2),
+    3: pw.FixedColumnWidth(72),
+    4: pw.FixedColumnWidth(84),
+    5: pw.FlexColumnWidth(2),
   };
 
   final int rowCount = entries.length;
@@ -272,9 +329,13 @@ pw.Widget _buildTable(
                 height: rowHeight,
                 alignment: pw.Alignment.center,
                 padding: const pw.EdgeInsets.symmetric(horizontal: 4),
-                child: pw.Text(h,
-                    style: pw.TextStyle(
-                        fontSize: fontSize, fontWeight: pw.FontWeight.bold)),
+                // One line; shrinks only if a label is wider than its column.
+                child: pw.FittedBox(
+                  fit: pw.BoxFit.scaleDown,
+                  child: pw.Text(h,
+                      style: pw.TextStyle(
+                          fontSize: fontSize, fontWeight: pw.FontWeight.bold)),
+                ),
               ))
           .toList(),
     ),
@@ -291,6 +352,9 @@ pw.Widget _buildTable(
           _cell(compNo, rowHeight, compFontSize,
               align: pw.Alignment.center, bold: true),
           _cell(name, rowHeight, fontSize),
+          _cell(i < minWeights.length ? minWeights[i] : '', rowHeight,
+              fontSize,
+              align: pw.Alignment.center),
           _cell('', rowHeight, fontSize),
           _cell('', rowHeight, fontSize),
         ],

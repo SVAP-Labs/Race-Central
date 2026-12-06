@@ -140,3 +140,15 @@ Same data mapping, same derived values (regex split, ballast, cc), same `chkCols
 7. Sheets for entries where `passed=false` (hub lists `somOK`, not `approved`): ticks then follow the chk columns — acceptable?
 
 Championship agent to consult: `jk-championship` (all four types).
+
+---
+## Weighment sheet (WS4, user 2026-12-06 — CONFIRMED)
+PDF, one A4 portrait page per ticked race, approved entries only, sorted by entry number.
+Columns: S.No | Comp No | Name | Min Weight (kgs) | Meas Weight (kgs) | Signature. Measured weight is
+written on paper only (never saved).
+Min Weight per entry (generic, never by category name; rules in `lib/custom_code/weighment_sheet_helpers.dart`):
+1. `event_categories.min_weight` > 0 for the entry's category → that value.
+2. else, category_type f4 / touring / onemake_4w only → `kart_scrutiny_check.exhaust_org_seal` of the
+   entry (VC1 misuse; karting = seal number, never read; 2W forms don't record it).
+3. else blank (by hand). Printed as a plain number ("1030 Kg" → 1030, max 2 decimals); unparseable → blank.
+Header "Minimum Weight: <v> kgs" only when every row on the page has the same value; otherwise no label.

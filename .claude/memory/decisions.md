@@ -2,6 +2,15 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-12-06 — Weighment sheet (WS4): add a **Min Weight (kgs)** column right after Name. Measured
+  weights stay on PAPER only (never saved in the app). Generic rule, no category names in code:
+  1) `event_categories.min_weight` entered (> 0) → print it for every entry of that category;
+  2) not entered → the entry's vehicle-scrutiny minimum weight (today `kart_scrutiny_check.
+  exhaust_org_seal`, only for category types whose form records it: f4, touring, onemake_4w — for
+  karts that column is the exhaust SEAL number and must never be read; move to the proper column with
+  VC1); 3) nothing → blank, written by hand. Organisers fill category minimums where fixed; leave
+  empty (not 0) where calculated per vehicle. No "Minimum Weight:" header line any more; title lines centred.
+
 - 2026-12-06 — Results (E3, replaces the earlier E3 rule): `events.results_published` is NOT used.
   Whatever `race_results` rows exist are shown ("show all we have"); a race with no rows shows
   "Results are yet to be published." New task TA1: tyre allocation on the scrutineer side.

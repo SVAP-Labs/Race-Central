@@ -56,9 +56,17 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   scrutineer OK with notes, QA PASS with notes (704 tests, analyze 0/45); no duplicate scrutiny rows
   in DB. User 2026-12-06: header "Minimum Weight:" line removed (column only); event / category / race
   lines centred (also when wrapping). NEXT: user prints a test race.
-- **TODO (user 2026-12-06): TA1 tyre allocation on the scrutineer side** — spec first (scrutineer agent +
-  championship reps: what is recorded per driver, tables, sheet?), then build. Race Day "Allocated Tyres"
-  (driver) shows "not available yet" until then.
+- **TESTING (user 2026-12-06): TA1 tyre lots move from the organiser app to the scrutineer.** Scrutineer:
+  (1) register lots by scanning tyres (phone camera or barcode-scanner gun), (2) assign a lot to a comp no
+  manually, (3) cross-check on track that a kart runs its assigned tyres. Same tables `tyre_lots` +
+  `tyre_lot_tyres` (organiser module "Race Manage Pro": max 3 batches x 4 tyres, Race/Practice, barcode unique
+  per event, lot no unique per event+category). Reference bundle from the user (organiser code, Riverpod —
+  do NOT add Riverpod; port logic only). New dependency: mobile_scanner. User answers in decisions.md 2026-12-06.
+  Spec `.claude/agent-memory/scrutineer/tyre-lots-spec.md`; mobile_scanner 7.5.0 = GO (release-platform).
+  User answers 2026-12-06 in decisions.md. BUILT 2026-12-06 (tyre_lots_page/, driver_tyres_sheet.dart;
+  MECO + scrutineer OK, QA PASS with notes, 8 review fixes applied, 744 tests, analyze 45, web build OK).
+  Tyres button under Weighment (user). NEXT: user tests on Android with the test event (camera, gun,
+  assign race, '' guard filter). Allocation sheet ON HOLD. Not on the iOS app. Engine seals later.
 - **Play Store 2026-12-06:** B1 signing wired; `android/key.properties` filled from the FlutterFlow keystore
   (git-ignored; keystore still in Downloads — user to move + back up). Upload cert SHA1 F7:10:F3:EA:…:12:FA:43.
   B2: live Play 1.0.3 (4) → pubspec 1.0.4+14; signed .aab built 2026-12-06 (incl. uncommitted PG 11

@@ -43,6 +43,8 @@ export '/pages/admin_pages/seal_summary_page_copy/seal_summary_page_copy_widget.
     show SealSummaryPageCopyWidget;
 export '/pages/scruitneer_pages/scruitny_pages/with_a_drop_page/with_a_drop_page_widget.dart'
     show WithADropPageWidget;
+export '/pages/scruitneer_pages/tyre_lots_page/tyre_lots_page_widget.dart'
+    show TyreLotsPageWidget;
 export '/pages/user_pages/meco_pages/meco_registration/meco_registration_widget.dart'
     show MecoRegistrationWidget;
 export '/pages/s_o_m_pages/s_o_m_approved/s_o_m_approved_widget.dart'

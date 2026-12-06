@@ -80,3 +80,6 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 - Touring sheet reads chk_* by column position, labels do not match the Touring form's items per column (only #21). Harmless while passed=true.
 - F4/1M4W/2W forms' homologation/make is ONE field -> `chassis_make`; Touring has a second dropdown (swapped engine) -> `spare_engine_shared_with`. 1M4W turbo switch never persisted. 2W vehicle form saves only make, chassis, engine no, engine seal + chks (ballast box shown, not saved). 2W driver columns fixed (DS14).
 - Excel action is a hard-coded A1:L49 grid, same mapping as the PDF; needs computed rows to support per-type layouts.
+
+## TA1 tyre lots (2026-12-06)
+- Spec in `tyre-lots-spec.md`. Live: only 4 MECO events (R3-R6) have lots; `tyre_lots.category` = exact `event_categories.category_name`/registration category text; `assigned_comp_no` = `entry_number::text` unpadded; lot numbers repeat across categories; Round 5 has 64 lots without tyre rows; Round 3 has NULL allocation tyres. `mobile_scanner 7.5.0` already in pubspec (unused). Landing card has Weighment + Scrutiny Check buttons (add Tyres there).

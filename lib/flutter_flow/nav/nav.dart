@@ -294,6 +294,22 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => SealSummaryPageCopyWidget(),
         ),
         FFRoute(
+          name: TyreLotsPageWidget.routeName,
+          path: TyreLotsPageWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Scruitneer},
+          builder: (context, params) => TyreLotsPageWidget(
+            eventID: params.getParam(
+              'eventID',
+              ParamType.String,
+            ),
+            eventName: params.getParam(
+              'eventName',
+              ParamType.String,
+            ),
+          ),
+        ),
+        FFRoute(
           name: WithADropPageWidget.routeName,
           path: WithADropPageWidget.routePath,
           requireAuth: true,

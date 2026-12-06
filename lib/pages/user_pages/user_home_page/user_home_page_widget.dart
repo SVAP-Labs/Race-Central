@@ -8,8 +8,6 @@ import '/flutter_flow/flutter_flow_animations.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
-import '/pages/user_pages/function_pages/event_info_helpers.dart'
-    show kTyreAllocationMissingMessage;
 import '/pages/components/driver_nav_bar/driver_nav_bar_widget.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
@@ -20,6 +18,9 @@ import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:simple_gradient_text/simple_gradient_text.dart';
 import 'package:webviewx_plus/webviewx_plus.dart';
+import '/pages/scruitneer_pages/tyre_lots_page/tyre_lots_helpers.dart'
+    show isTyreLotEvent;
+import 'driver_tyres_sheet.dart';
 import 'user_home_page_model.dart';
 export 'user_home_page_model.dart';
 
@@ -1874,10 +1875,7 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
                                                                   ),
                                                                   if (valueOrDefault<
                                                                       bool>(
-                                                                    (cardEventsRow.eventType ==
-                                                                            'Karting') ||
-                                                                        (cardEventsRow.eventType ==
-                                                                            'Karting_IAME'),
+                                                                    isTyreLotEvent(cardEventsRow.eventType),
                                                                     false,
                                                                   ))
                                                                     Padding(
@@ -1888,12 +1886,11 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
                                                                           FFButtonWidget(
                                                                         onPressed:
                                                                             () async {
-                                                                          // E13: there is no tyre-allocation page yet (this used to open
-                                                                          // Live Streaming by mistake).
-                                                                          showAppMessage(
+                                                                          // TA1: the driver's own assigned tyre lots (read-only).
+                                                                          await showDriverTyresSheet(
                                                                             context,
-                                                                            kTyreAllocationMissingMessage,
-                                                                            type: AppMessageType.info,
+                                                                            registration:
+                                                                                listViewEventRegistrationsRow,
                                                                           );
                                                                         },
                                                                         text:

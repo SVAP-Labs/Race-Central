@@ -42,6 +42,7 @@ Recurring problems seen in reviews; check for them on every similar change.
 - Visual pass stacked on uncommitted work: ui-designer scripts leave pre-pass copies (`form.orig`, `sheet.orig`) in the session scratchpad -> diff callbacks/readOnly/enabled and font keys against them, not HEAD (MECO D 2026-12-06).
 - Font removal is safe only if inner GoogleFonts family+weight AND outer fontWeight equal the base style: GoogleFonts registers one family per weight, so `font.copyWith(fontWeight: other)` keeps the inner weight's glyphs (`override` in flutter_flow_theme.dart).
 - Accent restyles: text gets `onAccent`, but `iconColor:` set to a theme colour (white) is often missed -> invisible on light event colours (MECO page-4 locked Next, 2026-12-06).
+- Row(max, spaceBetween) -> Wrap(alignment: spaceBetween): a Wrap under LOOSE width (parent Column crossAxisAlignment.start) shrinks to its content, so spaceBetween does nothing and the right button moves left (TA1 landing card 2026-12-06: Scrutiny Check x 224 -> 144 in a 380 replica). Fix: `SizedBox(width: double.infinity, child: Wrap(...))`.
 - Adding a fixed-width child to an FF row with `0.4*MediaQuery.width` boxes: sum the fixed widths vs width minus paddings; a `Spacer` doesn't help (gets 0). 2026-11-30 hub card header + 40px menu overflowed below ~397px. Verify with a throwaway replica test (SizedBox placeholders) in test/tmp_*, then delete it.
 
 ## Null-safety of organiser-filled data (2026-12-03)

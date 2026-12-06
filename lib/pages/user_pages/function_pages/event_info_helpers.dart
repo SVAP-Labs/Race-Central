@@ -65,9 +65,6 @@ const String kChannelMissingMessage =
 const String kLinkOpenFailedMessage =
     'The link could not be opened. Please try again later.';
 
-const String kTyreAllocationMissingMessage =
-    'Tyre allocation is not available yet.';
-
 // ---- Results (E2, E3) --------------------------------------------------------
 
 const String kResultsChooseTitle = 'Choose a Race';

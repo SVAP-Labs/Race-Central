@@ -225,7 +225,7 @@ void main() {
       }
     });
 
-    test('E13: Allocated Tyres no longer opens Live Streaming', () {
+    test('E13/TA1: Allocated Tyres opens the tyre sheet, not Live Streaming', () {
       final src = File(
               'lib/pages/user_pages/user_home_page/user_home_page_widget.dart')
           .readAsStringSync();
@@ -233,7 +233,8 @@ void main() {
       expect(i, greaterThan(0));
       final handler = src.substring(src.lastIndexOf('onPressed:', i), i);
       expect(handler.contains('StreamingPageWidget'), isFalse);
-      expect(handler.contains('kTyreAllocationMissingMessage'), isTrue);
+      // TA1 (2026-12-06): opens the driver's own assigned tyre lots.
+      expect(handler.contains('showDriverTyresSheet'), isTrue);
     });
   });
 }

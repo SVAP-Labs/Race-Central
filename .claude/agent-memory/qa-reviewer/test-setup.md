@@ -43,3 +43,7 @@ metadata:
 
 ## Entry-form frame replicas (2026-12-05)
 - `test/unit/pages/meco_form_layout_test.dart` replicates the IAME/MECO frame (banner 0.1h + Expanded(Padding 40 > Column[StepProgressHeader, Expanded PageView])). Keyboard case: `tester.view.viewInsets = FakeViewPadding(bottom: N)`; Scaffold shrinks the body but `MediaQuery.sizeOf(...).height * 0.1` still uses the full height. 320x568 and 360x640+280 keyboard fit.
+
+## Tyre lots (TA1, 2026-12-06)
+- `TyreLotsStore` (ChangeNotifier) is the seam: subclass it, override `load()`/`createLot()`, inject via `TyreLotsPageModel()..store = fake` wrapped in `Provider<TyreLotsPageModel>.value` -> page pumpable (tyre_lots_page_test.dart). Camera dialog (mobile_scanner) not pumped.
+- `DriverTyresSheet(loader: ...)` has a loader seam. Rollback/paging in `tyre_lots_data.dart` call SupaFlow directly: untestable until S2.

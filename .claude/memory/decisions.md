@@ -2,6 +2,24 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-12-06 — TA1 spec answers (user): a comp no may hold SEVERAL lots, no limit (e.g. 1 Practice +
+  2 Race). Driver view SHOWS tyre barcodes (drivers cross-check too). Allocation sheet ON HOLD. Old/legacy
+  lots ignored (only new events from now on). No "register now" from cross-check and no scan log. Driver
+  "Allocated Tyres" button always shown; before assignment it says not assigned yet. iPhone: feature not
+  needed (scrutineers use Android) — hide Tyres on the iOS app, no Info.plist change; web stays.
+  Scrutineer Tyres screen gets a quick "Scan to check" button that opens the camera at once and shows
+  which lot / comp no a tyre belongs to. Delete lot: only the Scrutineer role (user 2026-12-06; drivers
+  never); kept the organiser guard "only while unassigned"; no lot edit.
+
+- 2026-12-06 — TA1 tyre lots move to the scrutineer (organiser pages removed once live; nothing
+  tyre-related stays organiser-side, incl. the tyre allocation sheet). Flow: scrutineer REGISTERS lots
+  first (scan tyres by phone camera or scanner gun; Race/Practice asked per batch), ASSIGNS lots to comp
+  nos manually ~3–4 h later, then CROSS-CHECKS (wrong-competitor only for now, no Practice/Race rule).
+  Scope: karting only — events with eventType `Karting` or `Karting_IAME` (one constant, expand later).
+  Driver Race Day "Allocated Tyres" shows the driver's assigned lots (read-only). Engine seals (organiser
+  `engine_seals` table, max 2 per comp, also in the bundle since 2026-12-06): NOT now — separate later task. Port logic only from the organiser bundle
+  (`.claude/reference/organiser_tyre_lots_bundle.md`) — no Riverpod; this app's patterns.
+
 - 2026-12-06 — Vehicle scrutiny prefill copies from the previous record even if it was NOT
   submitted. Trigger function `public.prefill_vehicle_scrutiny_details()` (BEFORE INSERT on
   `kart_scrutiny_check`, trigger `trg_prefill_vehicle_scrutiny_details`): the user removed

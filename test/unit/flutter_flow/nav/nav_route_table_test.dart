@@ -87,6 +87,8 @@ const Map<String, (bool, Set<UserRole>?)> expectedTable = {
   '/kartingSealing': (true, _scrut),
   '/engineSealPage': (true, _scrut),
   '/sealSummaryPage': (true, _scrut),
+  // TA1 tyre lots (2026-12-06).
+  '/tyreLots': (true, _scrut),
   // Sporting (legacy).
   '/SportingLandingPage': (true, _sporting),
   '/sportingSOM': (true, _sporting),
@@ -191,8 +193,8 @@ void main() {
     }
   });
 
-  test('41 routes after W1 (weight check removed)', () {
-    expect(routes.length, 41);
+  test('42 routes (W1 removed weight check; TA1 added /tyreLots)', () {
+    expect(routes.length, 42);
     expect(routes.any((r) => r.path == '/weightCheck'), isFalse);
   });
 

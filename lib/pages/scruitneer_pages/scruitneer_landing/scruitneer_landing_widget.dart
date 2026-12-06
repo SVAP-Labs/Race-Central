@@ -6,8 +6,11 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/pages/components/scruitneer_nav_bar/scruitneer_nav_bar_widget.dart';
+import '/pages/scruitneer_pages/tyre_lots_page/tyre_lots_helpers.dart'
+    show showScrutineerTyresButton;
 import '/pages/scruitneer_pages/weighment_print_sheet/weighment_print_sheet_widget.dart';
 import '/index.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -609,6 +612,55 @@ class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
                                                           ],
                                                         ),
                                                       ),
+                                                      // TA1: tyre lots on its own line under Weighment (karting events;
+                                                      // hidden on the native iPhone app, see showScrutineerTyresButton).
+                                                      if (showScrutineerTyresButton(
+                                                        eventType: upComingEventsItem.eventType,
+                                                        isWeb: kIsWeb,
+                                                        platform: defaultTargetPlatform,
+                                                      ))
+                                                        Padding(
+                                                          padding: EdgeInsetsDirectional.fromSTEB(0.0, 8.0, 0.0, 0.0),
+                                                          child: FFButtonWidget(
+                                                            onPressed: () async {
+                                                              context.pushNamed(
+                                                                TyreLotsPageWidget.routeName,
+                                                                queryParameters: {
+                                                                  'eventID': serializeParam(
+                                                                    upComingEventsItem.eventUid,
+                                                                    ParamType.String,
+                                                                  ),
+                                                                  'eventName': serializeParam(
+                                                                    upComingEventsItem.eventName,
+                                                                    ParamType.String,
+                                                                  ),
+                                                                }.withoutNulls,
+                                                              );
+                                                            },
+                                                            text: 'Tyres',
+                                                            options: FFButtonOptions(
+                                                              height: 30.0,
+                                                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                              iconPadding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
+                                                              color: FlutterFlowTheme.of(context).secondaryBackground,
+                                                              textStyle: FlutterFlowTheme.of(context).titleSmall.override(
+                                                                    font: GoogleFonts.interTight(
+                                                                      fontWeight: FontWeight.w500,
+                                                                      fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                    ),
+                                                                    color: FlutterFlowTheme.of(context).primaryText,
+                                                                    letterSpacing: 0.0,
+                                                                    fontWeight: FontWeight.w500,
+                                                                    fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                  ),
+                                                              elevation: 10.0,
+                                                              borderSide: BorderSide(
+                                                                color: FlutterFlowTheme.of(context).alternate,
+                                                              ),
+                                                              borderRadius: BorderRadius.circular(8.0),
+                                                            ),
+                                                          ),
+                                                        ),
                                                     ],
                                                   ),
                                                 ),

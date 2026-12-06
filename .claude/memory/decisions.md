@@ -2,6 +2,14 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-12-06 — Vehicle scrutiny prefill copies from the previous record even if it was NOT
+  submitted. Trigger function `public.prefill_vehicle_scrutiny_details()` (BEFORE INSERT on
+  `kart_scrutiny_check`, trigger `trg_prefill_vehicle_scrutiny_details`): the user removed
+  `and ks."isSubmited" = true` directly in Supabase (verified live 2026-12-06). Still required:
+  same driver + exact category text + same championship + earlier event + `chassis_number is not
+  null` (blank '' chassis NOT skipped — user's choice). Copies 16 vehicle/equipment columns, never
+  checks/result/signature. Undo: add the line back above `and ks.chassis_number is not null`.
+
 - 2026-12-06 — Weighment sheet (WS4): add a **Min Weight (kgs)** column right after Name. Measured
   weights stay on PAPER only (never saved in the app). Generic rule, no category names in code:
   1) `event_categories.min_weight` entered (> 0) → print it for every entry of that category;

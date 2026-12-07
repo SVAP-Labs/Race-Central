@@ -23,7 +23,7 @@ Map<String, dynamic> newAppUserRowData({
 }) =>
     {
       'firebase_uid': firebaseUid,
-      'created_at': supaSerialize<DateTime>(createdAt),
+      'created_at': supaSerializeInstant(createdAt), // timestamptz (B3)
       'emailID': email,
       'role': role.name,
     };

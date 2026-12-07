@@ -168,7 +168,8 @@ void main() {
         ),
         {
           'payment_mode': 'Bank Transfer',
-          'paid_at': '2026-12-01T00:00:00.000',
+          // B3 option 1 (2026-12-07): picked day -> UTC midnight of that day.
+          'paid_at': '2026-12-01T00:00:00.000Z',
           'payment_reference': 'UTR1',
           'payment_amount': '15000',
         },
@@ -196,7 +197,7 @@ void main() {
         {
           'tyre_paymentMode': 'UPI Payment',
           'typre_paymentUTR': 'UTR2',
-          'tyre_PaymentTime': '2026-12-03T00:00:00.000',
+          'tyre_PaymentTime': '2026-12-03T00:00:00.000Z',
           'tyre_amount': '8000',
           'driverRemarks': 'Hello',
         },
@@ -218,7 +219,7 @@ void main() {
           'typre_paymentUTR': 'UTR2',
           'tyre_PaymentTime': null,
           'status': 'submitted',
-          'registered_at': '2026-12-05T14:30:15.000',
+          'registered_at': now.toUtc().toIso8601String(),
           'tyre_amount': '8000',
           'driverRemarks': 'Typed now',
         },

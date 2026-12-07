@@ -120,35 +120,6 @@ void main() {
     });
   });
 
-  group('getEntryNumbers', () {
-    test('null category returns empty list', () {
-      expect(getEntryNumbers(null), isEmpty);
-    });
-
-    test('unknown category returns empty list', () {
-      expect(getEntryNumbers('Rotax'), isEmpty);
-      expect(getEntryNumbers(''), isEmpty);
-    });
-
-    // BUG?: the input is lower-cased (`category.toLowerCase()`) and then
-    // compared with mixed-case literals ('MicroMAX', 'MiniMAX', ...), so no
-    // category ever matches and the function ALWAYS returns []. Expected e.g.
-    // 'MicroMAX' -> '1'..'50', 'MiniMAX' -> '51'..'99', 'JuniorMAX' ->
-    // '101'..'150', 'SeniorMAX' -> '151'..'199'.
-    test('known IAME categories currently return empty list', () {
-      for (final c in [
-        'MicroMAX',
-        'MiniMAX',
-        'JuniorMAX',
-        'SeniorMAX',
-        'micromax',
-        ' MicroMAX ',
-      ]) {
-        expect(getEntryNumbers(c), isEmpty, reason: c);
-      }
-    });
-  });
-
   group('addAllToDropdown', () {
     test('prepends ALL to an empty list', () {
       expect(addAllToDropdown([], null), ['ALL']);
@@ -224,9 +195,11 @@ void main() {
   });
 
   group('isUrlPDF', () {
-    test('true when the URL contains .pdf (any case, with query)', () {
+    test('true when the path ends in .pdf (any case, query ignored)', () {
       expect(isUrlPDF('https://x.supabase.co/storage/v1/doc.pdf'), isTrue);
       expect(isUrlPDF('https://host/DOC.PDF?token=abc'), isTrue);
+      expect(isUrlPDF('https://host/doc.pdf#page=2'), isTrue);
+      expect(isUrlPDF('https://host/doc.pdf?a=1#page=2'), isTrue);
     });
 
     test('false for image URLs', () {
@@ -234,15 +207,21 @@ void main() {
       expect(isUrlPDF(''), isFalse);
     });
 
-    // BUG?: substring match, so a '.pdf' anywhere (host name, folder) counts.
-    test('substring match gives a false positive', () {
-      expect(isUrlPDF('https://files.pdfhost.com/photo.png'), isTrue);
+    test('.pdf in host, folder or query does not count', () {
+      expect(isUrlPDF('https://files.pdfhost.com/photo.png'), isFalse);
+      expect(isUrlPDF('https://host/doc.pdf/photo.png'), isFalse);
+      expect(isUrlPDF('https://host/photo.png?name=doc.pdf'), isFalse);
+      expect(isUrlPDF('https://host/photo.png#doc.pdf'), isFalse);
     });
 
-    // BUG?: parameter is nullable but the body uses `inputUrlString!`, so a
-    // null URL throws instead of returning false.
-    test('null URL throws', () {
-      expect(() => isUrlPDF(null), throwsA(isA<TypeError>()));
+    test('null URL returns false', () {
+      expect(isUrlPDF(null), isFalse);
+    });
+
+    test('unparsable URL falls back to stripping query and fragment', () {
+      expect(Uri.tryParse('http://[bad/doc.pdf?x=1'), isNull);
+      expect(isUrlPDF('http://[bad/doc.pdf?x=1'), isTrue);
+      expect(isUrlPDF('http://[bad/photo.png?x=.pdf'), isFalse);
     });
   });
 
@@ -410,9 +389,8 @@ void main() {
       expect(weightStatus('Infinity', null), 'INVALID');
     });
 
-    // BUG?: the doc comment says "INVALID (outside 0-5000 kg)" but the code
-    // uses 9000; 6000 kg is currently OK. Code and comment disagree.
-    test('6000 kg is OK (doc comment says 5000 limit)', () {
+    // 9000 kg limit kept by user decision (B1, 2026-12-07).
+    test('6000 kg is OK', () {
       expect(weightStatus('6000', null), 'OK');
     });
 
@@ -429,10 +407,9 @@ void main() {
       expect(weightStatus('10', -5), 'OK');
     });
 
-    // BUG?: "NaN" parses to double.nan, which fails every comparison and so
-    // falls through to OK.
-    test('NaN input is OK', () {
-      expect(weightStatus('NaN', 150), 'OK');
+    test('NaN input -> INVALID', () {
+      expect(weightStatus('NaN', 150), 'INVALID');
+      expect(weightStatus(' NaN ', null), 'INVALID');
     });
   });
 }

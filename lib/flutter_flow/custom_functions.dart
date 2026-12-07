@@ -44,42 +44,6 @@ int? calculateAge(DateTime? dob) {
   return age;
 }
 
-List<String>? getEntryNumbers(String? category) {
-  List<String> numbers = [];
-  int start = 0;
-  int end = 0;
-
-  // 1. ADD THIS SAFETY CHECK: If category is null, return an empty list immediately
-  if (category == null) {
-    return [];
-  }
-
-  // 2. Now it is 100% safe to clean up the string
-  String cat = category.toLowerCase().trim();
-
-  if (cat == 'MicroMAX') {
-    start = 1;
-    end = 50;
-  } else if (cat == 'MiniMAX') {
-    start = 51;
-    end = 99;
-  } else if (cat == 'JuniorMAX') {
-    start = 101;
-    end = 150;
-  } else if (cat == 'SeniorMAX') {
-    start = 151; // To prevent overlap with Junior ending at 75
-    end = 199;
-  } else {
-    return []; // Return empty if no valid category matches
-  }
-
-  for (int i = start; i <= end; i++) {
-    numbers.add(i.toString());
-  }
-
-  return numbers;
-}
-
 List<String>? addAllToDropdown(
   List<String> inputList,
   String? fieldName,
@@ -127,8 +91,13 @@ bool? isPDF(FFUploadedFile? uploadedFile) {
   return uploadedFile?.name?.toLowerCase().endsWith('.pdf');
 }
 
+/// True when the URL's path ends in `.pdf` (any case). Query (`?...`) and
+/// fragment (`#...`) are ignored; null or empty gives false.
 bool isUrlPDF(String? inputUrlString) {
-  return inputUrlString!.toLowerCase().contains('.pdf');
+  if (inputUrlString == null || inputUrlString.isEmpty) return false;
+  final path = Uri.tryParse(inputUrlString)?.path ??
+      inputUrlString.split('#').first.split('?').first;
+  return path.toLowerCase().endsWith('.pdf');
 }
 
 String? calculateMinimumWeight(
@@ -255,14 +224,14 @@ String? calculateMinimumWeight(
   return '${result.toStringAsFixed(2)} Kg';
 }
 
-/// Weigh-in status: PENDING, INVALID (outside 0-5000 kg), UNDER or OK.
+/// Weigh-in status: PENDING, INVALID (NaN or outside 0-9000 kg), UNDER or OK.
 String? weightStatus(
   String? weightText,
   double? minimumWeight,
 ) {
   final weight = double.tryParse((weightText ?? '').trim());
   if (weight == null || weight == 0) return 'PENDING';
-  if (weight < 0 || weight > 9000) return 'INVALID';
+  if (weight.isNaN || weight < 0 || weight > 9000) return 'INVALID';
   if (minimumWeight != null && minimumWeight > 0 && weight < minimumWeight)
     return 'UNDER';
   return 'OK';

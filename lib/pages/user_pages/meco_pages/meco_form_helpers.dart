@@ -14,7 +14,8 @@ import '/backend/backend.dart'
         createUserAddressStruct,
         createUserEmergencyDetailsStruct,
         createUsersRecordData;
-import '/backend/supabase/supabase.dart' show supaSerialize;
+import '/backend/supabase/supabase.dart'
+    show supaSerialize, supaSerializeDay, supaSerializeInstant;
 import '/flutter_flow/flutter_flow_util.dart' show valueOrDefault;
 import '/pages/user_pages/event_registration_guard.dart';
 import '/pages/user_pages/registration_form_helpers.dart';
@@ -339,7 +340,7 @@ Map<String, dynamic> mecoEntryFeeData({
 }) =>
     {
       'payment_mode': paymentMode,
-      'paid_at': supaSerialize<DateTime>(paidAt),
+      'paid_at': supaSerializeDay(paidAt),
       'payment_reference': reference,
       'payment_amount': amount,
     };
@@ -359,15 +360,15 @@ Map<String, dynamic> mecoTyreSaveData({
     {
       'tyre_paymentMode': paymentMode,
       'typre_paymentUTR': utr,
-      'tyre_PaymentTime': supaSerialize<DateTime>(paymentTime),
+      'tyre_PaymentTime': supaSerializeDay(paymentTime),
       'tyre_amount': amount,
       'driverRemarks': remarks,
     };
 
 /// event_registrations update of "Submit". Remarks are the remarks as typed
 /// in the text box (M10, 2026-12-05; before, the stored row value was sent
-/// and unsaved typing was lost); registered_at is the device time (M12
-/// unchanged, part of B3).
+/// and unsaved typing was lost); registered_at is the device time (M12).
+/// Timestamptz values go out as UTC instants (B3, 2026-12-07).
 Map<String, dynamic> mecoSubmitData({
   required String? paymentMode,
   required String utr,
@@ -379,9 +380,9 @@ Map<String, dynamic> mecoSubmitData({
     {
       'tyre_paymentMode': paymentMode,
       'typre_paymentUTR': utr,
-      'tyre_PaymentTime': supaSerialize<DateTime>(paymentTime),
+      'tyre_PaymentTime': supaSerializeDay(paymentTime),
       'status': 'submitted',
-      'registered_at': supaSerialize<DateTime>(now),
+      'registered_at': supaSerializeInstant(now),
       'tyre_amount': amount,
       'driverRemarks': remarks,
     };

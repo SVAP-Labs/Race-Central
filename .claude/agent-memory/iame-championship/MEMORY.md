@@ -43,6 +43,9 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 - Form page refuses approved+rejected (widget ~261, `_refuseEntry`); page-3 save guarded (~5347, try/catch ~5470); helpers forward to `registration_form_helpers.dart`. No other IAME diff.
 - C7: scrutiny/home choice reads `event_categories.category_type`. Winter Cup cats (Mini U10/Mini/Junior/Senior) = 'karting'. Series India "IAME X30 *" event cats have type NULL (was also unmatched before: no championship_categories rows). `previewButton` is only called from the JK form.
 
+## B2 racing-number check (2026-12-07, sha 8ecb7d2)
+- IAME stores unpicked option 2 as '0' (widget ~2658-2661) and never writes entry_number_3 (NULL; column no default) -> conflicts with decision "unchosen = '-'". RPC logic as in field-matrix §3 (verified via pg_get_functiondef); lock/exclusion filter statuses pending_submission/submitted/approved, same category name; empty list -> message at widget ~2646.
+
 ## Open
 - Field matrix (S0): `field-matrix.md` built 2026-11-27 (draft, 43 rows) — awaiting user sign-off and answers to
   its §9 open questions.

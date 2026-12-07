@@ -66,6 +66,14 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 - `event_registrations.category` is NOT NULL (checked 2026-11-29, 0 null rows of 849): the Register
   sheet can't create a NULL-category row; it fails (silently today).
 
+## Number RPCs (verified 2026-12-07, B2 item 2)
+- Option 1 list = RPC `get_available_entry_numbers_string(event, category, driver)`: (a) if driver already has a number in the SAME
+  category in the championship (status pending_submission/submitted/approved) -> returns ONLY that number; (b) else min–max minus
+  numbers held by OTHER drivers in the same category in this event OR championship (same statuses, drafts included). No explicit
+  "round" logic. Options 2/3 = `get_category_numbers` (full min–max, no exclusions).
+- So JK round 1 is NOT "no reservation": other drivers' picks are hidden (user rule 2026-11-27 says list full range). Reported as mismatch.
+- `lot_CompNumber != false` (null too) -> picker hidden, Next writes entry_number 0 (widget ~L3325); no-range message at ~L3356.
+
 ## Open
 - Field matrix (S0): `field-matrix.md` drafted 2026-11-27 from 0b4ee9a (58 rows) — awaiting user sign-off;
   9 open questions in its §9 (category_type source, team enforcement, 2W licence/number, ID proof storage, …).

@@ -2,6 +2,85 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-07 — B3 times saved with offset (uncommitted; flutter-dev)
+- User-approved option A (decisions.md 2026-12-07, plan `b3-timestamp-plan.md`). New helper
+  `supaSerializeInstant(DateTime?)` = `toUtc().toIso8601String()` (null-safe) in
+  `lib/backend/supabase/database/row.dart`, for timestamptz columns only. `supaSerialize<DateTime>`
+  unchanged (dob, sealDate, date columns stay wall clock).
+- Sites switched (12): MECO `meco_form_helpers.dart` — `mecoEntryFeeData` paid_at,
+  `mecoTyreSaveData` tyre_PaymentTime, `mecoSubmitData` tyre_PaymentTime + registered_at; IAME
+  `iame_registration_widget.dart` Save (tyre_PaymentTime, paid_at) and Submit (tyre_PaymentTime,
+  paid_at); signup `lib/backend/user_setup.dart` app_users.created_at; sealing.created_at in
+  `create_karting_component_widget.dart` (1) and `re_seal_karting_component_widget.dart` (2).
+  Not changed: INSERT-time registered_at (MECO `mecoNewEntryData`, IAME event registration —
+  trigger stamps it), already-correct sites (scrutinised_at, tyre lots assigned_at, IAME/JK
+  Submit registered_at). Same columns and values, only the instant now carries the offset; re-saving
+  a stored paid_at / tyre_PaymentTime no longer drifts +5h30.
+- Tests: new `test/unit/backend/supa_serialize_instant_test.dart` (helper, supaSerialize guard,
+  MECO + signup builders, source pins for IAME / sealing / dob / sealDate); MECO expectations in
+  `meco_form_helpers_test.dart` updated to the UTC form. analyze 0 errors / 39 warnings / 6 infos;
+  765 tests pass.
+- Release date of this fix to be recorded when deployed — rows saved before it are 5h30 late
+  (organiser team).
+- QA (qa-reviewer, 2026-12-07): PASS with notes. 12 sites all timestamptz; sealDate/dob/INSERT
+  registered_at untouched; null stays null; IAME expressions unchanged except the serializer; in-app
+  readers use supaDeserialize→toLocal (no string/day extraction). analyze 0/39/6, 765 pass. Notes:
+  IAME/MECO payment dates are picked date-only (local midnight) → now stored as previous day 18:30Z;
+  any consumer taking the UTC date (organiser web string slice, SQL `::date` in UTC) shows a day early —
+  tell the organiser team to render in Asia/Kolkata. Sealing search `.order('created_at')` mixes old
+  (+5h30) and new rows around the release.
+- Follow-up (option 1, user 2026-12-07, flutter-dev): payment dates are date-only picks → new
+  `supaSerializeDay(DateTime?)` in row.dart = UTC midnight of `toLocal()`'s calendar day (picked
+  1 Dec → '2026-12-01T00:00:00.000Z'; re-save of a read-back value or old no-offset row keeps the day
+  for zones >= UTC). Switched 7 sites: MECO `mecoEntryFeeData` paid_at, `mecoTyreSaveData` +
+  `mecoSubmitData` tyre_PaymentTime; IAME Save + Submit paid_at and tyre_PaymentTime. registered_at /
+  created_at stay on `supaSerializeInstant`. Tests: +6 in supa_serialize_instant_test (day mapping,
+  round trip via EventRegistrationsRow), MECO expectations + IAME source pins updated. analyze
+  0/39/6, 771 pass. QA: see below.
+- QA follow-up (qa-reviewer, 2026-12-07): PASS. Only the 7 keys switched (no other paid_at / tyre_PaymentTime writes outside legacy s_o_m pages); inputs are date-only picks (IAME DateTime(y,m,d), MECO `mecoDateAfterPicker`) or the stored row value; IST round trip stable (read-back 05:30 IST → same string) and old rows keep their day; display unchanged (yMMMd of toLocal). analyze 0/39/6, 771 pass. Note: IAME paid_at = tyre date (datePicked ?? psTyreTransDate; psFeeTransDate loaded but never used) — consistent with IAME's single payment section (payment_mode/reference also mirror the tyre fields); only effect: a paid_at set differently by another writer is overwritten on Save/Submit. Not a bug fix target unless IAME has separate fee/tyre payments.
+
+## 2026-12-07 — B1 custom-function fixes (uncommitted; flutter-dev)
+- User-approved (decisions.md 2026-12-07). `weightStatus`: "NaN" → INVALID (was OK); 9000 kg limit
+  kept, doc comment corrected from 5000 to 9000. `isUrlPDF`: null/empty → false (was a throw); true
+  only when the URL path (query `?` and fragment `#` stripped, `Uri.tryParse(...).path` with manual
+  fallback) ends in `.pdf`, any case — `.pdf` in host/folder/query no longer counts. Caller
+  (IAME `upload_document_widget.dart`) unchanged. `getEntryNumbers` deleted (no references in lib/
+  or test/ or any registry). `calculateAge` (c) and `formatRacePosition` (e) untouched by decision.
+- Files: `lib/flutter_flow/custom_functions.dart`, `test/unit/flutter_flow/custom_functions_test.dart`
+  (BUG? notes for a/b/d removed, tests now pin the new behaviour).
+- Checks: analyze 0 errors / 39 warnings; flutter test 752 pass.
+- QA 2026-12-07: PASS with notes — no `getEntryNumbers` refs left; Firebase (`o/a%2Fdoc.pdf?alt=media&token=`)
+  and Supabase public/signed URLs still PDF; only a trailing-space URL changes (true → false). Analyze 0/39/6, 752 pass.
+
+## 2026-12-07 — B5 picker cancel keeps the previous file (uncommitted; flutter-dev)
+- User 2026-12-07: fix now, don't wait for UP1. The FF pickers (`upload_data.dart` selectMedia /
+  selectMediaWithSourceBottomSheet / selectFiles) return null on cancel; every picker site below only
+  replaces its file inside `if (selected != null ...)` after a complete upload, so cancel was already safe
+  there. The only wipe found: engine seal page signature sheets (dismiss / "Clear" set the signature to null).
+
+  | Form | Picker | Wiped on cancel? | Fixed? |
+  |---|---|---|---|
+  | Edit Profile (`auth2_edit_profile`) | profile photo, selectMedia | no (save uses old photo when URL '') | n/a |
+  | Create Profile (`edit_profile_auth2`) | profile photo, selectMedia | no | n/a |
+  | IAME form | payment proof, selectMedia | no (save falls back to row.attachmentLink) | n/a |
+  | JK form | ID proof image + insurance PDF | no (J8, 2026-11-29) | earlier |
+  | MECO form | none (no file picker; date pickers M5) | — | — |
+  | 5 vehicle + 3 driver scrutiny forms | signature sheet | no (signatureAfterSheet, PG 8/9) | earlier |
+  | Engine seal page (scrutineer) | engine photo, selectMediaWithSourceBottomSheet | no | n/a |
+  | Engine seal page | team-rep + scrutineer signature sheets | **yes** (null) | **yes** — `signatureAfterSheet` |
+  | Tyre lots | lot picker dialog (not a file) | no | n/a |
+  | Excluded | IAME `upload_document` (unreferenced), s_o_m/admin pages, `flutter_flow_web_view` file chooser | — | — |
+- Files: `engine_seal_page_widget.dart` (2 assignments + import); test
+  `test/unit/pages/picker_cancel_keeps_file_test.dart` (10 tests: helper + source pins on every picker site).
+- Proof: analyze 0 errors / 45 warnings (baseline); `flutter test` 752 passed.
+- QA 2026-12-07: PASS — diff is only the import + 2 assignments; Seal validation/SealingTable write untouched;
+  picker inventory spot-checked (IAME, JK, profile, engine photo: assign only after `!= null` + length check).
+- User check: engine seal page → draw + save team-rep signature, reopen the sheet and close it (tap outside
+  or "Clear") → signature still shown and Seal still works; same for scrutineer signature. Re-pick a
+  profile photo / IAME payment proof / JK ID proof + PDF and cancel → previous file still shown and saved.
+- Note: on the engine seal page "Clear" now keeps the old signature (same as the scrutiny forms); there is
+  no way to remove a saved signature there except drawing a new one.
+
 ## 2026-12-06 — WS4 weighment sheet: Min Weight column (uncommitted; flutter-dev)
 - decisions.md 2026-12-06. Table now S.No 33 | Comp No 60 | Name flex 3 | Min Weight (kgs) 72 |
   Meas Weight (kgs) 84 | Signature flex 2 (A4 portrait, 539pt; Name ~174pt). Header labels in a

@@ -49,3 +49,6 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 ## Open
 - Field matrix (S0): `field-matrix.md` built 2026-11-27 from 0b4ee9a — draft, awaiting user sign-off
   (39 rows, 9 open questions). Re-verify line numbers if FW/SH change before sign-off.
+
+## B2 item 2 racing-number check (2026-12-07, 8ecb7d2)
+- RPC `get_available_entry_numbers_string` locks per driver+category+championship (status pending/submitted/approved) and excludes other drivers' numbers in same category for same event OR championship; no range -> empty list -> M18 message (meco_form_helpers.dart:141-161). Option 2 = whole range, not reserved, no clear-to-none and no Opt1!=Opt2 check; stored "0" if unchosen (M11). No Option 3 in MECO.

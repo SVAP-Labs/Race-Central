@@ -9831,8 +9831,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   _model
                                                                       .paymentRefernceTextController
                                                                       .text,
-                                                              'tyre_PaymentTime': supaSerialize<
-                                                                  DateTime>(_model
+                                                              'tyre_PaymentTime': supaSerializeDay(_model
                                                                           .datePicked !=
                                                                       null
                                                                   ? _model
@@ -9862,8 +9861,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         widget
                                                                             .lateFeeDate)
                                                                     .toString(),
-                                                              'paid_at': supaSerialize<
-                                                                  DateTime>(_model
+                                                              'paid_at': supaSerializeDay(_model
                                                                           .datePicked !=
                                                                       null
                                                                   ? _model
@@ -10096,8 +10094,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         _model
                                                                             .paymentRefernceTextController
                                                                             .text,
-                                                                    'tyre_PaymentTime': supaSerialize<
-                                                                        DateTime>(_model.datePicked !=
+                                                                    'tyre_PaymentTime': supaSerializeDay(_model.datePicked !=
                                                                             null
                                                                         ? _model
                                                                             .datePicked
@@ -10125,8 +10122,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         _model
                                                                             .paymentRefernceTextController
                                                                             .text,
-                                                                    'paid_at': supaSerialize<
-                                                                        DateTime>(_model.datePicked !=
+                                                                    'paid_at': supaSerializeDay(_model.datePicked !=
                                                                             null
                                                                         ? _model
                                                                             .datePicked

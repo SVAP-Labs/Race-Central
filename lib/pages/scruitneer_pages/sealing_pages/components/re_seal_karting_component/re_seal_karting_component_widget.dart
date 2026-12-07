@@ -796,7 +796,7 @@ class _ReSealKartingComponentWidgetState
                               'inspection_completed': false,
                               'isInDraftState': true,
                               'created_at':
-                                  supaSerialize<DateTime>(getCurrentTimestamp),
+                                  supaSerializeInstant(getCurrentTimestamp),
                               'eventName': _model.eventNameValue,
                               'engineIdPresent': false,
                               'numberOfSeals': widget.numberOfSeals,
@@ -876,7 +876,7 @@ class _ReSealKartingComponentWidgetState
                               'inspection_completed': false,
                               'isInDraftState': true,
                               'created_at':
-                                  supaSerialize<DateTime>(getCurrentTimestamp),
+                                  supaSerializeInstant(getCurrentTimestamp),
                               'eventName': _model.eventNameValue,
                               'engineIdPresent': false,
                               'numberOfSeals': widget.numberOfSeals,

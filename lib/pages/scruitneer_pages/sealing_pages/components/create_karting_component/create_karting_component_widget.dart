@@ -756,7 +756,7 @@ class _CreateKartingComponentWidgetState
                               'inspection_completed': false,
                               'isInDraftState': true,
                               'created_at':
-                                  supaSerialize<DateTime>(getCurrentTimestamp),
+                                  supaSerializeInstant(getCurrentTimestamp),
                               'eventName': _model.eventNameValue,
                               'numberOfSeals': 0.0,
                               'check1-CC': false,

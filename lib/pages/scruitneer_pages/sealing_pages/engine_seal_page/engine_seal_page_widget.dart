@@ -10,6 +10,7 @@ import '/flutter_flow/form_field_controller.dart';
 import '/flutter_flow/upload_data.dart';
 import '/pages/scruitneer_pages/sealing_pages/components/preview_uploaded_file/preview_uploaded_file_widget.dart';
 import '/pages/scruitneer_pages/sealing_pages/components/signature_component/signature_component_widget.dart';
+import '/pages/user_pages/scrutiny_form_helpers.dart' show signatureAfterSheet;
 import '/flutter_flow/permissions_util.dart';
 import '/index.dart';
 import 'package:easy_debounce/easy_debounce.dart';
@@ -3930,8 +3931,13 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                                               .returnedSignatureCopy =
                                                           value));
 
-                                                  _model.psRepSign = _model
-                                                      .returnedSignatureCopy;
+                                                  // A dismissed sheet keeps the current
+                                                  // signature (B5).
+                                                  _model.psRepSign =
+                                                      signatureAfterSheet(
+                                                          _model.psRepSign,
+                                                          _model
+                                                              .returnedSignatureCopy);
                                                   safeSetState(() {});
 
                                                   safeSetState(() {});
@@ -4353,9 +4359,14 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                                               .returnedScruitneerSignature =
                                                           value));
 
+                                                  // A dismissed sheet keeps the current
+                                                  // signature (B5).
                                                   _model.psScruitneerSignature =
-                                                      _model
-                                                          .returnedScruitneerSignature;
+                                                      signatureAfterSheet(
+                                                          _model
+                                                              .psScruitneerSignature,
+                                                          _model
+                                                              .returnedScruitneerSignature);
                                                   safeSetState(() {});
 
                                                   safeSetState(() {});

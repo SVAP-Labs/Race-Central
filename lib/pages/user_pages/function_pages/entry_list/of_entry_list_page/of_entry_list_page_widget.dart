@@ -1,5 +1,7 @@
 import '/backend/supabase/supabase.dart';
 import '/components/app_empty_state.dart';
+import '/components/app_skeleton.dart';
+import '/flutter_flow/app_motion.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -166,16 +168,7 @@ class _OfEntryListPageWidgetState extends State<OfEntryListPageWidget> {
         if (!snapshot.hasData) {
           return Scaffold(
             backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-            body: Center(
-              child: SizedBox(
-                width: 40.0,
-                height: 40.0,
-                child: SpinKitWave(
-                  color: FlutterFlowTheme.of(context).primary,
-                  size: 40.0,
-                ),
-              ),
-            ),
+            body: const AppSkeletonList(),
           );
         }
         List<EventRegistrationsRow> ofEntryListPageEventRegistrationsRowList =
@@ -573,7 +566,8 @@ class _OfEntryListPageWidgetState extends State<OfEntryListPageWidget> {
                                                 teamName:
                                                     entryListItem.teamName,
                                               ),
-                                            );
+                                            ).listEntrance(
+                                                context, entryListIndex);
                                           },
                                         );
                                       },

@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-08 — Light motion system (uncommitted; ui-designer, QA PASS with notes)
+- User-approved 2026-12-08: light, purposeful motion only (no heavy animation, no new deps/assets;
+  Speedometer.json untouched). Tokens + helpers in new `lib/flutter_flow/app_motion.dart` (120/200/280 ms,
+  reduceMotion, page transitions theme, listEntrance/successPop/errorShake); skeleton loader
+  `lib/components/app_skeleton.dart`. Applied: default page transition via `pageTransitionsTheme` in
+  `main.dart` (iOS keeps Cupertino; per-route TransitionInfo kept); FFButtonWidget press scale
+  (`flutter_flow_widgets.dart`); showAppMessage icon pop/shake; skeleton + once-only entrance on entry list,
+  notice board, results (`function_pages/`, `EventInfoLoading` skeleton default, event details opts out).
+  Routing/data logic unchanged. Design-system.md "Motion (2026-12-08)".
+- QA: PASS with notes; orchestrator applied the hover fix (button wrapper always present). analyze 0/39/6,
+  784 tests pass (new: app_motion_test, ff_button_press_motion_test). Not run on device/web/iOS yet.
+- Same day (user OK): Profile page back fix — driver's AppBar arrow (safePop) re-entered BackButtonOverrider
+  onBack → second pop during pop (debug assert `!_debugLocked`, seen in Chrome). `user_profile_page_widget.dart`
+  overrider now `canPop: role == Driver && hasPageBelow(context)` (pattern from with_a_drop_page). Scrutineer
+  and no-page-below paths unchanged. analyze clean, 784 pass. User checked on Chrome 2026-12-08: back works, animations look good.
+- Follow-ups: user checks feel on web + APK; later rounds may wire successPop/errorShake into forms (needs
+  scrutineer/championship check) and skeletons on more pages.
+
 ## 2026-12-07 — B3 times saved with offset (uncommitted; flutter-dev)
 - User-approved option A (decisions.md 2026-12-07, plan `b3-timestamp-plan.md`). New helper
   `supaSerializeInstant(DateTime?)` = `toUtc().toIso8601String()` (null-safe) in

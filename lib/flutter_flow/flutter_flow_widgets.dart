@@ -1,3 +1,4 @@
+import '/flutter_flow/app_motion.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:auto_size_text/auto_size_text.dart';
@@ -96,8 +97,37 @@ class _FFButtonWidgetState extends State<FFButtonWidget> {
     super.dispose();
   }
 
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value && mounted) {
+      setState(() => _pressed = value);
+    }
+  }
+
+  /// Subtle pressed-scale feedback. A [Listener] only observes pointers (it
+  /// never takes part in gesture arbitration), so onPressed is never delayed
+  /// or blocked. Scale stays 1.0 when disabled or motion is reduced. The
+  /// wrapper is always present so the tree shape never changes (a changing
+  /// shape would rebuild the ElevatedButton and lose its hover state on web).
   @override
   Widget build(BuildContext context) {
+    final button = _buildButton(context);
+    final animate = widget.onPressed != null && !reduceMotion(context);
+    return Listener(
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: AnimatedScale(
+        scale: animate && _pressed ? AppMotion.pressedScale : 1.0,
+        duration: animate ? AppMotion.fast : Duration.zero,
+        curve: AppMotion.enter,
+        child: button,
+      ),
+    );
+  }
+
+  Widget _buildButton(BuildContext context) {
     Widget textWidget = loading
         ? SizedBox(
             width: widget.options.width == null

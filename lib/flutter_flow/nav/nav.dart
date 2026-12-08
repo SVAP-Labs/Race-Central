@@ -938,6 +938,9 @@ class FFRoute {
                     child,
                   ),
                 )
+              // Default transition comes from ThemeData.pageTransitionsTheme
+              // (AppPageTransitionsBuilder in app_motion.dart); MaterialPage
+              // keeps the iOS swipe-back gesture.
               : MaterialPage(
                   key: state.pageKey, name: state.name, child: child);
         },

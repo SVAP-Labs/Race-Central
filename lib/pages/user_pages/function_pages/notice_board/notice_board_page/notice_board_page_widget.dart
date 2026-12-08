@@ -1,12 +1,13 @@
 import '/backend/supabase/supabase.dart';
 import '/components/app_empty_state.dart';
+import '/components/app_skeleton.dart';
+import '/flutter_flow/app_motion.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import '/pages/user_pages/function_pages/as_a_pdf/as_a_pdf_widget.dart';
 import '/pages/user_pages/function_pages/session_tile/session_tile_widget.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:webviewx_plus/webviewx_plus.dart';
 import 'notice_board_page_model.dart';
@@ -131,16 +132,7 @@ class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
         if (!snapshot.hasData) {
           return Scaffold(
             backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-            body: Center(
-              child: SizedBox(
-                width: 40.0,
-                height: 40.0,
-                child: SpinKitWave(
-                  color: FlutterFlowTheme.of(context).primary,
-                  size: 40.0,
-                ),
-              ),
-            ),
+            body: const AppSkeletonList(),
           );
         }
         List<EventNoticeboardRow> noticeBoardPageEventNoticeboardRowList =
@@ -301,7 +293,8 @@ class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
                                                   .noticeDescription,
                                               disableSeondRow: false,
                                             ),
-                                          );
+                                          ).listEntrance(
+                                              context, listOfNoticeIndex);
                                         },
                                       );
                                     },

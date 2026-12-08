@@ -10,6 +10,7 @@ import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
+import '/pages/user_pages/unsaved_changes.dart' show hasPageBelow;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -777,6 +778,11 @@ class _UserProfilePageWidgetState extends State<UserProfilePageWidget>
                     child: custom_widgets.BackButtonOverrider(
                       width: 1.0,
                       height: 1.0,
+                      // A driver with a page below pops normally (the arrow's
+                      // safePop goes through without calling onBack again,
+                      // which used to pop twice). Otherwise onBack runs.
+                      canPop: currentUserDocument?.role == UserRole.Driver &&
+                          hasPageBelow(context),
                       onBack: () async {
                         if (currentUserDocument?.role != UserRole.Driver) {
                           context.goNamed(ScruitneerLandingWidget.routeName);

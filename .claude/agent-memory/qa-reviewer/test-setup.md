@@ -47,3 +47,9 @@ metadata:
 ## Tyre lots (TA1, 2026-12-06)
 - `TyreLotsStore` (ChangeNotifier) is the seam: subclass it, override `load()`/`createLot()`, inject via `TyreLotsPageModel()..store = fake` wrapped in `Provider<TyreLotsPageModel>.value` -> page pumpable (tyre_lots_page_test.dart). Camera dialog (mobile_scanner) not pumped.
 - `DriverTyresSheet(loader: ...)` has a loader seam. Rollback/paging in `tyre_lots_data.dart` call SupaFlow directly: untestable until S2.
+
+## Motion (2026-12-08)
+- `AppSkeletonList` shimmer repeats forever: `pumpAndSettle` times out while it is on screen; pump fixed durations or replace it first.
+- flutter_animate `delay:` (listEntrance stagger, up to 210 ms) is a `Future.delayed` timer: pump past it or the test fails with a pending timer. Disable all via `MediaQueryData(disableAnimations: true)` (reduceMotion).
+- Animate replays only when its element is new (didUpdateWidget replays only on controller/duration/target change). Eager lists (shrinkWrap ListView in a SingleChildScrollView) never recycle -> no replay on scroll; lazy lists would replay.
+- Listener pointer-up still reaches a Listener removed mid-press (hit-test path recorded at down) -> FFButton `_pressed` can't get stuck (verified with a temp test).

@@ -69,5 +69,33 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
   Label "Save & Next" on a Next button that writes. Back/Cancel stay accent-filled (JK/IAME/MECO convention).
 - Bottom sheet: 20dp top radius, 40x4 `alternate` drag handle, shadow from `tertiary` alpha 0.14.
 
+## Motion (2026-12-08)
+Light, purposeful, never heavier: no new deps, no assets, nothing loops after loading, all < 300 ms.
+- Tokens/helpers: `lib/flutter_flow/app_motion.dart` — `AppMotion.fast 120 / normal 200 / slow 280 ms`,
+  curves `enter` (easeOutCubic) / `standard` (easeInOut), `pressedScale 0.97`, `listStep 30 ms`,
+  `listMaxAnimated 8`. `reduceMotion(context)` (MediaQuery.disableAnimations) and
+  `motionDuration(context, d)`. **Every new animation must skip itself when `reduceMotion` is true.**
+- Page transition: one default for all routes, set centrally via `ThemeData.pageTransitionsTheme`
+  (`appPageTransitionsTheme` in `main.dart`): fade + 3% upward slide, 200 ms in / 120 ms out. iOS keeps the
+  Cupertino slide (native swipe-back). Routes that pass their own `TransitionInfo` (login/create-account fade,
+  engine seal, karting sealing bottom-to-top, IAME upload_document inline fade) keep it.
+- Buttons: `FFButtonWidget` scales to 0.97 while pressed (Listener, so `onPressed` is never delayed); loading
+  spinner unchanged. The Listener + AnimatedScale wrapper is always present (scale stays 1.0 when disabled or
+  reduced) so the tree shape never changes and web hover state survives enable/disable.
+- Skeleton: `AppSkeletonList(rows)` / `AppSkeletonRow` (`lib/components/app_skeleton.dart`) — card rows in
+  `alternate` tones with one gold (`primary` alpha) shimmer sweep; static when motion reduced. Use instead of a
+  spinner for list pages. Used in: entry list, notice board, results (`EventInfoLoading`, `skeleton: false` keeps
+  the spinner for event details). Small dropdown loaders keep their spinner.
+- Entrance: `widget.listEntrance(context, index)` — fade + 8% slide, 200 ms, 30 ms stagger, first 8 items only
+  (never on long lists). Used in entry list, notice board, results rows. Only use it in lists that build all
+  items at once (shrinkWrap inside a scroll view); in a lazy ListView.builder the first items would replay when
+  scrolled back into view. `EventInfoLoading` defaults to the skeleton — non-list pages pass `skeleton: false`.
+  Tests: `pumpAndSettle` never settles while a skeleton shimmer is on screen; pump past entrance stagger timers.
+- Feedback: `widget.successPop(context)` (scale 0.6 -> 1, once), `widget.errorShake(context)` (short shake,
+  once). Wired only into `showAppMessage` icons (success pops, error shakes). Available for forms later; not yet
+  used in scrutiny/registration/sealing.
+- Rules: no blur, no animated shadows, no per-item animation beyond the cap, never delay navigation or saves.
+  `assets/jsons/Speedometer.json` and its widget are off limits.
+
 ## Spacing, radii, components, screen patterns
 To be defined by `ui-designer` on its first design-system task (with user approval).

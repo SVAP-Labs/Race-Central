@@ -2,6 +2,7 @@ import '/backend/supabase/supabase.dart';
 import '/components/app_empty_state.dart';
 import '/components/app_error_state.dart';
 import '/components/app_message.dart';
+import '/components/app_skeleton.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'package:flutter/material.dart';
@@ -128,20 +129,26 @@ List<String> entryDriverIds(List<EventRegistrationsRow> rows) => {
 // ---- Widgets ---------------------------------------------------------------
 
 /// The pages' existing loading indicator.
+/// With [skeleton] (list pages: results) it shows the shared list skeleton;
+/// otherwise the spinner.
 class EventInfoLoading extends StatelessWidget {
-  const EventInfoLoading({super.key});
+  const EventInfoLoading({super.key, this.skeleton = true});
+
+  final bool skeleton;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: SizedBox(
-          width: 40.0,
-          height: 40.0,
-          child: SpinKitWave(
-            color: FlutterFlowTheme.of(context).primary,
-            size: 40.0,
+  Widget build(BuildContext context) => skeleton
+      ? const AppSkeletonList()
+      : Center(
+          child: SizedBox(
+            width: 40.0,
+            height: 40.0,
+            child: SpinKitWave(
+              color: FlutterFlowTheme.of(context).primary,
+              size: 40.0,
+            ),
           ),
-        ),
-      );
+        );
 }
 
 /// A centred, scrollable body for an empty or error card.

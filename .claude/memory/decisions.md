@@ -301,3 +301,6 @@ Only things the user has confirmed. Newest first. Format: date — decision — 
 - 2026-12-04 — Fees when a category leaves them empty (user): late period with no late fee = normal entry fee;
   only the entry fee has a late version (tyre/fuel never); any other empty fee = 0 (MECO). No late-fee date =
   normal entry fee.
+- 2026-12-08 — Motion: light, purposeful animation only (transitions, press feedback, skeletons, once-only list
+  entrance, message feedback), all <300 ms, respects reduce-motion, no new deps or animation assets. Don't
+  change `assets/jsons/Speedometer.json` for now (user).

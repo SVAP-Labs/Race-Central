@@ -9,6 +9,7 @@ import 'auth/firebase_auth/auth_util.dart';
 
 import '/backend/supabase/supabase.dart';
 import 'backend/firebase/firebase_config.dart';
+import 'flutter_flow/app_motion.dart';
 import 'flutter_flow/flutter_flow_util.dart';
 
 void main() async {
@@ -111,6 +112,7 @@ class _MyAppState extends State<MyApp> {
       supportedLocales: const [Locale('en', '')],
       theme: ThemeData(
         brightness: Brightness.light,
+        pageTransitionsTheme: appPageTransitionsTheme,
         scrollbarTheme: ScrollbarThemeData(
           thumbColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.dragged)) {

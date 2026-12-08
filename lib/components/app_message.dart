@@ -1,3 +1,4 @@
+import '/flutter_flow/app_motion.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'package:flutter/material.dart';
 
@@ -55,6 +56,13 @@ class _AppMessageBody extends StatelessWidget {
   final String message;
   final AppMessageType type;
 
+  /// Success icon pops, error icon shakes (once); info stays still.
+  Widget _animatedIcon(BuildContext context, Widget icon) => switch (type) {
+        AppMessageType.success => icon.successPop(context),
+        AppMessageType.error => icon.errorShake(context),
+        AppMessageType.info => icon,
+      };
+
   @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
@@ -67,7 +75,7 @@ class _AppMessageBody extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
       child: Row(
         children: [
-          Icon(_icon(type), color: accent, size: 24.0),
+          _animatedIcon(context, Icon(_icon(type), color: accent, size: 24.0)),
           const SizedBox(width: 12.0),
           Expanded(
             child: Text(

@@ -1,5 +1,6 @@
 import '/backend/supabase/supabase.dart';
 import '/components/app_empty_state.dart';
+import '/flutter_flow/app_motion.dart';
 import '/components/app_message.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -785,7 +786,8 @@ class _RaceResultsWidgetState extends State<RaceResultsWidget> {
                                           team: '-',
                                           compNo: listofDriverItem.entryNumber
                                               ?.toString(),
-                                        );
+                                        ).listEntrance(
+                                            context, listofDriverIndex);
                                       },
                                     );
                                   },

@@ -1,0 +1,15 @@
+---
+name: form-feedback-wiring
+description: Where save ticks / shake targets are wired per form (vehicle, driver, IAME, JK, sealing) and the gotchas found doing it
+metadata:
+  type: project
+---
+
+- 2026-12-09 (form feedback) Vehicle forms: ticks/shake keys are State fields (`_scrutinyTick`, `_draftTick`, `_<ctrl>ShakeKey`, `_signatureShakeKey`), `_revealSubmitProblems()` re-runs the model validators via `vehicleTextFieldFails` + `revealFailingVehicleFields` (vehicle_scrutiny_helpers.dart); called unawaited AFTER the awaited "Missing details" dialog (shake under a modal barrier is invisible). Pins: test/unit/pages/vehicle_scrutiny_form_feedback_test.dart.
+- 2026-12-09 (form feedback) Driver scrutiny forms: `_draftTick`/`_approvalsTick` (AppSuccessTick) shown right after the success message, before `_reloadRows()`; refusal reveals run AFTER the awaited "Details missing"/duplicate dialogs (shake behind a modal barrier is invisible), signature refusal reveals inline. `duplicateGearSerialIndexes` (driver_scrutiny_helpers) finds `"<serial>" matches` in the scrutineer duplicate message. 2W driver fields have NO validators (validate() never fails) → no Submit shake there. Pins: test/unit/pages/driver_scrutiny_form_feedback_test.dart.
+- 2026-12-09 Wrapping widgets in big FF files: Python wrapper by line number + string-aware paren matcher (`AppShakeTarget(key: k, child: EXPR)`), bottom-up so line numbers stay valid; binary read/write keeps CRLF.
+- 2026-12-09 (form feedback) IAME: keys/`saveTick` + `IameValidatedField` lists (basicInfo/address/entrant/paymentFields) + `revealIameInvalidFields` in iame_registration_model.dart; payment order rule `iameFirstMissingPaymentInput` (iame_form_helpers). Only p6 Save ticks. Pins: test/unit/pages/iame_form_feedback_test.dart.
+- 2026-12-09 (form feedback) Sealing/tyres: karting_sealing has 7 section ticks (State fields); engine seal reveals via `engine_seal_helpers.dart` (`engineSealMissingItems`); tyre Assign keys per entry via `Expando`. Pins: test/unit/pages/sealing_tyre_form_feedback_test.dart. Source pins: `\bSnackBar\(` (hideCurrentSnackBar matches plain `SnackBar(`).
+- 2026-12-09 (form feedback) JK (`j_k_registration_widget.dart`, CRLF): tick + 27 shake keys are State fields; only Insurance Save ticks. Pure helpers `jk_pages/jk_form_feedback.dart` (jkTextFieldFails, failingJkShakeTargets, revealFailingJkFields, jkTouringMakeMissing). formKey2 (numbers) has no validators, validate() never fails on a field. Pins: test/unit/pages/jk_form_feedback_test.dart.
+- 2026-12-09 `revealFirstProblem` inside a PageView page scrolls only the page's own scroll view; the PageView offset stays (pinned in jk_form_feedback_test).
+- 2026-12-09 (form feedback) MECO: `saveTick` + 25 shake keys + `validatedFields(page)`/`failingFieldTargets(ctx, page)` in meco_registration_model.dart; fee/number targets in `meco_pages/meco_form_feedback.dart` (mecoEntryFeeMissing, mecoTyreFeeMissing). Only p6 Save ticks; M9 free fee never reaches a reveal (refusals sit behind `free == null` gates). Pins: test/unit/pages/meco_form_feedback_test.dart.

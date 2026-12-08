@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-09 — Form feedback: save tick, shake + scroll, messages (committed by user 2070f0b)
+- User-approved 2026-12-08 (decisions.md). Shared: `lib/flutter_flow/app_form_feedback.dart` (AppSuccessTick,
+  AppShakeTarget, revealFirstProblem/revealProblems) + FFButtonWidget `successTick:` (ui-designer).
+- Wired (flutter-dev, per group): 3 driver + 5 vehicle scrutiny forms (Save Draft / Save Approvals / Save
+  Scrutiny Check ticks; signature + Submit refusals reveal); karting_sealing 7 section ticks; create_karting,
+  engine_seal, tyre lots refusals + lot-save tick; MECO p6 Save, IAME p6 Save, JK Insurance Save ticks + every
+  refusal in the reps' briefs. System errors (missing id, save failed) stay message-only. Submit/Save & Next
+  never tick. Step A: 13 literal SnackBars → showAppMessage, same text + duration (karting sealing, create
+  karting, scrutineer landing, both edit-profile pages). showUploadMessage / upload_data.dart untouched.
+- Helpers: meco_form_feedback.dart, jk_form_feedback.dart, iame_form_helpers (IamePaymentInput), vehicle/driver
+  scrutiny helpers, engine_seal_helpers.dart. Orchestrator: `if (mounted)` before Submit reveals in 5 vehicle forms.
+- Verdicts: scrutineer OK with notes (scrutiny + sealing), MECO OK, IAME OK, JK OK; QA PASS with notes.
+  analyze 0/39/6, 892 tests (QA added app_shake_target_layout_test: no layout shift, PageView never scrolled).
+- Notes/follow-ups: touring Submit message says 'Choose FMSCI Homologation Number' but checks Make/Model
+  (pre-existing, user to decide); some silent refusals now shake without a message (MECO tyre mode null,
+  create_karting event/round/year/category); showAppMessage replaces instead of queues; JK/vehicle field-fail
+  helpers could be shared later. User tests on the test event (web + APK).
+
 ## 2026-12-08 — Light motion system (uncommitted; ui-designer, QA PASS with notes)
 - User-approved 2026-12-08: light, purposeful motion only (no heavy animation, no new deps/assets;
   Speedometer.json untouched). Tokens + helpers in new `lib/flutter_flow/app_motion.dart` (120/200/280 ms,

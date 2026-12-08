@@ -59,3 +59,9 @@ Recurring problems seen in reviews; check for them on every similar change.
 - Source-check tests: a NEGATIVE `contains('...exact indentation...')` passes whatever the formatting (vacuous). Use whitespace-tolerant RegExp and prove it matches `git show HEAD:<file>` (MECO M14, 2026-12-05).
 - Cached row future + `_refresh` after save: a failed re-read (`querySingleRow` -> []) makes `status` null -> form locked (`registrationFormLocked(null)` true) with no message, and no Save to retry (MECO 2026-12-05).
 - Known leftover (2026-11-29): JK vehicle forms keep `scrutinyOKValue ??= row!.passed!` (crash if passed NULL; kart form fixed).
+
+## Wrap-only / feedback passes (2026-12-09)
+- Prove "wrap-only": `git diff -w -U0 A B -- lib | grep '^-'` then filter out bare `)`/wrapped-widget openers and old SnackBar styling lines; anything left is a real change.
+- GlobalKey dupes: `grep -oE "AppShakeTarget\(\s*key: [_a-zA-Z.()]+"` per file | `uniq -d`; per-item keys (tyre lots) use an Expando keyed by the row object.
+- Check AppShakeTarget's direct child is never Expanded/Flexible/Positioned/Spacer (`grep -A2 "AppShakeTarget("`).
+- Reveal after `await showDialog` without mounted guard is OK: revealFirstProblem checks `ctx.mounted`, helpers read only model fields.

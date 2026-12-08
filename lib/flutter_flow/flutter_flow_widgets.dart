@@ -1,3 +1,4 @@
+import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/app_motion.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/material.dart';
@@ -61,7 +62,12 @@ class FFButtonWidget extends StatefulWidget {
     required this.options,
     this.showLoadingIndicator = true,
     this.focusNode,
+    this.successTick,
   });
+
+  /// Optional: while [AppSuccessTick.showing] the label is replaced by a check
+  /// (same size, button stays tappable). Null = button unchanged.
+  final AppSuccessTick? successTick;
 
   final String text;
   final Widget? icon;
@@ -89,10 +95,25 @@ class _FFButtonWidgetState extends State<FFButtonWidget> {
   void initState() {
     super.initState();
     _internalFocusNode = FocusNode();
+    widget.successTick?.addListener(_onTick);
+  }
+
+  void _onTick() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(FFButtonWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.successTick != widget.successTick) {
+      oldWidget.successTick?.removeListener(_onTick);
+      widget.successTick?.addListener(_onTick);
+    }
   }
 
   @override
   void dispose() {
+    widget.successTick?.removeListener(_onTick);
     _internalFocusNode.dispose();
     super.dispose();
   }
@@ -153,6 +174,20 @@ class _FFButtonWidgetState extends State<FFButtonWidget> {
             maxLines: maxLines,
             overflow: TextOverflow.ellipsis,
           );
+
+    if (!loading && (widget.successTick?.showing ?? false)) {
+      // Keep the label in the tree (invisible) so the button keeps its size.
+      final color = widget.options.textStyle?.color ?? Colors.white;
+      final size = (widget.options.textStyle?.fontSize ?? 16) * 1.3;
+      textWidget = Stack(
+        alignment: Alignment.center,
+        children: [
+          Opacity(opacity: 0, child: textWidget),
+          Icon(Icons.check_rounded, color: color, size: size)
+              .successPop(context),
+        ],
+      );
+    }
 
     final onPressed = widget.onPressed != null
         ? (widget.showLoadingIndicator

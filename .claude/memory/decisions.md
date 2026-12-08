@@ -304,3 +304,9 @@ Only things the user has confirmed. Newest first. Format: date — decision — 
 - 2026-12-08 — Motion: light, purposeful animation only (transitions, press feedback, skeletons, once-only list
   entrance, message feedback), all <300 ms, respects reduce-motion, no new deps or animation assets. Don't
   change `assets/jsons/Speedometer.json` for now (user).
+- 2026-12-08 — Form feedback (user): (A) remaining raw SnackBars → showAppMessage (same text/timing);
+  (B) Save button shows a ~1 s success tick after a successful save where the user stays on the page (never
+  delays save/navigation, re-tap allowed); (C) on a refused save the problem field/section shakes AND the page
+  scrolls to the first problem (user approved the scroll). Validation rules, messages, saved data and
+  navigation unchanged; reduce-motion respected. Rolled out per group: driver scrutiny, vehicle scrutiny,
+  sealing, registration (MECO, IAME, JK).

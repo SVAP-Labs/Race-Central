@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '/components/app_empty_state.dart';
 import '/components/app_message.dart';
 import '/components/status_chip.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/pages/user_pages/scrutiny_form_helpers.dart'
@@ -49,10 +50,12 @@ Widget _filledButton(
   required String text,
   required IconData icon,
   required VoidCallback? onPressed,
+  AppSuccessTick? successTick,
 }) {
   final theme = FlutterFlowTheme.of(context);
   return FFButtonWidget(
     onPressed: onPressed,
+    successTick: successTick,
     text: text,
     icon: Icon(icon, size: 20.0),
     options: FFButtonOptions(
@@ -175,6 +178,9 @@ class _TyreRegisterTabState extends State<TyreRegisterTab>
   String? _error;
   bool _saving = false;
 
+  /// "Save lot" tick, shown with [kTyreLotSavedMessage].
+  final _saveTick = AppSuccessTick();
+
   TyreLotsStore get _store => widget.store;
 
   @override
@@ -182,6 +188,7 @@ class _TyreRegisterTabState extends State<TyreRegisterTab>
 
   @override
   void dispose() {
+    _saveTick.dispose();
     _lotNoCtrl.dispose();
     _scanCtrl.dispose();
     _scanFocus.dispose();
@@ -319,6 +326,7 @@ class _TyreRegisterTabState extends State<TyreRegisterTab>
     if (err == null) {
       showAppMessage(context, kTyreLotSavedMessage,
           type: AppMessageType.success);
+      _saveTick.show();
     } else {
       showAppMessage(context, err);
     }
@@ -534,6 +542,7 @@ class _TyreRegisterTabState extends State<TyreRegisterTab>
               text: _saving ? 'Saving…' : 'Save lot',
               icon: Icons.save_rounded,
               onPressed: _saving || !draftLotReady(_batches) ? null : _save,
+              successTick: _saveTick,
             ),
           ),
           const SizedBox(width: 10.0),
@@ -566,6 +575,13 @@ class _TyreAssignTabState extends State<TyreAssignTab>
   final _searchCtrl = TextEditingController();
   bool _busy = false;
 
+  /// Comp-no badge of each entry row, shaken on [kTyreNoCompNoMessage]. Keyed
+  /// by the entry object so a reloaded list gets fresh keys.
+  final _compNoKeys = Expando<GlobalKey<AppShakeTargetState>>();
+
+  GlobalKey<AppShakeTargetState> _compNoKey(TyreEntry entry) =>
+      _compNoKeys[entry] ??= GlobalKey<AppShakeTargetState>();
+
   TyreLotsStore get _store => widget.store;
 
   @override
@@ -593,6 +609,7 @@ class _TyreAssignTabState extends State<TyreAssignTab>
   Future<void> _openPicker(TyreEntry entry) async {
     if (entry.compNo.isEmpty) {
       showAppMessage(context, kTyreNoCompNoMessage);
+      revealFirstProblem(_compNoKey(entry));
       return;
     }
     final theme = FlutterFlowTheme.of(context);
@@ -739,19 +756,23 @@ class _TyreAssignTabState extends State<TyreAssignTab>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            constraints: const BoxConstraints(minWidth: 52.0),
-            padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-            decoration: BoxDecoration(
-              color: theme.primary,
-              borderRadius: BorderRadius.circular(8.0),
-            ),
-            child: Text(
-              entry.compNo.isEmpty ? kTyreDash : '#${entry.compNo}',
-              textAlign: TextAlign.center,
-              style: theme.titleSmall.override(
-                color: theme.primaryText,
-                letterSpacing: 0.0,
+          AppShakeTarget(
+            key: _compNoKey(entry),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 52.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
+              decoration: BoxDecoration(
+                color: theme.primary,
+                borderRadius: BorderRadius.circular(8.0),
+              ),
+              child: Text(
+                entry.compNo.isEmpty ? kTyreDash : '#${entry.compNo}',
+                textAlign: TextAlign.center,
+                style: theme.titleSmall.override(
+                  color: theme.primaryText,
+                  letterSpacing: 0.0,
+                ),
               ),
             ),
           ),
@@ -890,6 +911,9 @@ class _TyreCheckTabState extends State<TyreCheckTab>
   final List<TyreScanFeedback> _results = [];
   String? _category;
 
+  /// Scan box (field + camera), shaken when [_blockReason] refuses a scan.
+  final _scanBoxKey = GlobalKey<AppShakeTargetState>();
+
   TyreLotsStore get _store => widget.store;
 
   @override
@@ -958,6 +982,7 @@ class _TyreCheckTabState extends State<TyreCheckTab>
     if (code.isNotEmpty) {
       if (blocked != null) {
         showAppMessage(context, blocked);
+        revealFirstProblem(_scanBoxKey);
       } else {
         _check(code);
       }
@@ -969,6 +994,7 @@ class _TyreCheckTabState extends State<TyreCheckTab>
     final blocked = _blockReason;
     if (blocked != null) {
       showAppMessage(context, blocked);
+      revealFirstProblem(_scanBoxKey);
       return;
     }
     await showTyreScanDialog(
@@ -1075,28 +1101,31 @@ class _TyreCheckTabState extends State<TyreCheckTab>
             const SizedBox(height: 10.0),
             _targetSummary(theme),
             const SizedBox(height: 12.0),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _scanCtrl,
-                    focusNode: _scanFocus,
-                    // Blocked until the comp no (and, when it exists in
-                    // several categories, the category) is chosen.
-                    enabled: blocked == null,
-                    inputFormatters: _noNewlines,
-                    onSubmitted: _onScan,
-                    style: theme.bodyMedium.override(letterSpacing: 0.0),
-                    decoration: tyreInputDecoration(
-                      theme,
-                      label: blocked ?? 'Scan tyre (gun) or type + Enter',
-                      icon: Icons.qr_code_rounded,
+            AppShakeTarget(
+              key: _scanBoxKey,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _scanCtrl,
+                      focusNode: _scanFocus,
+                      // Blocked until the comp no (and, when it exists in
+                      // several categories, the category) is chosen.
+                      enabled: blocked == null,
+                      inputFormatters: _noNewlines,
+                      onSubmitted: _onScan,
+                      style: theme.bodyMedium.override(letterSpacing: 0.0),
+                      decoration: tyreInputDecoration(
+                        theme,
+                        label: blocked ?? 'Scan tyre (gun) or type + Enter',
+                        icon: Icons.qr_code_rounded,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10.0),
-                _cameraButton(context, blocked == null ? _openCamera : null),
-              ],
+                  const SizedBox(width: 10.0),
+                  _cameraButton(context, blocked == null ? _openCamera : null),
+                ],
+              ),
             ),
             if (_results.isNotEmpty) ...[
               const SizedBox(height: 12.0),

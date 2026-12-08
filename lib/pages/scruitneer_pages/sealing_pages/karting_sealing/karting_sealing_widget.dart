@@ -1,4 +1,6 @@
 import '/backend/supabase/supabase.dart';
+import '/components/app_message.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_radio_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -42,6 +44,15 @@ class _KartingSealingWidgetState extends State<KartingSealingWidget>
   late KartingSealingModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
+
+  // Save-button ticks, one per section (shown with the 'Saved ...' message).
+  final _crankCaseSaveTick = AppSuccessTick();
+  final _balanceShaftSaveTick = AppSuccessTick();
+  final _crankShaftSaveTick = AppSuccessTick();
+  final _pistonSaveTick = AppSuccessTick();
+  final _cylinderSaveTick = AppSuccessTick();
+  final _inletSaveTick = AppSuccessTick();
+  final _squishGapSaveTick = AppSuccessTick();
 
   @override
   void initState() {
@@ -183,6 +194,13 @@ class _KartingSealingWidgetState extends State<KartingSealingWidget>
 
   @override
   void dispose() {
+    _crankCaseSaveTick.dispose();
+    _balanceShaftSaveTick.dispose();
+    _crankShaftSaveTick.dispose();
+    _pistonSaveTick.dispose();
+    _cylinderSaveTick.dispose();
+    _inletSaveTick.dispose();
+    _squishGapSaveTick.dispose();
     _model.dispose();
 
     super.dispose();
@@ -2590,34 +2608,20 @@ class _KartingSealingWidgetState extends State<KartingSealingWidget>
                                                                 );
                                                               }
 
-                                                              ScaffoldMessenger
-                                                                      .of(context)
-                                                                  .showSnackBar(
-                                                                SnackBar(
-                                                                  content: Text(
-                                                                    'Saved Crank Case Checks',
-                                                                    style:
-                                                                        TextStyle(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .primaryText,
-                                                                    ),
-                                                                  ),
-                                                                  duration: Duration(
-                                                                      milliseconds:
-                                                                          3900),
-                                                                  backgroundColor:
-                                                                      FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .warning,
-                                                                ),
+                                                              showAppMessage(
+                                                                context,
+                                                                'Saved Crank Case Checks',
+                                                                type: AppMessageType.success,
+                                                                duration: Duration(milliseconds: 3900),
                                                               );
+                                                              _crankCaseSaveTick.show();
                                                               safeSetState(
                                                                   () {});
 
                                                               safeSetState(
                                                                   () {});
                                                             },
+                                                            successTick: _crankCaseSaveTick,
                                                             text:
                                                                 'Save Crank Case',
                                                             options:
@@ -3899,34 +3903,20 @@ class _KartingSealingWidgetState extends State<KartingSealingWidget>
                                                                 );
                                                               }
 
-                                                              ScaffoldMessenger
-                                                                      .of(context)
-                                                                  .showSnackBar(
-                                                                SnackBar(
-                                                                  content: Text(
-                                                                    'Saved Balance Shaft Checks',
-                                                                    style:
-                                                                        TextStyle(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .primaryText,
-                                                                    ),
-                                                                  ),
-                                                                  duration: Duration(
-                                                                      milliseconds:
-                                                                          3900),
-                                                                  backgroundColor:
-                                                                      FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .warning,
-                                                                ),
+                                                              showAppMessage(
+                                                                context,
+                                                                'Saved Balance Shaft Checks',
+                                                                type: AppMessageType.success,
+                                                                duration: Duration(milliseconds: 3900),
                                                               );
+                                                              _balanceShaftSaveTick.show();
                                                               safeSetState(
                                                                   () {});
 
                                                               safeSetState(
                                                                   () {});
                                                             },
+                                                            successTick: _balanceShaftSaveTick,
                                                             text:
                                                                 'Save Balance Shaft',
                                                             options:
@@ -5537,34 +5527,20 @@ class _KartingSealingWidgetState extends State<KartingSealingWidget>
                                                                 );
                                                               }
 
-                                                              ScaffoldMessenger
-                                                                      .of(context)
-                                                                  .showSnackBar(
-                                                                SnackBar(
-                                                                  content: Text(
-                                                                    'Saved Crank Shaft Checks',
-                                                                    style:
-                                                                        TextStyle(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .primaryText,
-                                                                    ),
-                                                                  ),
-                                                                  duration: Duration(
-                                                                      milliseconds:
-                                                                          3900),
-                                                                  backgroundColor:
-                                                                      FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .warning,
-                                                                ),
+                                                              showAppMessage(
+                                                                context,
+                                                                'Saved Crank Shaft Checks',
+                                                                type: AppMessageType.success,
+                                                                duration: Duration(milliseconds: 3900),
                                                               );
+                                                              _crankShaftSaveTick.show();
                                                               safeSetState(
                                                                   () {});
 
                                                               safeSetState(
                                                                   () {});
                                                             },
+                                                            successTick: _crankShaftSaveTick,
                                                             text:
                                                                 'Save Crank Shaft ',
                                                             options:
@@ -7450,34 +7426,20 @@ class _KartingSealingWidgetState extends State<KartingSealingWidget>
                                                                 );
                                                               }
 
-                                                              ScaffoldMessenger
-                                                                      .of(context)
-                                                                  .showSnackBar(
-                                                                SnackBar(
-                                                                  content: Text(
-                                                                    'Saved Piston Checks',
-                                                                    style:
-                                                                        TextStyle(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .primaryText,
-                                                                    ),
-                                                                  ),
-                                                                  duration: Duration(
-                                                                      milliseconds:
-                                                                          3900),
-                                                                  backgroundColor:
-                                                                      FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .warning,
-                                                                ),
+                                                              showAppMessage(
+                                                                context,
+                                                                'Saved Piston Checks',
+                                                                type: AppMessageType.success,
+                                                                duration: Duration(milliseconds: 3900),
                                                               );
+                                                              _pistonSaveTick.show();
                                                               safeSetState(
                                                                   () {});
 
                                                               safeSetState(
                                                                   () {});
                                                             },
+                                                            successTick: _pistonSaveTick,
                                                             text:
                                                                 'Save Piston ',
                                                             options:
@@ -10999,34 +10961,20 @@ class _KartingSealingWidgetState extends State<KartingSealingWidget>
                                                                 );
                                                               }
 
-                                                              ScaffoldMessenger
-                                                                      .of(context)
-                                                                  .showSnackBar(
-                                                                SnackBar(
-                                                                  content: Text(
-                                                                    'Saved Cylinder Checks',
-                                                                    style:
-                                                                        TextStyle(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .primaryText,
-                                                                    ),
-                                                                  ),
-                                                                  duration: Duration(
-                                                                      milliseconds:
-                                                                          3900),
-                                                                  backgroundColor:
-                                                                      FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .warning,
-                                                                ),
+                                                              showAppMessage(
+                                                                context,
+                                                                'Saved Cylinder Checks',
+                                                                type: AppMessageType.success,
+                                                                duration: Duration(milliseconds: 3900),
                                                               );
+                                                              _cylinderSaveTick.show();
                                                               safeSetState(
                                                                   () {});
 
                                                               safeSetState(
                                                                   () {});
                                                             },
+                                                            successTick: _cylinderSaveTick,
                                                             text:
                                                                 'Save Cylinder ',
                                                             options:
@@ -12382,32 +12330,18 @@ class _KartingSealingWidgetState extends State<KartingSealingWidget>
                                                                 );
                                                               }
 
-                                                              ScaffoldMessenger
-                                                                      .of(context)
-                                                                  .showSnackBar(
-                                                                SnackBar(
-                                                                  content: Text(
-                                                                    'Saved Inlet Checks',
-                                                                    style:
-                                                                        TextStyle(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .primaryText,
-                                                                    ),
-                                                                  ),
-                                                                  duration: Duration(
-                                                                      milliseconds:
-                                                                          3900),
-                                                                  backgroundColor:
-                                                                      FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .warning,
-                                                                ),
+                                                              showAppMessage(
+                                                                context,
+                                                                'Saved Inlet Checks',
+                                                                type: AppMessageType.success,
+                                                                duration: Duration(milliseconds: 3900),
                                                               );
+                                                              _inletSaveTick.show();
 
                                                               safeSetState(
                                                                   () {});
                                                             },
+                                                            successTick: _inletSaveTick,
                                                             text:
                                                                 'Save Inlet System',
                                                             options:
@@ -13587,32 +13521,18 @@ class _KartingSealingWidgetState extends State<KartingSealingWidget>
                                                                 );
                                                               }
 
-                                                              ScaffoldMessenger
-                                                                      .of(context)
-                                                                  .showSnackBar(
-                                                                SnackBar(
-                                                                  content: Text(
-                                                                    'Saved Squish Cap Checks',
-                                                                    style:
-                                                                        TextStyle(
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .primaryText,
-                                                                    ),
-                                                                  ),
-                                                                  duration: Duration(
-                                                                      milliseconds:
-                                                                          3900),
-                                                                  backgroundColor:
-                                                                      FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .warning,
-                                                                ),
+                                                              showAppMessage(
+                                                                context,
+                                                                'Saved Squish Cap Checks',
+                                                                type: AppMessageType.success,
+                                                                duration: Duration(milliseconds: 3900),
                                                               );
+                                                              _squishGapSaveTick.show();
 
                                                               safeSetState(
                                                                   () {});
                                                             },
+                                                            successTick: _squishGapSaveTick,
                                                             text:
                                                                 'Save Squish Gap',
                                                             options:

@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '/flutter_flow/app_form_feedback.dart';
 import '/pages/user_pages/scrutiny_form_helpers.dart';
 
 // Generic scrutiny-form helpers now live in scrutiny_form_helpers.dart
@@ -137,3 +138,41 @@ Widget vehicleSignatureError(
   StackTrace? stackTrace,
 ) =>
     scrutinySignatureError(context, error, stackTrace);
+
+/// One refused-Submit target: its shake key and whether it fails right now
+/// (form feedback, 2026-12-08).
+typedef VehicleShakeField = (GlobalKey<AppShakeTargetState>, bool);
+
+/// Whether a text field's validator rejects the field's current text — the
+/// same check `Form.validate()` runs (a null validator never fails).
+bool vehicleTextFieldFails(
+  BuildContext context,
+  String? Function(BuildContext, String?)? validator,
+  TextEditingController? controller,
+) =>
+    validator != null && validator(context, controller?.text) != null;
+
+/// The failing targets of [fields], in the given (form) order. Targets that
+/// are not built ([isBuilt] false; default: no context) are skipped, so the
+/// first one returned is one that can be scrolled to.
+List<GlobalKey<AppShakeTargetState>> failingVehicleShakeTargets(
+  List<VehicleShakeField> fields, {
+  bool Function(GlobalKey<AppShakeTargetState> key)? isBuilt,
+}) {
+  final built = isBuilt ?? (key) => key.currentContext != null;
+  return [
+    for (final (key, fails) in fields)
+      if (fails && built(key)) key,
+  ];
+}
+
+/// Refused Submit: scrolls to the first failing field of [fields] (form
+/// order) and shakes every failing one. No-op when none fails. Never changes
+/// validation, messages or data.
+Future<void> revealFailingVehicleFields(List<VehicleShakeField> fields) {
+  final failing = failingVehicleShakeTargets(fields);
+  if (failing.isEmpty) {
+    return Future.value();
+  }
+  return revealFirstProblem(failing.first, alsoShake: failing.skip(1));
+}

@@ -7,6 +7,7 @@ import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/pages/scruitneer_pages/sealing_pages/components/signature_component/signature_component_widget.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
@@ -56,6 +57,42 @@ class _TouringVehicleScrutinyWidgetState
   late TouringVehicleScrutinyModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
+
+  // Form feedback (2026-12-08): save ticks and refused-save shake targets.
+  final _scrutinyTick = AppSuccessTick();
+  final _draftTick = AppSuccessTick();
+  final _cCNumberShakeKey = GlobalKey<AppShakeTargetState>();
+  final _cubicCapacityShakeKey = GlobalKey<AppShakeTargetState>();
+  final _engineNumberShakeKey = GlobalKey<AppShakeTargetState>();
+  final _makeModelShakeKey = GlobalKey<AppShakeTargetState>();
+  final _seatStandardShakeKey = GlobalKey<AppShakeTargetState>();
+  final _seatbeltStandardShakeKey = GlobalKey<AppShakeTargetState>();
+  final _signatureShakeKey = GlobalKey<AppShakeTargetState>();
+
+  /// Refused Submit: scroll to + shake the first missing detail (form
+  /// order). Same checks as the Submit handler; changes nothing.
+  void _revealSubmitProblems() {
+    revealFailingVehicleFields([
+      (
+        _cCNumberShakeKey,
+        vehicleTextFieldFails(context, _model.cCNumberTextControllerValidator,
+            _model.cCNumberTextController),
+      ),
+      (
+        _cubicCapacityShakeKey,
+        vehicleTextFieldFails(context, _model.cubicCapacityTextControllerValidator,
+            _model.cubicCapacityTextController),
+      ),
+      (
+        _engineNumberShakeKey,
+        vehicleTextFieldFails(context, _model.engineNumberTextControllerValidator,
+            _model.engineNumberTextController),
+      ),
+      (_makeModelShakeKey, _model.makeModelValue == null),
+      (_seatStandardShakeKey, _model.seatStandardValue == null),
+      (_seatbeltStandardShakeKey, _model.seatbeltStandardValue == null),
+    ]);
+  }
 
   /// Both ids are set, so the form may load and save (PG 8b / V1).
   /// `eqOrNull('id', null)` drops the filter: never query or update without.
@@ -169,6 +206,8 @@ class _TouringVehicleScrutinyWidgetState
 
   @override
   void dispose() {
+    _scrutinyTick.dispose();
+    _draftTick.dispose();
     _model.dispose();
 
     super.dispose();
@@ -762,7 +801,7 @@ class _TouringVehicleScrutinyWidgetState
                                                                   ),
                                                             ),
                                                           ),
-                                                          FlutterFlowDropDown<
+                                                          AppShakeTarget(key: _makeModelShakeKey, child: FlutterFlowDropDown<
                                                               String>(
                                                             controller: _model
                                                                     .makeModelValueController ??=
@@ -830,7 +869,7 @@ class _TouringVehicleScrutinyWidgetState
                                                             isSearchable: false,
                                                             isMultiSelect:
                                                                 false,
-                                                          ),
+                                                          )),
                                                         ],
                                                       ),
                                                       if (valueOrDefault<bool>(
@@ -1048,7 +1087,7 @@ class _TouringVehicleScrutinyWidgetState
                                                         ),
                                                   ),
                                                 ),
-                                                TextFormField(
+                                                AppShakeTarget(key: _cCNumberShakeKey, child: TextFormField(
                                                   onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
@@ -1163,7 +1202,7 @@ class _TouringVehicleScrutinyWidgetState
                                                         );
                                                       }),
                                                   ],
-                                                ),
+                                                )),
                                               ],
                                             ),
                                             Padding(
@@ -1224,7 +1263,7 @@ class _TouringVehicleScrutinyWidgetState
                                                         ),
                                                       ),
                                                       Expanded(
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _cubicCapacityShakeKey, child: TextFormField(
                                                           readOnly: driverLocked,
                                                           controller: _model
                                                                   .cubicCapacityTextController ??=
@@ -1371,7 +1410,7 @@ class _TouringVehicleScrutinyWidgetState
                                                               .cubicCapacityTextControllerValidator
                                                               .asValidator(
                                                                   context),
-                                                        ),
+                                                        )),
                                                       ),
                                                     ].divide(
                                                         SizedBox(width: 5.0)),
@@ -1859,7 +1898,7 @@ class _TouringVehicleScrutinyWidgetState
                                                         ),
                                                   ),
                                                 ),
-                                                TextFormField(
+                                                AppShakeTarget(key: _engineNumberShakeKey, child: TextFormField(
                                                   onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
@@ -1974,7 +2013,7 @@ class _TouringVehicleScrutinyWidgetState
                                                         );
                                                       }),
                                                   ],
-                                                ),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -2749,7 +2788,7 @@ class _TouringVehicleScrutinyWidgetState
                                                       ),
                                                 ),
                                               ),
-                                              FlutterFlowDropDown<String>(
+                                              AppShakeTarget(key: _seatStandardShakeKey, child: FlutterFlowDropDown<String>(
                                                 controller: _model
                                                         .seatStandardValueController ??=
                                                     FormFieldController<String>(
@@ -2811,7 +2850,7 @@ class _TouringVehicleScrutinyWidgetState
                                                 disabled: driverLocked,
                                                 isSearchable: false,
                                                 isMultiSelect: false,
-                                              ),
+                                              )),
                                               TextFormField(
                                                 onChanged: (_) => markEdited(),
                                                 readOnly: driverLocked,
@@ -2956,7 +2995,7 @@ class _TouringVehicleScrutinyWidgetState
                                                       ),
                                                 ),
                                               ),
-                                              FlutterFlowDropDown<String>(
+                                              AppShakeTarget(key: _seatbeltStandardShakeKey, child: FlutterFlowDropDown<String>(
                                                 controller: _model
                                                         .seatbeltStandardValueController ??=
                                                     FormFieldController<String>(
@@ -3018,7 +3057,7 @@ class _TouringVehicleScrutinyWidgetState
                                                 disabled: driverLocked,
                                                 isSearchable: false,
                                                 isMultiSelect: false,
-                                              ),
+                                              )),
                                               TextFormField(
                                                 onChanged: (_) => markEdited(),
                                                 readOnly: driverLocked,
@@ -6121,7 +6160,7 @@ class _TouringVehicleScrutinyWidgetState
                                           ),
                                     ),
                                   ),
-                                  InkWell(
+                                  AppShakeTarget(key: _signatureShakeKey, child: InkWell(
                                     splashColor: Colors.transparent,
                                     focusColor: Colors.transparent,
                                     hoverColor: Colors.transparent,
@@ -6238,7 +6277,7 @@ class _TouringVehicleScrutinyWidgetState
                                         },
                                       ),
                                     ),
-                                  ),
+                                  )),
                                   Divider(
                                     height: 1.0,
                                     thickness: 1.0,
@@ -6308,6 +6347,7 @@ class _TouringVehicleScrutinyWidgetState
                                 padding: EdgeInsetsDirectional.fromSTEB(
                                     16.0, 0.0, 16.0, 0.0),
                                 child: FFButtonWidget(
+                                  successTick: _scrutinyTick,
                                   onPressed: () async {
                                     if (!_beginSave(context)) {
                                       return;
@@ -6320,6 +6360,7 @@ class _TouringVehicleScrutinyWidgetState
                                     )) {
                                       _saving = false;
                                       showAppMessage(context, kScrutineerSignatureRequiredMessage);
+                                      revealFirstProblem(_signatureShakeKey);
                                       return;
                                     }
                                     try {
@@ -6484,6 +6525,7 @@ class _TouringVehicleScrutinyWidgetState
                                     }
                                     showAppMessage(context, 'Scrutiny check saved.',
                                         type: AppMessageType.success);
+                                    _scrutinyTick.show();
                                     _reloadRows();
                                   },
                                   text: 'Save Scrutiny Check',
@@ -6530,6 +6572,7 @@ class _TouringVehicleScrutinyWidgetState
                                       padding: EdgeInsetsDirectional.fromSTEB(
                                           16.0, 0.0, 16.0, 0.0),
                                       child: FFButtonWidget(
+                                        successTick: _draftTick,
                                         onPressed: () async {
                                           if (!_beginSave(context)) {
                                             return;
@@ -6601,6 +6644,7 @@ class _TouringVehicleScrutinyWidgetState
                                           }
                                           showAppMessage(context, 'Draft saved.',
                                               type: AppMessageType.success);
+                                          _draftTick.show();
                                           _reloadRows();
                                         },
                                         text: 'Save Draft',
@@ -6761,6 +6805,7 @@ class _TouringVehicleScrutinyWidgetState
                                               title: 'Missing details',
                                               message: 'Some details are not filled.',
                                             );
+                                            if (mounted) _revealSubmitProblems();
                                           }
 
                                           safeSetState(() {});

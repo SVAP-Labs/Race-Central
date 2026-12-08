@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/schema/enums/enums.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -74,6 +77,44 @@ class _KartDriverScrutinycheckWidgetState
 
   /// Single-flight guard shared by the save buttons (DS1).
   bool _saving = false;
+
+  // Form feedback (2026-12-08): tick on "Save Draft" / "Save Approvals"
+  // success; scroll + shake on refusals (display only, never changes data).
+  final _draftTick = AppSuccessTick();
+  final _approvalsTick = AppSuccessTick();
+  final _helmetSerialKey = GlobalKey<AppShakeTargetState>();
+  final _overallsStandardKey = GlobalKey<AppShakeTargetState>();
+  final _overallsSerialKey = GlobalKey<AppShakeTargetState>();
+  final _glovesStandardKey = GlobalKey<AppShakeTargetState>();
+  final _shoesStandardKey = GlobalKey<AppShakeTargetState>();
+  final _bodyProtStandardKey = GlobalKey<AppShakeTargetState>();
+  final _bodyProtSerialKey = GlobalKey<AppShakeTargetState>();
+  final _driverSignatureKey = GlobalKey<AppShakeTargetState>();
+
+  /// Submit refused: scroll to and shake the first field the Submit checks
+  /// failed on (serial validators re-run on the current text, then the
+  /// standards Submit requires), in form order.
+  void _revealSubmitProblems() {
+    bool fails(String? Function(BuildContext, String?)? validator,
+            TextEditingController? controller) =>
+        validator?.call(context, controller?.text) != null;
+    final problems = <GlobalKey<AppShakeTargetState>, bool>{
+      _helmetSerialKey: fails(_model.helmetSerialNumberTextControllerValidator,
+          _model.helmetSerialNumberTextController),
+      _overallsStandardKey: _model.overallsStandardValue == null,
+      _overallsSerialKey: fails(
+          _model.overallsSerialNumberTextControllerValidator,
+          _model.overallsSerialNumberTextController),
+      _glovesStandardKey: _model.glovesStandardValue == null,
+      _shoesStandardKey: _model.shoesStandardValue == null,
+      _bodyProtStandardKey: _model.bodyProtStandardValue == null,
+      _bodyProtSerialKey: fails(
+          _model.bodyProtSerialNumberTextControllerValidator,
+          _model.bodyProtSerialNumberTextController),
+    };
+    unawaited(revealProblems(problems.keys.toList(),
+        hasProblem: (key) => problems[key]!));
+  }
 
   /// The driver scrutiny row. A reload that comes back empty (network
   /// error) keeps the row shown before instead of the "not found" page.
@@ -183,6 +224,8 @@ class _KartDriverScrutinycheckWidgetState
 
   @override
   void dispose() {
+    _draftTick.dispose();
+    _approvalsTick.dispose();
     _model.dispose();
 
     super.dispose();
@@ -1190,7 +1233,7 @@ class _KartDriverScrutinycheckWidgetState
                               fit: BoxFit.contain,
                             ),
                           ),
-                          Container(
+                          AppShakeTarget(key: _helmetSerialKey, child: Container(
                             width: double.infinity,
                             child: TextFormField(
                               readOnly: driverLocked,
@@ -1289,7 +1332,7 @@ class _KartDriverScrutinycheckWidgetState
                                   .helmetSerialNumberTextControllerValidator
                                   .asValidator(context),
                             ),
-                          ),
+                          )),
                         ].divide(SizedBox(height: 6.0)),
                       ),
                       Column(
@@ -1379,7 +1422,7 @@ class _KartDriverScrutinycheckWidgetState
                               fit: BoxFit.contain,
                             ),
                           ),
-                          FlutterFlowDropDown<String>(
+                          AppShakeTarget(key: _overallsStandardKey, child: FlutterFlowDropDown<String>(
                             controller:
                                 _model.overallsStandardValueController ??=
                                     FormFieldController<String>(
@@ -1422,7 +1465,7 @@ class _KartDriverScrutinycheckWidgetState
                             disabled: driverLocked,
                             isSearchable: false,
                             isMultiSelect: false,
-                          ),
+                          )),
                         ].divide(SizedBox(height: 6.0)),
                       ),
                       Column(
@@ -1465,7 +1508,7 @@ class _KartDriverScrutinycheckWidgetState
                               ),
                             ),
                           ),
-                          Container(
+                          AppShakeTarget(key: _overallsSerialKey, child: Container(
                             width: double.infinity,
                             child: TextFormField(
                               readOnly: driverLocked,
@@ -1564,7 +1607,7 @@ class _KartDriverScrutinycheckWidgetState
                                   .overallsSerialNumberTextControllerValidator
                                   .asValidator(context),
                             ),
-                          ),
+                          )),
                         ].divide(SizedBox(height: 6.0)),
                       ),
                       Column(
@@ -1644,7 +1687,7 @@ class _KartDriverScrutinycheckWidgetState
                                 ),
                             ],
                           ),
-                          FlutterFlowDropDown<String>(
+                          AppShakeTarget(key: _glovesStandardKey, child: FlutterFlowDropDown<String>(
                             controller: _model.glovesStandardValueController ??=
                                 FormFieldController<String>(
                               _model.glovesStandardValue ??=
@@ -1683,7 +1726,7 @@ class _KartDriverScrutinycheckWidgetState
                             disabled: driverLocked,
                             isSearchable: false,
                             isMultiSelect: false,
-                          ),
+                          )),
                         ].divide(SizedBox(height: 6.0)),
                       ),
                       Column(
@@ -1763,7 +1806,7 @@ class _KartDriverScrutinycheckWidgetState
                                 ),
                             ],
                           ),
-                          FlutterFlowDropDown<String>(
+                          AppShakeTarget(key: _shoesStandardKey, child: FlutterFlowDropDown<String>(
                             controller: _model.shoesStandardValueController ??=
                                 FormFieldController<String>(
                               _model.shoesStandardValue ??=
@@ -1802,7 +1845,7 @@ class _KartDriverScrutinycheckWidgetState
                             disabled: driverLocked,
                             isSearchable: false,
                             isMultiSelect: false,
-                          ),
+                          )),
                         ].divide(SizedBox(height: 6.0)),
                       ),
                       Column(
@@ -1893,7 +1936,7 @@ class _KartDriverScrutinycheckWidgetState
                               fit: BoxFit.contain,
                             ),
                           ),
-                          FlutterFlowDropDown<String>(
+                          AppShakeTarget(key: _bodyProtStandardKey, child: FlutterFlowDropDown<String>(
                             controller:
                                 _model.bodyProtStandardValueController ??=
                                     FormFieldController<String>(
@@ -1933,7 +1976,7 @@ class _KartDriverScrutinycheckWidgetState
                             disabled: driverLocked,
                             isSearchable: false,
                             isMultiSelect: false,
-                          ),
+                          )),
                         ].divide(SizedBox(height: 6.0)),
                       ),
                       Column(
@@ -1973,7 +2016,7 @@ class _KartDriverScrutinycheckWidgetState
                               fit: BoxFit.cover,
                             ),
                           ),
-                          Container(
+                          AppShakeTarget(key: _bodyProtSerialKey, child: Container(
                             width: double.infinity,
                             child: TextFormField(
                               readOnly: driverLocked,
@@ -2072,11 +2115,11 @@ class _KartDriverScrutinycheckWidgetState
                                   .bodyProtSerialNumberTextControllerValidator
                                   .asValidator(context),
                             ),
-                          ),
+                          )),
                         ].divide(SizedBox(height: 6.0)),
                       ),
                       if (currentUserDocument?.role == UserRole.Scruitneer)
-                        AuthUserStreamWidget(
+                        AppShakeTarget(key: _driverSignatureKey, child: AuthUserStreamWidget(
                           builder: (context) => Container(
                             width: scrutinyFormWidth(context) * 1.0,
                             height: 250.0,
@@ -2242,7 +2285,7 @@ class _KartDriverScrutinycheckWidgetState
                               ),
                             ),
                           ),
-                        ),
+                        )),
                       if (currentUserDocument?.role == UserRole.Scruitneer)
                         Padding(
                           padding: EdgeInsets.all(4.0),
@@ -3078,9 +3121,11 @@ class _KartDriverScrutinycheckWidgetState
                                           }
                                           showAppMessage(context, kDriverDraftSavedMessage,
                                               type: AppMessageType.success);
+                                          _draftTick.show();
                                           _reloadRows();
                                         },
                                         text: 'Save Draft',
+                                        successTick: _draftTick,
                                         options: FFButtonOptions(
                                           height: 48.0,
                                           padding:
@@ -3209,6 +3254,9 @@ class _KartDriverScrutinycheckWidgetState
                                               title: kDriverDetailsMissingTitle,
                                               message: kDriverDetailsMissingMessage,
                                             );
+                                            if (mounted) {
+                                              _revealSubmitProblems();
+                                            }
                                           }
 
                                           safeSetState(() {});
@@ -3258,6 +3306,7 @@ class _KartDriverScrutinycheckWidgetState
                                       savedSignature: kartDriverScrutinycheckDriverScrutinyRow?.driverSignature,
                                     )) {
                                       showAppMessage(context, kDriverSignatureRequiredMessage);
+                                      unawaited(revealFirstProblem(_driverSignatureKey));
                                       return;
                                     }
                                     if (!_beginSave(context)) {
@@ -3354,9 +3403,11 @@ class _KartDriverScrutinycheckWidgetState
                                     }
                                     showAppMessage(context, kDriverScrutinySavedMessage,
                                         type: AppMessageType.success);
+                                    _approvalsTick.show();
                                     _reloadRows();
                                   },
                                   text: 'Save Approvals',
+                                  successTick: _approvalsTick,
                                   options: FFButtonOptions(
                                     height: 48.0,
                                     padding: EdgeInsetsDirectional.fromSTEB(

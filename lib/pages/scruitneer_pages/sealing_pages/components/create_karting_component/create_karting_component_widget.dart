@@ -2,6 +2,8 @@ import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
 import '/backend/schema/enums/enums.dart';
 import '/backend/supabase/supabase.dart';
+import '/components/app_message.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -27,6 +29,14 @@ class CreateKartingComponentWidget extends StatefulWidget {
 class _CreateKartingComponentWidgetState
     extends State<CreateKartingComponentWidget> {
   late CreateKartingComponentModel _model;
+
+  // Refused "Create New Entry": scroll to + shake the field that stopped it.
+  final _eventShakeKey = GlobalKey<AppShakeTargetState>();
+  final _roundShakeKey = GlobalKey<AppShakeTargetState>();
+  final _yearShakeKey = GlobalKey<AppShakeTargetState>();
+  final _categoryShakeKey = GlobalKey<AppShakeTargetState>();
+  final _teamShakeKey = GlobalKey<AppShakeTargetState>();
+  final _engineNumberShakeKey = GlobalKey<AppShakeTargetState>();
 
   @override
   void setState(VoidCallback callback) {
@@ -160,7 +170,9 @@ class _CreateKartingComponentWidgetState
                                     .fontStyle,
                               ),
                         ),
-                        Container(
+                        AppShakeTarget(
+                          key: _eventShakeKey,
+                          child: Container(
                           width: double.infinity,
                           height: 45.0,
                           decoration: BoxDecoration(
@@ -227,6 +239,7 @@ class _CreateKartingComponentWidgetState
                             isMultiSelect: false,
                           ),
                         ),
+                        ),
                       ].divide(SizedBox(height: 6.0)),
                     ),
                     Row(
@@ -260,7 +273,9 @@ class _CreateKartingComponentWidgetState
                                           .fontStyle,
                                     ),
                               ),
-                              FlutterFlowDropDown<String>(
+                              AppShakeTarget(
+                                key: _roundShakeKey,
+                                child: FlutterFlowDropDown<String>(
                                 controller:
                                     _model.roundNumberValueController ??=
                                         FormFieldController<String>(null),
@@ -309,6 +324,7 @@ class _CreateKartingComponentWidgetState
                                 isSearchable: false,
                                 isMultiSelect: false,
                               ),
+                              ),
                             ].divide(SizedBox(height: 6.0)),
                           ),
                         ),
@@ -336,7 +352,9 @@ class _CreateKartingComponentWidgetState
                                         .fontStyle,
                                   ),
                             ),
-                            FlutterFlowDropDown<String>(
+                            AppShakeTarget(
+                              key: _yearShakeKey,
+                              child: FlutterFlowDropDown<String>(
                               controller: _model.yearValueController ??=
                                   FormFieldController<String>(
                                 _model.yearValue ??=
@@ -387,6 +405,7 @@ class _CreateKartingComponentWidgetState
                               isSearchable: false,
                               isMultiSelect: false,
                             ),
+                            ),
                           ].divide(SizedBox(height: 6.0)),
                         ),
                       ].divide(SizedBox(width: 10.0)),
@@ -414,7 +433,9 @@ class _CreateKartingComponentWidgetState
                                     .fontStyle,
                               ),
                         ),
-                        Container(
+                        AppShakeTarget(
+                          key: _categoryShakeKey,
+                          child: Container(
                           width: double.infinity,
                           height: 45.0,
                           decoration: BoxDecoration(
@@ -480,6 +501,7 @@ class _CreateKartingComponentWidgetState
                             isMultiSelect: false,
                           ),
                         ),
+                        ),
                       ].divide(SizedBox(height: 6.0)),
                     ),
                     Column(
@@ -505,7 +527,9 @@ class _CreateKartingComponentWidgetState
                                     .fontStyle,
                               ),
                         ),
-                        FlutterFlowDropDown<String>(
+                        AppShakeTarget(
+                          key: _teamShakeKey,
+                          child: FlutterFlowDropDown<String>(
                           controller: _model.teamNameDropDownValueController ??=
                               FormFieldController<String>(null),
                           options: containerRacingControlAppSupportRecord
@@ -551,6 +575,7 @@ class _CreateKartingComponentWidgetState
                           isSearchable: false,
                           isMultiSelect: false,
                         ),
+                        ),
                       ].divide(SizedBox(height: 6.0)),
                     ),
                     Column(
@@ -576,7 +601,9 @@ class _CreateKartingComponentWidgetState
                                     .fontStyle,
                               ),
                         ),
-                        TextFormField(
+                        AppShakeTarget(
+                          key: _engineNumberShakeKey,
+                          child: TextFormField(
                           controller: _model.textController,
                           focusNode: _model.textFieldFocusNode,
                           autofocus: false,
@@ -684,6 +711,7 @@ class _CreateKartingComponentWidgetState
                               }),
                           ],
                         ),
+                        ),
                       ].divide(SizedBox(height: 6.0)),
                     ),
                     Align(
@@ -694,43 +722,42 @@ class _CreateKartingComponentWidgetState
                           if (_model.formKey.currentState == null ||
                               !_model.formKey.currentState!.validate()) {
                             safeSetState(() => _model.formValidator = false);
+                            // Engine Number is the only validated field.
+                            revealFirstProblem(_engineNumberShakeKey);
                             return;
                           }
                           if (_model.eventNameValue == null) {
                             _model.formValidator = false;
                             safeSetState(() {});
+                            revealFirstProblem(_eventShakeKey);
                             return;
                           }
                           if (_model.roundNumberValue == null) {
                             _model.formValidator = false;
                             safeSetState(() {});
+                            revealFirstProblem(_roundShakeKey);
                             return;
                           }
                           if (_model.yearValue == null) {
                             _model.formValidator = false;
                             safeSetState(() {});
+                            revealFirstProblem(_yearShakeKey);
                             return;
                           }
                           if (_model.categoryValue == null) {
                             _model.formValidator = false;
                             safeSetState(() {});
+                            revealFirstProblem(_categoryShakeKey);
                             return;
                           }
                           if (_model.teamNameDropDownValue == null) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Please choose the Team Name.',
-                                  style: TextStyle(
-                                    color: FlutterFlowTheme.of(context)
-                                        .primaryText,
-                                  ),
-                                ),
-                                duration: Duration(milliseconds: 4000),
-                                backgroundColor:
-                                    FlutterFlowTheme.of(context).secondary,
-                              ),
+                            showAppMessage(
+                              context,
+                              'Please choose the Team Name.',
+                              type: AppMessageType.error,
+                              duration: Duration(milliseconds: 4000),
                             );
+                            revealFirstProblem(_teamShakeKey);
                             _model.formValidator = false;
                             safeSetState(() {});
                             return;

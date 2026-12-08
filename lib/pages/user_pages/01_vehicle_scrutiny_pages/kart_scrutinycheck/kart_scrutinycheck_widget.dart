@@ -9,6 +9,9 @@ import '/pages/user_pages/unsaved_changes.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
+import '/flutter_flow/app_form_feedback.dart';
+import '/pages/user_pages/01_vehicle_scrutiny_pages/vehicle_scrutiny_helpers.dart'
+    show revealFailingVehicleFields, vehicleTextFieldFails;
 import '/pages/scruitneer_pages/sealing_pages/components/signature_component/signature_component_widget.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
@@ -63,6 +66,42 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
+  // Form feedback (2026-12-08): save ticks and refused-save shake targets.
+  final _scrutinyTick = AppSuccessTick();
+  final _draftTick = AppSuccessTick();
+  final _cCMakeShakeKey = GlobalKey<AppShakeTargetState>();
+  final _cCNumberShakeKey = GlobalKey<AppShakeTargetState>();
+  final _engineNumberShakeKey = GlobalKey<AppShakeTargetState>();
+  final _engineSealNoShakeKey = GlobalKey<AppShakeTargetState>();
+  final _signatureShakeKey = GlobalKey<AppShakeTargetState>();
+
+  /// Refused Submit: scroll to + shake the first missing detail (form
+  /// order). Same checks as the Submit handler; changes nothing.
+  void _revealSubmitProblems() {
+    revealFailingVehicleFields([
+      (
+        _cCMakeShakeKey,
+        vehicleTextFieldFails(context, _model.cCMakeTextControllerValidator,
+            _model.cCMakeTextController),
+      ),
+      (
+        _cCNumberShakeKey,
+        vehicleTextFieldFails(context, _model.cCNumberTextControllerValidator,
+            _model.cCNumberTextController),
+      ),
+      (
+        _engineNumberShakeKey,
+        vehicleTextFieldFails(context, _model.engineNumberTextControllerValidator,
+            _model.engineNumberTextController),
+      ),
+      (
+        _engineSealNoShakeKey,
+        vehicleTextFieldFails(context, _model.engineSealNoTextControllerValidator,
+            _model.engineSealNoTextController),
+      ),
+    ]);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -101,6 +140,8 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
 
   @override
   void dispose() {
+    _scrutinyTick.dispose();
+    _draftTick.dispose();
     _model.dispose();
 
     super.dispose();
@@ -256,6 +297,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
           savedSignature: row?.scruitneerSign,
         )) {
           showAppMessage(context, kScrutineerSignatureRequiredMessage);
+          revealFirstProblem(_signatureShakeKey);
           return;
         }
         await KartScrutinyCheckTable().update(
@@ -313,6 +355,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
           kKartScrutinySavedMessage,
           type: AppMessageType.success,
         );
+        _scrutinyTick.show();
         _refreshKartRow();
       });
 
@@ -339,6 +382,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
           kKartDraftSavedMessage,
           type: AppMessageType.success,
         );
+        _draftTick.show();
         _refreshKartRow();
       });
 
@@ -349,6 +393,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
             _model.formKey2.currentState!.validate();
         if (!valid) {
           await _showMissingDetails();
+          if (mounted) _revealSubmitProblems();
           return;
         }
         if (!await _confirmSubmit()) {
@@ -1098,7 +1143,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                                                         ),
                                                   ),
                                                 ),
-                                                TextFormField(
+                                                AppShakeTarget(key: _cCMakeShakeKey, child: TextFormField(
                                                   onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
@@ -1194,7 +1239,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                                                   validator: _model
                                                       .cCMakeTextControllerValidator
                                                       .asValidator(context),
-                                                ),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -1229,7 +1274,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                                                         ),
                                                   ),
                                                 ),
-                                                TextFormField(
+                                                AppShakeTarget(key: _cCNumberShakeKey, child: TextFormField(
                                                   onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
@@ -1324,7 +1369,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                                                   validator: _model
                                                       .cCNumberTextControllerValidator
                                                       .asValidator(context),
-                                                ),
+                                                )),
                                               ],
                                             ),
                                           ],
@@ -1374,7 +1419,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                                                         ),
                                                   ),
                                                 ),
-                                                TextFormField(
+                                                AppShakeTarget(key: _engineNumberShakeKey, child: TextFormField(
                                                   onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
@@ -1469,7 +1514,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                                                   validator: _model
                                                       .engineNumberTextControllerValidator
                                                       .asValidator(context),
-                                                ),
+                                                )),
                                               ],
                                             ),
                                             Container(
@@ -1507,7 +1552,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                                                         ),
                                                   ),
                                                 ),
-                                                TextFormField(
+                                                AppShakeTarget(key: _engineSealNoShakeKey, child: TextFormField(
                                                   onChanged: (_) => markEdited(),
                                                   readOnly: driverLocked,
                                                   controller: _model
@@ -1601,7 +1646,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                                                   validator: _model
                                                       .engineSealNoTextControllerValidator
                                                       .asValidator(context),
-                                                ),
+                                                )),
                                               ],
                                             ),
                                           ],
@@ -5291,7 +5336,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                                           ),
                                     ),
                                   ),
-                                  InkWell(
+                                  AppShakeTarget(key: _signatureShakeKey, child: InkWell(
                                     splashColor: Colors.transparent,
                                     focusColor: Colors.transparent,
                                     hoverColor: Colors.transparent,
@@ -5358,7 +5403,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                                         },
                                       ),
                                     ),
-                                  ),
+                                  )),
                                   Divider(
                                     height: 1.0,
                                     thickness: 1.0,
@@ -5425,6 +5470,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                           if (currentUserDocument?.role ==
                               UserRole.Scruitneer) {
                             return FFButtonWidget(
+                              successTick: _scrutinyTick,
                               onPressed: () => _saveScrutinyCheck(
                                   kartScrutinycheckKartScrutinyCheckRow),
                               text: 'Save Scrutiny Check',
@@ -5462,6 +5508,7 @@ class _KartScrutinycheckWidgetState extends State<KartScrutinycheckWidget> with 
                             runSpacing: 12.0,
                             children: [
                               FFButtonWidget(
+                                successTick: _draftTick,
                                 onPressed: () => _saveDraft(),
                                 text: 'Save Draft',
                                 options: FFButtonOptions(

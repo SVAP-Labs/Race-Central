@@ -5,6 +5,7 @@ import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
 import '/backend/firebase_storage/storage.dart';
 import '/backend/supabase/supabase.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_pdf_viewer.dart';
@@ -16,6 +17,7 @@ import '/flutter_flow/upload_data.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/index.dart';
 import '/pages/user_pages/jk_pages/jk_form_helpers.dart';
+import '/pages/user_pages/jk_pages/jk_form_feedback.dart';
 import '/pages/user_pages/registration_form_helpers.dart';
 import 'package:styled_divider/styled_divider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -68,6 +70,37 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
   late JKRegistrationModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
+
+  /// Form feedback (2026-12-09): check on the Insurance page Save only;
+  /// refused saves scroll to and shake the field they are about.
+  final _insuranceSaveTick = AppSuccessTick();
+  final _vehicleMakeShakeKey = GlobalKey<AppShakeTargetState>();
+  final _tyreSizeShakeKey = GlobalKey<AppShakeTargetState>();
+  final _issuingAsnShakeKey = GlobalKey<AppShakeTargetState>();
+  final _fmsciLicenseShakeKey = GlobalKey<AppShakeTargetState>();
+  final _numberSectionShakeKey = GlobalKey<AppShakeTargetState>();
+  final _no1ShakeKey = GlobalKey<AppShakeTargetState>();
+  final _addressLaneShakeKey = GlobalKey<AppShakeTargetState>();
+  final _streetLaneShakeKey = GlobalKey<AppShakeTargetState>();
+  final _cityShakeKey = GlobalKey<AppShakeTargetState>();
+  final _stateShakeKey = GlobalKey<AppShakeTargetState>();
+  final _zipcodeShakeKey = GlobalKey<AppShakeTargetState>();
+  final _emergencyNameShakeKey = GlobalKey<AppShakeTargetState>();
+  final _relationshipShakeKey = GlobalKey<AppShakeTargetState>();
+  final _emergencyPhoneShakeKey = GlobalKey<AppShakeTargetState>();
+  final _emergencyEmailShakeKey = GlobalKey<AppShakeTargetState>();
+  final _emergencyAddressLaneShakeKey = GlobalKey<AppShakeTargetState>();
+  final _emergencyStreetLaneShakeKey = GlobalKey<AppShakeTargetState>();
+  final _emergencyCityShakeKey = GlobalKey<AppShakeTargetState>();
+  final _emergencyStateShakeKey = GlobalKey<AppShakeTargetState>();
+  final _emergencyZipcodeShakeKey = GlobalKey<AppShakeTargetState>();
+  final _nationalityShakeKey = GlobalKey<AppShakeTargetState>();
+  final _idProofShakeKey = GlobalKey<AppShakeTargetState>();
+  final _teamShakeKey = GlobalKey<AppShakeTargetState>();
+  final _entrantManagerShakeKey = GlobalKey<AppShakeTargetState>();
+  final _entrantMobileShakeKey = GlobalKey<AppShakeTargetState>();
+  final _entrantEmailShakeKey = GlobalKey<AppShakeTargetState>();
+  final _insurancePdfShakeKey = GlobalKey<AppShakeTargetState>();
 
   @override
   void initState() {
@@ -269,9 +302,142 @@ class _JKRegistrationWidgetState extends State<JKRegistrationWidget> {
 
   @override
   void dispose() {
+    _insuranceSaveTick.dispose();
     _model.dispose();
 
     super.dispose();
+  }
+
+  /// Basic page `formKey4.validate()` refused: same validators, form order.
+  void _revealBasicProblems() {
+    revealFailingJkFields([
+      (
+        _vehicleMakeShakeKey,
+        jkTextFieldFails(context, _model.vehicleMakeTextControllerValidator,
+            _model.vehicleMakeTextController)
+      ),
+      (
+        _issuingAsnShakeKey,
+        jkTextFieldFails(context, _model.issuingAsnTextControllerValidator,
+            _model.issuingAsnTextController)
+      ),
+      (
+        _fmsciLicenseShakeKey,
+        jkTextFieldFails(context, _model.fmsciLicenseTextControllerValidator,
+            _model.fmsciLicenseTextController)
+      ),
+    ]);
+  }
+
+  /// Address / emergency / profile page `formKey3.validate()` refused.
+  void _revealAddressProblems() {
+    final m = _model;
+    revealFailingJkFields([
+      (
+        _addressLaneShakeKey,
+        jkTextFieldFails(context, m.addressLaneTextControllerValidator,
+            m.addressLaneTextController)
+      ),
+      (
+        _streetLaneShakeKey,
+        jkTextFieldFails(context, m.streetLaneTextControllerValidator,
+            m.streetLaneTextController)
+      ),
+      (
+        _cityShakeKey,
+        jkTextFieldFails(context, m.cityTextTextControllerValidator,
+            m.cityTextTextController)
+      ),
+      (
+        _stateShakeKey,
+        jkTextFieldFails(context, m.stateTextTextControllerValidator,
+            m.stateTextTextController)
+      ),
+      (
+        _zipcodeShakeKey,
+        jkTextFieldFails(context, m.zipcodeTextFieldTextControllerValidator,
+            m.zipcodeTextFieldTextController)
+      ),
+      (
+        _emergencyNameShakeKey,
+        jkTextFieldFails(context, m.emergencyTextFieldTextControllerValidator,
+            m.emergencyTextFieldTextController)
+      ),
+      (
+        _relationshipShakeKey,
+        jkTextFieldFails(context, m.relationshipTextFieldTextControllerValidator,
+            m.relationshipTextFieldTextController)
+      ),
+      (
+        _emergencyPhoneShakeKey,
+        jkTextFieldFails(
+            context,
+            m.emergencycontactTextFieldTextController1Validator,
+            m.emergencycontactTextFieldTextController1)
+      ),
+      (
+        _emergencyEmailShakeKey,
+        jkTextFieldFails(
+            context,
+            m.emergencycontactTextFieldTextController2Validator,
+            m.emergencycontactTextFieldTextController2)
+      ),
+      (
+        _emergencyAddressLaneShakeKey,
+        jkTextFieldFails(context, m.emergencyAddressLaneTextControllerValidator,
+            m.emergencyAddressLaneTextController)
+      ),
+      (
+        _emergencyStreetLaneShakeKey,
+        jkTextFieldFails(context, m.emergencyStreetLaneTextControllerValidator,
+            m.emergencyStreetLaneTextController)
+      ),
+      (
+        _emergencyCityShakeKey,
+        jkTextFieldFails(context, m.emergencyCityTextTextControllerValidator,
+            m.emergencyCityTextTextController)
+      ),
+      (
+        _emergencyStateShakeKey,
+        jkTextFieldFails(context, m.emergencyStateTextTextControllerValidator,
+            m.emergencyStateTextTextController)
+      ),
+      (
+        _emergencyZipcodeShakeKey,
+        jkTextFieldFails(
+            context,
+            m.emergencyZipcodeTextFieldTextControllerValidator,
+            m.emergencyZipcodeTextFieldTextController)
+      ),
+      (
+        _nationalityShakeKey,
+        jkTextFieldFails(context, m.nationalityTextFieldTextControllerValidator,
+            m.nationalityTextFieldTextController)
+      ),
+    ]);
+  }
+
+  /// Team page `formKey1.validate()` refused.
+  void _revealTeamProblems() {
+    revealFailingJkFields([
+      (
+        _entrantManagerShakeKey,
+        jkTextFieldFails(context, _model.entrantManagerTextControllerValidator,
+            _model.entrantManagerTextController)
+      ),
+      (
+        _entrantMobileShakeKey,
+        jkTextFieldFails(
+            context,
+            _model.entrantMobileTextFieldTextControllerValidator,
+            _model.entrantMobileTextFieldTextController)
+      ),
+      (
+        _entrantEmailShakeKey,
+        jkTextFieldFails(context, _model.entrantemailTextControllerValidator,
+            _model.entrantemailTextController)
+      ),
+    ]);
   }
 
   /// Queries this driver's registration row (event + category).
@@ -1364,7 +1530,7 @@ font: GoogleFonts.interTight(fontWeight: FontWeight.w500, fontStyle: FlutterFlow
                                                                       .width *
                                                                   1.0,
                                                               child:
-                                                                  TextFormField(
+                                                                  AppShakeTarget(key: _vehicleMakeShakeKey, child: TextFormField(
                                                                 controller: _model
                                                                         .vehicleMakeTextController ??=
                                                                     TextEditingController(
@@ -1547,7 +1713,7 @@ font: GoogleFonts.interTight(fontWeight: FontWeight.w500, fontStyle: FlutterFlow
                                                                       );
                                                                     }),
                                                                 ],
-                                                              ),
+                                                              )),
                                                             ),
                                                           ),
                                                           Text(
@@ -1572,7 +1738,7 @@ font: GoogleFonts.interTight(fontWeight: FontWeight.w500, fontStyle: FlutterFlow
                                                                       .fontStyle,
                                                                 ),
                                                           ),
-                                                          FlutterFlowDropDown<
+                                                          AppShakeTarget(key: _tyreSizeShakeKey, child: FlutterFlowDropDown<
                                                               String>(
                                                             controller: _model
                                                                     .tyresizeDropDownValueController ??=
@@ -1651,7 +1817,7 @@ borderWidth: 1.0,
                                                             isSearchable: false,
                                                             isMultiSelect:
                                                                 false,
-                                                          ),
+                                                          )),
                                                         ].divide(SizedBox(
                                                             height: 5.0)),
                                                       ),
@@ -1794,7 +1960,7 @@ borderWidth: 1.0,
                                                                   context)
                                                               .width *
                                                           1.0,
-                                                      child: TextFormField(
+                                                      child: AppShakeTarget(key: _issuingAsnShakeKey, child: TextFormField(
                                                         controller: _model
                                                                 .issuingAsnTextController ??=
                                                             TextEditingController(
@@ -1986,7 +2152,7 @@ borderWidth: 1.0,
                                                               );
                                                             }),
                                                         ],
-                                                      ),
+                                                      )),
                                                     ),
                                                   ),
                                                 StyledDivider(
@@ -2033,7 +2199,7 @@ borderWidth: 1.0,
                                                                 context)
                                                             .width *
                                                         1.0,
-                                                    child: TextFormField(
+                                                    child: AppShakeTarget(key: _fmsciLicenseShakeKey, child: TextFormField(
                                                       controller: _model
                                                               .fmsciLicenseTextController ??=
                                                           TextEditingController(
@@ -2221,7 +2387,7 @@ borderWidth: 1.0,
                                                             );
                                                           }),
                                                       ],
-                                                    ),
+                                                    )),
                                                   ),
                                                 ),
                                               ].divide(SizedBox(height: 8.0)),
@@ -2367,6 +2533,7 @@ borderWidth: 1.0,
                                                         !_model.formKey4
                                                             .currentState!
                                                             .validate()) {
+                                                      _revealBasicProblems();
                                                       return;
                                                     }
                                                     if ((_model
@@ -2396,6 +2563,7 @@ borderWidth: 1.0,
                                                             ))) {
                                                       showAppMessage(context,
                                                           'Please enter the vehicle make/model and choose the tyre size.');
+                                                      revealFirstProblem(jkTouringMakeMissing(_model.vehicleMakeTextController?.text) ? _vehicleMakeShakeKey : _tyreSizeShakeKey);
                                                     } else {
                                                       if (valueOrDefault<bool>(
                                                         (_model
@@ -2410,6 +2578,7 @@ borderWidth: 1.0,
                                                       )) {
                                                         showAppMessage(context,
                                                             'Please enter your FMSCI licence number.');
+                                                        revealFirstProblem(_fmsciLicenseShakeKey);
                                                       } else {
                                                         if (!_canWrite(
                                                             jKRegistrationEventRegistrationsRow?.id)) {
@@ -2747,7 +2916,7 @@ font: GoogleFonts.inter(fontWeight: FontWeight.bold, fontStyle: FlutterFlowTheme
                                                     width: 1.0,
                                                   ),
                                                 ),
-                                                child: Form(
+                                                child: AppShakeTarget(key: _numberSectionShakeKey, child: Form(
                                                   key: _model.formKey2,
                                                   autovalidateMode:
                                                       AutovalidateMode.disabled,
@@ -2825,7 +2994,7 @@ font: GoogleFonts.inter(fontWeight: FontWeight.bold, fontStyle: FlutterFlowTheme
                                                                                 FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                           ),
                                                                     ),
-                                                                    FlutterFlowDropDown<
+                                                                    AppShakeTarget(key: _no1ShakeKey, child: FlutterFlowDropDown<
                                                                         String>(
                                                                       controller: _model
                                                                               .no1DropDownValueController ??=
@@ -2894,7 +3063,7 @@ borderWidth: 1.0,
                                                                           false,
                                                                       isMultiSelect:
                                                                           false,
-                                                                    ),
+                                                                    )),
                                                                   ].divide(SizedBox(
                                                                       width:
                                                                           15.0)),
@@ -3115,7 +3284,7 @@ borderWidth: 1.0,
                                                           height: 8.0)),
                                                     ),
                                                   ),
-                                                ),
+                                                )),
                                               ),
                                             );
                                           } else {
@@ -3318,6 +3487,7 @@ borderWidth: 1.0,
                                                       if (columnEventCategoriesRow == null) {
                                                         showAppMessage(context,
                                                             "Numbers aren't set up for this category. Please contact the organiser.");
+                                                        revealFirstProblem(_numberSectionShakeKey);
                                                         return;
                                                       }
                                                       // Same rule as the page above: numbers are picked only when
@@ -3357,6 +3527,7 @@ borderWidth: 1.0,
                                                             _model.no1DropDownValue == null) {
                                                           showAppMessage(context,
                                                               "Numbers aren't set up for this category. Please contact the organiser.");
+                                                          revealFirstProblem(_numberSectionShakeKey);
                                                           return;
                                                         }
                                                         if (_model.formKey2
@@ -3372,6 +3543,7 @@ borderWidth: 1.0,
                                                             null) {
                                                           showAppMessage(context,
                                                               'Please choose your racing number (option 1).');
+                                                          revealFirstProblem(_no1ShakeKey);
                                                           return;
                                                         }
                                                         // Unchosen options 2 and 3 are stored as '-' (user 2026-11-29).
@@ -3658,7 +3830,7 @@ borderWidth: 1.0,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _addressLaneShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .addressLaneTextController,
                                                           focusNode: _model
@@ -3845,7 +4017,7 @@ borderWidth: 1.0,
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -3861,7 +4033,7 @@ borderWidth: 1.0,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _streetLaneShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .streetLaneTextController,
                                                           focusNode: _model
@@ -4048,7 +4220,7 @@ borderWidth: 1.0,
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -4064,7 +4236,7 @@ borderWidth: 1.0,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _cityShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .cityTextTextController,
                                                           focusNode: _model
@@ -4250,7 +4422,7 @@ borderWidth: 1.0,
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -4266,7 +4438,7 @@ borderWidth: 1.0,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _stateShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .stateTextTextController,
                                                           focusNode: _model
@@ -4453,7 +4625,7 @@ borderWidth: 1.0,
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -4469,7 +4641,7 @@ borderWidth: 1.0,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _zipcodeShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .zipcodeTextFieldTextController,
                                                           focusNode: _model
@@ -4648,7 +4820,7 @@ borderWidth: 1.0,
                                                               .zipcodeTextFieldTextControllerValidator
                                                               .asValidator(
                                                                   context),
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -5002,7 +5174,7 @@ borderWidth: 1.0,
                                                 ),
                                               // Hidden while the form is locked (J6).
                                               if (!locked)
-                                                FFButtonWidget(
+                                                AppShakeTarget(key: _idProofShakeKey, child: FFButtonWidget(
                                                   onPressed: () => _runBusy(() async {
                                                     final selectedMedia =
                                                         await selectMediaWithSourceBottomSheet(
@@ -5139,7 +5311,7 @@ width: 1.5,
                                                         BorderRadius.circular(
                                                             8.0),
                                                   ),
-                                                ),
+                                                )),
                                             ].divide(SizedBox(height: 8.0)),
                                           ),
                                           Column(
@@ -5210,7 +5382,7 @@ width: 1.5,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _emergencyNameShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .emergencyTextFieldTextController,
                                                           focusNode: _model
@@ -5398,7 +5570,7 @@ width: 1.5,
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -5414,7 +5586,7 @@ width: 1.5,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _relationshipShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .relationshipTextFieldTextController,
                                                           focusNode: _model
@@ -5603,7 +5775,7 @@ width: 1.5,
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -5783,7 +5955,7 @@ width: 1.5,
                                                                     .width *
                                                                 0.7,
                                                             child:
-                                                                TextFormField(
+                                                                AppShakeTarget(key: _emergencyPhoneShakeKey, child: TextFormField(
                                                               controller: _model
                                                                   .emergencycontactTextFieldTextController1,
                                                               focusNode: _model
@@ -5956,7 +6128,7 @@ width: 1.5,
                                                                   .emergencycontactTextFieldTextController1Validator
                                                                   .asValidator(
                                                                       context),
-                                                            ),
+                                                            )),
                                                           ),
                                                         ),
                                                       ),
@@ -5974,7 +6146,7 @@ width: 1.5,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _emergencyEmailShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .emergencycontactTextFieldTextController2,
                                                           focusNode: _model
@@ -6145,7 +6317,7 @@ width: 1.5,
                                                               .emergencycontactTextFieldTextController2Validator
                                                               .asValidator(
                                                                   context),
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -6185,7 +6357,7 @@ width: 1.5,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _emergencyAddressLaneShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .emergencyAddressLaneTextController,
                                                           focusNode: _model
@@ -6374,7 +6546,7 @@ width: 1.5,
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -6390,7 +6562,7 @@ width: 1.5,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _emergencyStreetLaneShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .emergencyStreetLaneTextController,
                                                           focusNode: _model
@@ -6579,7 +6751,7 @@ width: 1.5,
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -6595,7 +6767,7 @@ width: 1.5,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _emergencyCityShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .emergencyCityTextTextController,
                                                           focusNode: _model
@@ -6782,7 +6954,7 @@ width: 1.5,
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -6798,7 +6970,7 @@ width: 1.5,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _emergencyStateShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .emergencyStateTextTextController,
                                                           focusNode: _model
@@ -6987,7 +7159,7 @@ width: 1.5,
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -7003,7 +7175,7 @@ width: 1.5,
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _emergencyZipcodeShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .emergencyZipcodeTextFieldTextController,
                                                           focusNode: _model
@@ -7182,7 +7354,7 @@ width: 1.5,
                                                               .emergencyZipcodeTextFieldTextControllerValidator
                                                               .asValidator(
                                                                   context),
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -7649,7 +7821,7 @@ font: GoogleFonts.inter(fontWeight: FontWeight.w600, fontStyle: FlutterFlowTheme
                                                                 context)
                                                             .width *
                                                         1.0,
-                                                    child: TextFormField(
+                                                    child: AppShakeTarget(key: _nationalityShakeKey, child: TextFormField(
                                                       controller: _model
                                                           .nationalityTextFieldTextController,
                                                       focusNode: _model
@@ -7836,7 +8008,7 @@ font: GoogleFonts.inter(fontWeight: FontWeight.w600, fontStyle: FlutterFlowTheme
                                                             );
                                                           }),
                                                       ],
-                                                    ),
+                                                    )),
                                                   ),
                                                 ),
                                               ),
@@ -9531,6 +9703,7 @@ font: GoogleFonts.inter(fontWeight: FontWeight.w600, fontStyle: FlutterFlowTheme
                                                       !_model.formKey3
                                                           .currentState!
                                                           .validate()) {
+                                                    _revealAddressProblems();
                                                     return;
                                                   }
                                                   // Both match ids are needed before any write (J1).
@@ -9779,6 +9952,7 @@ font: GoogleFonts.inter(fontWeight: FontWeight.w600, fontStyle: FlutterFlowTheme
                                                 } else {
                                                   showAppMessage(
                                                       context, 'Please upload your ID proof.');
+                                                  revealFirstProblem(_idProofShakeKey);
                                                 }
 
                                                 safeSetState(() {});
@@ -10003,7 +10177,7 @@ font: GoogleFonts.interTight(fontWeight: FontWeight.normal, fontStyle: FlutterFl
                                                                     0.0,
                                                                     0.0),
                                                         child:
-                                                            FlutterFlowDropDown<
+                                                            AppShakeTarget(key: _teamShakeKey, child: FlutterFlowDropDown<
                                                                 String>(
                                                           controller: _model
                                                                   .teamNameValueController ??=
@@ -10226,7 +10400,7 @@ borderWidth: 1.0,
                                                           isOverButton: false,
                                                           isSearchable: false,
                                                           isMultiSelect: false,
-                                                        ),
+                                                        )),
                                                       ),
                                                       Align(
                                                         alignment:
@@ -10238,7 +10412,7 @@ borderWidth: 1.0,
                                                                           context)
                                                                       .width *
                                                                   1.0,
-                                                          child: TextFormField(
+                                                          child: AppShakeTarget(key: _entrantManagerShakeKey, child: TextFormField(
                                                             controller: _model
                                                                     .entrantManagerTextController ??=
                                                                 TextEditingController(
@@ -10430,7 +10604,7 @@ borderWidth: 1.0,
                                                                   );
                                                                 }),
                                                             ],
-                                                          ),
+                                                          )),
                                                         ),
                                                       ),
                                                       Row(
@@ -10607,7 +10781,7 @@ borderWidth: 1.0,
                                                                       .width *
                                                                   0.7,
                                                               child:
-                                                                  TextFormField(
+                                                                  AppShakeTarget(key: _entrantMobileShakeKey, child: TextFormField(
                                                                 controller: _model
                                                                         .entrantMobileTextFieldTextController ??=
                                                                     TextEditingController(
@@ -10787,7 +10961,7 @@ borderWidth: 1.0,
                                                                     .entrantMobileTextFieldTextControllerValidator
                                                                     .asValidator(
                                                                         context),
-                                                              ),
+                                                              )),
                                                             ),
                                                           ),
                                                         ].divide(SizedBox(
@@ -10803,7 +10977,7 @@ borderWidth: 1.0,
                                                                           context)
                                                                       .width *
                                                                   1.0,
-                                                          child: TextFormField(
+                                                          child: AppShakeTarget(key: _entrantEmailShakeKey, child: TextFormField(
                                                             controller: _model
                                                                     .entrantemailTextController ??=
                                                                 TextEditingController(
@@ -10979,7 +11153,7 @@ borderWidth: 1.0,
                                                                 .entrantemailTextControllerValidator
                                                                 .asValidator(
                                                                     context),
-                                                          ),
+                                                          )),
                                                         ),
                                                       ),
                                                     ].divide(
@@ -11149,6 +11323,7 @@ borderWidth: 1.0,
                                                                       .formKey1
                                                                       .currentState!
                                                                       .validate()) {
+                                                                _revealTeamProblems();
                                                                 return;
                                                               }
                                                               // Every category that shows the team page needs a
@@ -11162,6 +11337,7 @@ borderWidth: 1.0,
                                                                 showAppMessage(
                                                                     context,
                                                                     'Please choose your team.');
+                                                                revealFirstProblem(_teamShakeKey);
                                                                 return;
                                                               }
                                                               if (!_canWrite(
@@ -11359,7 +11535,7 @@ borderWidth: 1.0,
                                         ),
                                         // Hidden while the form is locked (J6).
                                         if (!locked)
-                                          FFButtonWidget(
+                                          AppShakeTarget(key: _insurancePdfShakeKey, child: FFButtonWidget(
                                             onPressed: () => _runBusy(() async {
                                               final selectedFiles =
                                                   await selectFiles(
@@ -11468,7 +11644,7 @@ width: 1.5,
                                               borderRadius:
                                                   BorderRadius.circular(8.0),
                                             ),
-                                          ),
+                                          )),
                                         // '' (removed / never set) and 'NA' both mean no PDF (C6).
                                         if (_hasPdf)
                                           FlutterFlowPdfViewer(
@@ -11701,9 +11877,11 @@ width: 1.5,
                                                 // Only after the write succeeded (J4).
                                                 showAppMessage(context, 'Saved.',
                                                     type: AppMessageType.success);
+                                                _insuranceSaveTick.show();
                                               }
                                             }),
                                             text: 'Save',
+                                            successTick: _insuranceSaveTick,
                                             icon: Icon(
                                               Icons.save,
                                               size: 15.0,
@@ -11940,6 +12118,7 @@ width: 1.5,
                                                   } else {
                                                     showAppMessage(context,
                                                         'Please upload the insurance PDF before submitting.');
+                                                    revealFirstProblem(_insurancePdfShakeKey);
                                                   }
                                                 }),
                                                 text: 'Submit',

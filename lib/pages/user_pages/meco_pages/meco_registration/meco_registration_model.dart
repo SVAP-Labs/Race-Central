@@ -1,6 +1,7 @@
 import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart' show RacingControlAppSupportRecord;
 import '/backend/supabase/supabase.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/index.dart';
@@ -96,6 +97,159 @@ class MecoRegistrationModel extends FlutterFlowModel<MecoRegistrationWidget> {
     controllers.forEach((field, controller) =>
         normalizeControllerCase(controller, kMecoTextFieldCase[field]!));
   }
+
+  ///  Form feedback (2026-12-09): page 6 "Save" tick and the shake targets
+  ///  of refused saves (design-system.md, "Form feedback").
+
+  /// Tick on page 6 "Save" after a successful save (the only save that
+  /// keeps the user on the page).
+  final saveTick = AppSuccessTick();
+
+  final fmsciLicenseShakeKey = GlobalKey<AppShakeTargetState>();
+  final numbersSectionShakeKey = GlobalKey<AppShakeTargetState>();
+  final no1DropDownShakeKey = GlobalKey<AppShakeTargetState>();
+  final addressLaneShakeKey = GlobalKey<AppShakeTargetState>();
+  final streetLaneShakeKey = GlobalKey<AppShakeTargetState>();
+  final cityShakeKey = GlobalKey<AppShakeTargetState>();
+  final stateShakeKey = GlobalKey<AppShakeTargetState>();
+  final zipcodeShakeKey = GlobalKey<AppShakeTargetState>();
+  final emergencyNameShakeKey = GlobalKey<AppShakeTargetState>();
+  final relationshipShakeKey = GlobalKey<AppShakeTargetState>();
+  final emergencyCodeShakeKey = GlobalKey<AppShakeTargetState>();
+  final emergencyPhoneShakeKey = GlobalKey<AppShakeTargetState>();
+  final emergencyEmailShakeKey = GlobalKey<AppShakeTargetState>();
+  final entrantManagerShakeKey = GlobalKey<AppShakeTargetState>();
+  final entrantMobileShakeKey = GlobalKey<AppShakeTargetState>();
+  final entrantEmailShakeKey = GlobalKey<AppShakeTargetState>();
+  final entrantFmsciShakeKey = GlobalKey<AppShakeTargetState>();
+  final feePayModeShakeKey = GlobalKey<AppShakeTargetState>();
+  final feeDateShakeKey = GlobalKey<AppShakeTargetState>();
+  final entryFeeAmountShakeKey = GlobalKey<AppShakeTargetState>();
+  final feeUtrShakeKey = GlobalKey<AppShakeTargetState>();
+  final tyreFeeAmountShakeKey = GlobalKey<AppShakeTargetState>();
+  final tyrePayModeShakeKey = GlobalKey<AppShakeTargetState>();
+  final tyreDateShakeKey = GlobalKey<AppShakeTargetState>();
+  final tyreUtrShakeKey = GlobalKey<AppShakeTargetState>();
+
+  /// The text fields of PageView page [page] (0-5) that have a validator,
+  /// in form order: shake target, the field's validator and its controller.
+  /// Fields without a validator (country, remarks) never fail and are left
+  /// out.
+  List<
+      ({
+        GlobalKey<AppShakeTargetState> target,
+        String? Function(BuildContext, String?)? validator,
+        TextEditingController? controller,
+      })> validatedFields(int page) => switch (page) {
+        0 => [
+            (
+              target: fmsciLicenseShakeKey,
+              validator: fmsciLicenseTextControllerValidator,
+              controller: fmsciLicenseTextController,
+            ),
+          ],
+        2 => [
+            (
+              target: addressLaneShakeKey,
+              validator: addressLaneTextControllerValidator,
+              controller: addressLaneTextController,
+            ),
+            (
+              target: streetLaneShakeKey,
+              validator: streetLaneTextControllerValidator,
+              controller: streetLaneTextController,
+            ),
+            (
+              target: cityShakeKey,
+              validator: cityTextTextControllerValidator,
+              controller: cityTextTextController,
+            ),
+            (
+              target: stateShakeKey,
+              validator: stateTextFieldTextControllerValidator,
+              controller: stateTextFieldTextController,
+            ),
+            (
+              target: zipcodeShakeKey,
+              validator: zipcodeTextFieldTextControllerValidator,
+              controller: zipcodeTextFieldTextController,
+            ),
+            (
+              target: emergencyNameShakeKey,
+              validator: emergencyTextFieldTextControllerValidator,
+              controller: emergencyTextFieldTextController,
+            ),
+            (
+              target: relationshipShakeKey,
+              validator: relationshipTextFieldTextControllerValidator,
+              controller: relationshipTextFieldTextController,
+            ),
+            (
+              target: emergencyCodeShakeKey,
+              validator: textController10Validator,
+              controller: textController10,
+            ),
+            (
+              target: emergencyPhoneShakeKey,
+              validator: emergencycontactTextFieldTextController1Validator,
+              controller: emergencycontactTextFieldTextController1,
+            ),
+            (
+              target: emergencyEmailShakeKey,
+              validator: emergencycontactTextFieldTextController2Validator,
+              controller: emergencycontactTextFieldTextController2,
+            ),
+          ],
+        3 => [
+            (
+              target: entrantManagerShakeKey,
+              validator: entrantManagerTextControllerValidator,
+              controller: entrantManagerTextController,
+            ),
+            (
+              target: entrantMobileShakeKey,
+              validator: entrantMobileTextControllerValidator,
+              controller: entrantMobileTextController,
+            ),
+            (
+              target: entrantEmailShakeKey,
+              validator: entrantemailTextControllerValidator,
+              controller: entrantemailTextController,
+            ),
+            (
+              target: entrantFmsciShakeKey,
+              validator: entrantFmsciTextControllerValidator,
+              controller: entrantFmsciTextController,
+            ),
+          ],
+        4 => [
+            (
+              target: feeUtrShakeKey,
+              validator: feeUTRTextFieldTextControllerValidator,
+              controller: feeUTRTextFieldTextController,
+            ),
+          ],
+        5 => [
+            (
+              target: tyreUtrShakeKey,
+              validator: textController18Validator,
+              controller: textController18,
+            ),
+          ],
+        _ => const [],
+      };
+
+  /// Shake targets of [page] whose validator rejects the field's current
+  /// text (the value `Form.validate()` checked), in form order. Re-runs the
+  /// page's own validators; changes nothing.
+  List<GlobalKey<AppShakeTargetState>> failingFieldTargets(
+          BuildContext context, int page) =>
+      [
+        for (final field in validatedFields(page))
+          if (field.validator != null &&
+              field.validator!(context, field.controller?.text) != null)
+            field.target,
+      ];
 
   ///  State fields for stateful widgets in this page.
 
@@ -426,6 +580,8 @@ class MecoRegistrationModel extends FlutterFlowModel<MecoRegistrationWidget> {
 
   @override
   void dispose() {
+    saveTick.dispose();
+
     fmsciLicenseFocusNode?.dispose();
     fmsciLicenseTextController?.dispose();
 

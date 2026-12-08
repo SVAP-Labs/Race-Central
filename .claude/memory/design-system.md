@@ -94,6 +94,25 @@ Light, purposeful, never heavier: no new deps, no assets, nothing loops after lo
 - Feedback: `widget.successPop(context)` (scale 0.6 -> 1, once), `widget.errorShake(context)` (short shake,
   once). Wired only into `showAppMessage` icons (success pops, error shakes). Available for forms later; not yet
   used in scrutiny/registration/sealing.
+- Form feedback (`lib/flutter_flow/app_form_feedback.dart`, building blocks only; wired per form later):
+  - Save tick: `AppSuccessTick` (ChangeNotifier, `show()` / `hide()`, 1 s) + `FFButtonWidget(successTick:)`.
+    Label is swapped for a check (`successPop`, none under reduce motion; tick still shows) with the label kept
+    invisible so the size is unchanged; the button stays tappable, `onPressed` untouched. Null = unchanged.
+    Call `show()` only after the save really succeeded and the page stays (not before a navigation).
+  - Refused save: wrap field/section in `AppShakeTarget(key: GlobalKey<AppShakeTargetState>())`;
+    `revealFirstProblem(key, alsoShake: [...])` scrolls (`Scrollable.ensureVisible`, alignment 0.1, 200 ms, jump
+    when reduced) then shakes once (280 ms, horizontal paint-time offset, none when reduced). Unbuilt key = no-op.
+    `revealProblems(keysInFormOrder, hasProblem: ...)` picks the first failing one. Never touches validation,
+    messages, focus or data.
+  ```dart
+  final _saveTick = AppSuccessTick();            // dispose() in the model/State dispose
+  final _nameKey = GlobalKey<AppShakeTargetState>();
+  // build: AppShakeTarget(key: _nameKey, child: nameField)
+  //        FFButtonWidget(text: 'Save', successTick: _saveTick, onPressed: _save, ...)
+  // refusal point, next to the existing message (message unchanged):
+  //   showAppMessage(context, 'Enter name'); revealFirstProblem(_nameKey);
+  // after a successful save that keeps the page open:  _saveTick.show();
+  ```
 - Rules: no blur, no animated shadows, no per-item animation beyond the cap, never delay navigation or saves.
   `assets/jsons/Speedometer.json` and its widget are off limits.
 

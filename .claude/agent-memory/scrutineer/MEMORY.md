@@ -83,3 +83,8 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 
 ## TA1 tyre lots (2026-12-06)
 - Spec in `tyre-lots-spec.md`. Live: only 4 MECO events (R3-R6) have lots; `tyre_lots.category` = exact `event_categories.category_name`/registration category text; `assigned_comp_no` = `entry_number::text` unpadded; lot numbers repeat across categories; Round 5 has 64 lots without tyre rows; Round 3 has NULL allocation tyres. `mobile_scanner 7.5.0` already in pubspec (unused). Landing card has Weighment + Scrutiny Check buttons (add Tyres there).
+
+## UI feedback brief 2026-12-08 (tick on save, shake+scroll on refusal, SnackBar -> showAppMessage)
+- Stay-on-page saves: scrutineer Save Scrutiny Check / Save Approvals, driver Save Draft (driver scrutiny + vehicle forms), karting_sealing 6 section saves ("Save Crank Case/Balance Shaft/Crank Shaft/Piston/Cylinder/Inlet System/Squish Gap", warning-coloured SnackBars). Navigate away: driver Submit (all forms -> UserEventsList), engine_seal_page Seal (goNamed karting_sealing), create/re-seal entry, Delete.
+- Adult scrutineer Save Approvals with duplicate gear serials: no write, no success message, two dialogs, plain `return` -> tick must NOT show (adult_driver_scrutinycheck_widget.dart ~L3595-3611).
+- Kart vehicle form saves are `_runBusy` helpers (`_saveScrutinyCheck` ~L246, `_saveDraft` ~L320, `_submitForScrutiny` ~L347); the other 4 vehicle forms + 3 driver forms use inline onPressed with `_beginSave`.

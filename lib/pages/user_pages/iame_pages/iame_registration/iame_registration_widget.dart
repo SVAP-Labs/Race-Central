@@ -8,6 +8,7 @@ import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_radio_button.dart';
@@ -1368,7 +1369,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           .width *
                                                                       1.0,
                                                                   child:
-                                                                      TextFormField(
+                                                                      AppShakeTarget(key: _model.fmsciLicenseShakeKey, child: TextFormField(
                                                                     controller:
                                                                         _model.fmsciLicenseTextController ??=
                                                                             TextEditingController(
@@ -1549,7 +1550,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           );
                                                                         }),
                                                                     ],
-                                                                  ),
+                                                                  )),
                                                                 ),
                                                               ),
                                                               StyledDivider(
@@ -1758,6 +1759,10 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       .formKey2
                                                                       .currentState!
                                                                       .validate()) {
+                                                                revealIameInvalidFields(
+                                                                    context,
+                                                                    _model
+                                                                        .basicInfoFields);
                                                                 return;
                                                               }
                                                               await EventRegistrationsTable()
@@ -2137,7 +2142,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                               padding: EdgeInsetsDirectional
                                                   .fromSTEB(
                                                       10.0, 10.0, 10.0, 0.0),
-                                              child: Container(
+                                              child: AppShakeTarget(key: _model.numbersSectionShakeKey, child: Container(
                                                 width: double.infinity,
                                                 decoration: BoxDecoration(
                                                   color: Color(0xFFF0F0F0),
@@ -2242,7 +2247,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                                 FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                           ),
                                                                     ),
-                                                                    FlutterFlowDropDown<
+                                                                    AppShakeTarget(key: _model.no1DropDownShakeKey, child: FlutterFlowDropDown<
                                                                         String>(
                                                                       controller: _model
                                                                               .no1DropDownValueController ??=
@@ -2319,7 +2324,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       disabled: locked,
                                                                       isMultiSelect:
                                                                           false,
-                                                                    ),
+                                                                    )),
                                                                   ].divide(SizedBox(
                                                                       width:
                                                                           15.0)),
@@ -2452,7 +2457,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                     ),
                                                   ),
                                                 ),
-                                              ),
+                                              )),
                                             ),
                                             Padding(
                                               padding: EdgeInsetsDirectional
@@ -2646,6 +2651,13 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     ? 'No racing numbers are available for this category yet. Please contact the organiser.'
                                                                     : 'Please choose your Racing Number Option 1.',
                                                               );
+                                                              revealFirstProblem(_model
+                                                                      .psAvailableNumber
+                                                                      .isEmpty
+                                                                  ? _model
+                                                                      .numbersSectionShakeKey
+                                                                  : _model
+                                                                      .no1DropDownShakeKey);
                                                               return;
                                                             }
                                                             await EventRegistrationsTable()
@@ -2999,7 +3011,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           .width *
                                                                       1.0,
                                                                   child:
-                                                                      TextFormField(
+                                                                      AppShakeTarget(key: _model.addressLaneShakeKey, child: TextFormField(
                                                                     controller:
                                                                         _model
                                                                             .addressLaneTextController,
@@ -3177,7 +3189,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           );
                                                                         }),
                                                                     ],
-                                                                  ),
+                                                                  )),
                                                                 ),
                                                               ),
                                                             ),
@@ -3196,7 +3208,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           .width *
                                                                       1.0,
                                                                   child:
-                                                                      TextFormField(
+                                                                      AppShakeTarget(key: _model.streetLaneShakeKey, child: TextFormField(
                                                                     controller:
                                                                         _model
                                                                             .streetLaneTextController,
@@ -3374,7 +3386,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           );
                                                                         }),
                                                                     ],
-                                                                  ),
+                                                                  )),
                                                                 ),
                                                               ),
                                                             ),
@@ -3393,7 +3405,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           .width *
                                                                       1.0,
                                                                   child:
-                                                                      TextFormField(
+                                                                      AppShakeTarget(key: _model.cityTextShakeKey, child: TextFormField(
                                                                     controller:
                                                                         _model
                                                                             .cityTextTextController,
@@ -3571,7 +3583,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           );
                                                                         }),
                                                                     ],
-                                                                  ),
+                                                                  )),
                                                                 ),
                                                               ),
                                                             ),
@@ -3590,7 +3602,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           .width *
                                                                       1.0,
                                                                   child:
-                                                                      TextFormField(
+                                                                      AppShakeTarget(key: _model.stateTextFieldShakeKey, child: TextFormField(
                                                                     controller:
                                                                         _model
                                                                             .stateTextFieldTextController,
@@ -3770,7 +3782,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           );
                                                                         }),
                                                                     ],
-                                                                  ),
+                                                                  )),
                                                                 ),
                                                               ),
                                                             ),
@@ -3789,7 +3801,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           .width *
                                                                       1.0,
                                                                   child:
-                                                                      TextFormField(
+                                                                      AppShakeTarget(key: _model.zipcodeTextFieldShakeKey, child: TextFormField(
                                                                     controller:
                                                                         _model
                                                                             .zipcodeTextFieldTextController,
@@ -3956,7 +3968,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         .zipcodeTextFieldTextControllerValidator
                                                                         .asValidator(
                                                                             context),
-                                                                  ),
+                                                                  )),
                                                                 ),
                                                               ),
                                                             ),
@@ -4071,7 +4083,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                             .width *
                                                                         1.0,
                                                                     child:
-                                                                        TextFormField(
+                                                                        AppShakeTarget(key: _model.countryTextFieldShakeKey, child: TextFormField(
                                                                       controller:
                                                                           _model
                                                                               .countryTextFieldTextController,
@@ -4207,7 +4219,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                             );
                                                                           }),
                                                                       ],
-                                                                    ),
+                                                                    )),
                                                                   ),
                                                                 ),
                                                               ),
@@ -4312,7 +4324,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           .width *
                                                                       1.0,
                                                                   child:
-                                                                      TextFormField(
+                                                                      AppShakeTarget(key: _model.emergencyTextFieldShakeKey, child: TextFormField(
                                                                     controller:
                                                                         _model
                                                                             .emergencyTextFieldTextController,
@@ -4492,7 +4504,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           );
                                                                         }),
                                                                     ],
-                                                                  ),
+                                                                  )),
                                                                 ),
                                                               ),
                                                             ),
@@ -4511,7 +4523,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           .width *
                                                                       1.0,
                                                                   child:
-                                                                      TextFormField(
+                                                                      AppShakeTarget(key: _model.relationshipTextFieldShakeKey, child: TextFormField(
                                                                     controller:
                                                                         _model
                                                                             .relationshipTextFieldTextController,
@@ -4691,7 +4703,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           );
                                                                         }),
                                                                     ],
-                                                                  ),
+                                                                  )),
                                                                 ),
                                                               ),
                                                             ),
@@ -4712,7 +4724,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       width:
                                                                           30.0,
                                                                       child:
-                                                                          TextFormField(
+                                                                          AppShakeTarget(key: _model.emergencyCodeShakeKey, child: TextFormField(
                                                                         controller:
                                                                             _model.textController10,
                                                                         focusNode:
@@ -4825,7 +4837,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         validator: _model
                                                                             .textController10Validator
                                                                             .asValidator(context),
-                                                                      ),
+                                                                      )),
                                                                     ),
                                                                   ),
                                                                 ),
@@ -4843,7 +4855,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                               .width *
                                                                           0.7,
                                                                       child:
-                                                                          TextFormField(
+                                                                          AppShakeTarget(key: _model.emergencyPhoneShakeKey, child: TextFormField(
                                                                         controller:
                                                                             _model.emergencycontactTextFieldTextController1,
                                                                         focusNode:
@@ -4969,7 +4981,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         validator: _model
                                                                             .emergencycontactTextFieldTextController1Validator
                                                                             .asValidator(context),
-                                                                      ),
+                                                                      )),
                                                                     ),
                                                                   ),
                                                                 ),
@@ -4990,7 +5002,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           .width *
                                                                       1.0,
                                                                   child:
-                                                                      TextFormField(
+                                                                      AppShakeTarget(key: _model.emergencyEmailShakeKey, child: TextFormField(
                                                                     controller:
                                                                         _model
                                                                             .emergencycontactTextFieldTextController2,
@@ -5154,7 +5166,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                         .emergencycontactTextFieldTextController2Validator
                                                                         .asValidator(
                                                                             context),
-                                                                  ),
+                                                                  )),
                                                                 ),
                                                               ),
                                                             ),
@@ -5343,6 +5355,10 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                               !_model.formKey4
                                                                   .currentState!
                                                                   .validate()) {
+                                                            revealIameInvalidFields(
+                                                                context,
+                                                                _model
+                                                                    .addressFields);
                                                             return;
                                                           }
 
@@ -5678,7 +5694,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       .width *
                                                                   1.0,
                                                               child:
-                                                                  TextFormField(
+                                                                  AppShakeTarget(key: _model.entrantManagerShakeKey, child: TextFormField(
                                                                 controller: _model
                                                                         .entrantManagerTextController ??=
                                                                     TextEditingController(
@@ -5889,7 +5905,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       );
                                                                     }),
                                                                 ],
-                                                              ),
+                                                              )),
                                                             ),
                                                           ),
                                                           Align(
@@ -5903,7 +5919,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       .width *
                                                                   1.0,
                                                               child:
-                                                                  TextFormField(
+                                                                  AppShakeTarget(key: _model.entrantMobileShakeKey, child: TextFormField(
                                                                 controller: _model
                                                                         .entrantMobileTextController ??=
                                                                     TextEditingController(
@@ -6103,7 +6119,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     .entrantMobileTextControllerValidator
                                                                     .asValidator(
                                                                         context),
-                                                              ),
+                                                              )),
                                                             ),
                                                           ),
                                                           Align(
@@ -6117,7 +6133,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       .width *
                                                                   1.0,
                                                               child:
-                                                                  TextFormField(
+                                                                  AppShakeTarget(key: _model.entrantemailShakeKey, child: TextFormField(
                                                                 controller: _model
                                                                         .entrantemailTextController ??=
                                                                     TextEditingController(
@@ -6310,7 +6326,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     .entrantemailTextControllerValidator
                                                                     .asValidator(
                                                                         context),
-                                                              ),
+                                                              )),
                                                             ),
                                                           ),
                                                           Align(
@@ -6324,7 +6340,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       .width *
                                                                   1.0,
                                                               child:
-                                                                  TextFormField(
+                                                                  AppShakeTarget(key: _model.entrantFmsciShakeKey, child: TextFormField(
                                                                 controller: _model
                                                                         .entrantFmsciTextController ??=
                                                                     TextEditingController(
@@ -6536,7 +6552,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                       );
                                                                     }),
                                                                 ],
-                                                              ),
+                                                              )),
                                                             ),
                                                           ),
                                                         ].divide(SizedBox(
@@ -6728,6 +6744,10 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                           .formKey1
                                                                           .currentState!
                                                                           .validate()) {
+                                                                    revealIameInvalidFields(
+                                                                        context,
+                                                                        _model
+                                                                            .entrantFields);
                                                                     return;
                                                                   }
                                                                   await EventRegistrationsTable()
@@ -8771,7 +8791,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     .fontStyle,
                                                               ),
                                                         )),
-                                                        FlutterFlowDropDown<
+                                                        AppShakeTarget(key: _model.tyrePaymentModeShakeKey, child: FlutterFlowDropDown<
                                                             String>(
                                                           controller: _model
                                                                   .tyrePaymentModeValueController ??=
@@ -8856,7 +8876,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                           isSearchable: false,
                                                           disabled: locked,
                                                           isMultiSelect: false,
-                                                        ),
+                                                        )),
                                                         SelectionArea(
                                                             child: Text(
                                                           'Date of Transaction - For Payment',
@@ -8889,7 +8909,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     .fontStyle,
                                                               ),
                                                         )),
-                                                        Row(
+                                                        AppShakeTarget(key: _model.paymentDateShakeKey, child: Row(
                                                           mainAxisSize:
                                                               MainAxisSize.max,
                                                           mainAxisAlignment:
@@ -9071,7 +9091,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                               },
                                                             ),
                                                           ],
-                                                        ),
+                                                        )),
                                                         Padding(
                                                           padding:
                                                               EdgeInsetsDirectional
@@ -9129,7 +9149,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     .width *
                                                                 1.0,
                                                             child:
-                                                                TextFormField(
+                                                                AppShakeTarget(key: _model.paymentRefernceShakeKey, child: TextFormField(
                                                               controller: _model
                                                                       .paymentRefernceTextController ??=
                                                                   TextEditingController(
@@ -9314,10 +9334,10 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                     );
                                                                   }),
                                                               ],
-                                                            ),
+                                                            )),
                                                           ),
                                                         ),
-                                                        Container(
+                                                        AppShakeTarget(key: _model.paymentProofShakeKey, child: Container(
                                                           width:
                                                               MediaQuery.sizeOf(
                                                                           context)
@@ -9564,7 +9584,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 ),
                                                             ],
                                                           ),
-                                                        ),
+                                                        )),
                                                       ].divide(SizedBox(
                                                           height: 8.0)),
                                                     ),
@@ -9572,7 +9592,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                 ),
                                               ),
                                             ),
-                                            Row(
+                                            AppShakeTarget(key: _model.declarationShakeKey, child: Row(
                                               mainAxisSize: MainAxisSize.max,
                                               mainAxisAlignment:
                                                   MainAxisAlignment.center,
@@ -9698,7 +9718,7 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                   ),
                                                 ),
                                               ],
-                                            ),
+                                            )),
                                             Padding(
                                               padding: EdgeInsetsDirectional
                                                   .fromSTEB(
@@ -9886,13 +9906,33 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                   const Duration(
                                                                       seconds:
                                                                           2));
+                                                          _model.saveTick
+                                                              .show();
                                                         } else {
                                                           showAppMessage(
                                                               context,
                                                               'Please choose the payment mode and the transaction date.');
+                                                          final missing =
+                                                              iameFirstMissingPaymentInput(
+                                                            mode: _model
+                                                                .tyrePaymentModeValue,
+                                                            hasDate: _model
+                                                                        .psTyreTransDate !=
+                                                                    null ||
+                                                                _model.datePicked !=
+                                                                    null,
+                                                          );
+                                                          if (missing !=
+                                                              null) {
+                                                            revealFirstProblem(
+                                                                _model.paymentInputShakeKey(
+                                                                    missing));
+                                                          }
                                                         }
                                                       },
                                                       text: 'Save',
+                                                      successTick:
+                                                          _model.saveTick,
                                                       icon: Icon(
                                                         Icons.save,
                                                         size: 15.0,
@@ -10021,6 +10061,10 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                                 !_model.formKey3
                                                                     .currentState!
                                                                     .validate()) {
+                                                              revealIameInvalidFields(
+                                                                  context,
+                                                                  _model
+                                                                      .paymentFields);
                                                               return;
                                                             }
                                                             if (_model
@@ -10034,6 +10078,8 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                               showAppMessage(
                                                                   context,
                                                                   'Please upload the payment screenshot before submitting.');
+                                                              revealFirstProblem(_model
+                                                                  .paymentProofShakeKey);
                                                               return;
                                                             }
                                                             if (valueOrDefault<
@@ -10159,6 +10205,26 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                               showAppMessage(
                                                                   context,
                                                                   'Please choose the payment mode and the transaction date, and accept the declaration.');
+                                                              final missing =
+                                                                  iameFirstMissingPaymentInput(
+                                                                mode: _model
+                                                                    .tyrePaymentModeValue,
+                                                                hasDate: _model
+                                                                            .psTyreTransDate !=
+                                                                        null ||
+                                                                    _model.datePicked !=
+                                                                        null,
+                                                                declared: _model
+                                                                    .checkboxValue,
+                                                                checkDeclaration:
+                                                                    true,
+                                                              );
+                                                              if (missing !=
+                                                                  null) {
+                                                                revealFirstProblem(
+                                                                    _model.paymentInputShakeKey(
+                                                                        missing));
+                                                              }
                                                             }
                                                           },
                                                           text: 'Submit',

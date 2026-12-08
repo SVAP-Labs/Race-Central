@@ -1,5 +1,6 @@
 import '/backend/backend.dart';
 import '/backend/supabase/supabase.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/flutter_flow_autocomplete_options_list.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -10,9 +11,11 @@ import '/flutter_flow/form_field_controller.dart';
 import '/flutter_flow/upload_data.dart';
 import '/pages/scruitneer_pages/sealing_pages/components/preview_uploaded_file/preview_uploaded_file_widget.dart';
 import '/pages/scruitneer_pages/sealing_pages/components/signature_component/signature_component_widget.dart';
+import '/pages/scruitneer_pages/sealing_pages/engine_seal_page/engine_seal_helpers.dart';
 import '/pages/user_pages/scrutiny_form_helpers.dart' show signatureAfterSheet;
 import '/flutter_flow/permissions_util.dart';
 import '/index.dart';
+import 'dart:async';
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -46,6 +49,54 @@ class EngineSealPageWidget extends StatefulWidget {
 
 class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
   late EngineSealPageModel _model;
+
+  // Refused "Seal": scroll to + shake what stopped it (form feedback).
+  final _seal1ShakeKey = GlobalKey<AppShakeTargetState>();
+  final _seal2ShakeKey = GlobalKey<AppShakeTargetState>();
+  final _seal3ShakeKey = GlobalKey<AppShakeTargetState>();
+  final _idCardPhotoShakeKey = GlobalKey<AppShakeTargetState>();
+  final _repSignatureShakeKey = GlobalKey<AppShakeTargetState>();
+  final _scrutineerSignatureShakeKey = GlobalKey<AppShakeTargetState>();
+
+  /// Seal-number fields in form order with their validators (the only
+  /// validated fields in the form).
+  List<(GlobalKey<AppShakeTargetState>, String? Function(BuildContext, String?)?, TextEditingController?)>
+      get _sealNumberFields => [
+            (_seal1ShakeKey, _model.seal1TextControllerValidator, _model.seal1TextController),
+            (_seal2ShakeKey, _model.seal2TextControllerValidator, _model.seal2TextController),
+            (_seal3ShakeKey, _model.seal3TextControllerValidator, _model.seal3TextController),
+          ];
+
+  /// After a failed `formKey.validate()`: re-runs the same validators on the
+  /// current text and reveals the first failing seal-number field.
+  void _revealInvalidSealFields() {
+    final failing = [
+      for (final (key, validator, controller) in _sealNumberFields)
+        if (validator?.call(context, controller?.text) != null) key,
+    ];
+    if (failing.isEmpty) return;
+    unawaited(revealFirstProblem(failing.first, alsoShake: failing.skip(1)));
+  }
+
+  /// After the 'Sign Missing !!' dialog: reveals the empty ID-card photo /
+  /// rep signature / scrutineer signature (same checks as the Seal button).
+  void _revealMissingSignOrPhoto() {
+    final keys = [
+      for (final item in engineSealMissingItems(
+        repSignature: _model.psRepSign,
+        scrutineerSignature: _model.psScruitneerSignature,
+        idCardPhotoPresent:
+            _model.uploadedLocalFile_uploadDataIdCard.bytes?.isNotEmpty ?? false,
+      ))
+        switch (item) {
+          EngineSealMissing.idCardPhoto => _idCardPhotoShakeKey,
+          EngineSealMissing.repSignature => _repSignatureShakeKey,
+          EngineSealMissing.scrutineerSignature => _scrutineerSignatureShakeKey,
+        },
+    ];
+    if (keys.isEmpty) return;
+    unawaited(revealFirstProblem(keys.first, alsoShake: keys.skip(1)));
+  }
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -2090,7 +2141,9 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                                                 .fontStyle,
                                                       ),
                                             ),
-                                            TextFormField(
+                                            AppShakeTarget(
+                                              key: _seal1ShakeKey,
+                                              child: TextFormField(
                                               controller:
                                                   _model.seal1TextController,
                                               focusNode: _model.seal1FocusNode,
@@ -2222,7 +2275,7 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                               validator: _model
                                                   .seal1TextControllerValidator
                                                   .asValidator(context),
-                                            ),
+                                            )),
                                           ].divide(SizedBox(height: 4.0)),
                                         ),
                                       ),
@@ -2267,7 +2320,9 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                                                 .fontStyle,
                                                       ),
                                             ),
-                                            TextFormField(
+                                            AppShakeTarget(
+                                              key: _seal2ShakeKey,
+                                              child: TextFormField(
                                               controller:
                                                   _model.seal2TextController,
                                               focusNode: _model.seal2FocusNode,
@@ -2399,7 +2454,7 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                               validator: _model
                                                   .seal2TextControllerValidator
                                                   .asValidator(context),
-                                            ),
+                                            )),
                                           ].divide(SizedBox(height: 4.0)),
                                         ),
                                       ),
@@ -2449,7 +2504,9 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                                                 .fontStyle,
                                                       ),
                                             ),
-                                            TextFormField(
+                                            AppShakeTarget(
+                                              key: _seal3ShakeKey,
+                                              child: TextFormField(
                                               controller:
                                                   _model.seal3TextController,
                                               focusNode: _model.seal3FocusNode,
@@ -2583,7 +2640,7 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                               validator: _model
                                                   .seal3TextControllerValidator
                                                   .asValidator(context),
-                                            ),
+                                            )),
                                           ].divide(SizedBox(height: 4.0)),
                                         ),
                                       ),
@@ -3100,7 +3157,9 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                                                 .fontStyle,
                                                       ),
                                             ),
-                                            Row(
+                                            AppShakeTarget(
+                                              key: _idCardPhotoShakeKey,
+                                              child: Row(
                                               mainAxisSize: MainAxisSize.max,
                                               children: [
                                                 Container(
@@ -3454,7 +3513,7 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                                   ),
                                                 ),
                                               ].divide(SizedBox(width: 12.0)),
-                                            ),
+                                            )),
                                           ].divide(SizedBox(height: 8.0)),
                                         ),
                                       ),
@@ -3884,7 +3943,9 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              InkWell(
+                                              AppShakeTarget(
+                                                key: _repSignatureShakeKey,
+                                                child: InkWell(
                                                 splashColor: Colors.transparent,
                                                 focusColor: Colors.transparent,
                                                 hoverColor: Colors.transparent,
@@ -3994,7 +4055,7 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                                     },
                                                   ),
                                                 ),
-                                              ),
+                                              )),
                                               Divider(
                                                 height: 1.0,
                                                 thickness: 1.0,
@@ -4312,7 +4373,9 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              InkWell(
+                                              AppShakeTarget(
+                                                key: _scrutineerSignatureShakeKey,
+                                                child: InkWell(
                                                 splashColor: Colors.transparent,
                                                 focusColor: Colors.transparent,
                                                 hoverColor: Colors.transparent,
@@ -4423,7 +4486,7 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                                     },
                                                   ),
                                                 ),
-                                              ),
+                                              )),
                                               Divider(
                                                 height: 1.0,
                                                 thickness: 1.0,
@@ -4694,6 +4757,7 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                                   .validate()) {
                                             safeSetState(() => _model
                                                 .sealFormValidator = false);
+                                            _revealInvalidSealFields();
                                             return;
                                           }
                                           if (_model.sealFormValidator!) {
@@ -4866,6 +4930,7 @@ class _EngineSealPageWidgetState extends State<EngineSealPageWidget> {
                                                   );
                                                 },
                                               );
+                                              _revealMissingSignOrPhoto();
                                             }
                                           } else {
                                             await showDialog(

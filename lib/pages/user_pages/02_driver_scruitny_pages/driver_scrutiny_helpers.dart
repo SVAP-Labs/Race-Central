@@ -123,6 +123,19 @@ List<String> adultMissingStandards({
 String missingStandardsMessage(List<String> missing) =>
     'Please select: ${missing.join(', ')}.';
 
+/// Form feedback (2026-12-08): which of the typed gear [serials] the
+/// scrutineer's duplicate-gear message names. `checkDuplicateGearSerials`
+/// (scrutineer wording) quotes each clashing serial as `"<serial>" matches`.
+/// Returns the indexes in [serials] that appear that way; empty when none can
+/// be determined (the caller then points at all serial fields). Display only:
+/// never changes what is saved.
+List<int> duplicateGearSerialIndexes(String message, List<String?> serials) => [
+      for (var i = 0; i < serials.length; i++)
+        if ((serials[i] ?? '').isNotEmpty &&
+            message.contains('"${serials[i]}" matches'))
+          i,
+    ];
+
 // ---------------------------------------------------------------------------
 // Kart form: U15 helmet rule (DS8)
 // ---------------------------------------------------------------------------

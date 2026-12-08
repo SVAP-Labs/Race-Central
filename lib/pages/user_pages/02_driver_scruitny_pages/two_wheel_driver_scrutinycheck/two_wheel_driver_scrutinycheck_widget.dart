@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/schema/enums/enums.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -74,6 +77,12 @@ class _TwoWheelDriverScrutinycheckWidgetState
 
   /// Single-flight guard shared by the save buttons (DS1).
   bool _saving = false;
+
+  // Form feedback (2026-12-08): tick on "Save Draft" / "Save Approvals"
+  // success; scroll + shake on the signature refusal (display only).
+  final _draftTick = AppSuccessTick();
+  final _approvalsTick = AppSuccessTick();
+  final _driverSignatureKey = GlobalKey<AppShakeTargetState>();
 
   /// The driver scrutiny row. A reload that comes back empty (network
   /// error) keeps the row shown before instead of the "not found" page.
@@ -188,6 +197,8 @@ class _TwoWheelDriverScrutinycheckWidgetState
 
   @override
   void dispose() {
+    _draftTick.dispose();
+    _approvalsTick.dispose();
     _model.dispose();
 
     super.dispose();
@@ -2291,7 +2302,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                         ),
                       ),
                       if (currentUserDocument?.role == UserRole.Scruitneer)
-                        AuthUserStreamWidget(
+                        AppShakeTarget(key: _driverSignatureKey, child: AuthUserStreamWidget(
                           builder: (context) => Container(
                             width: scrutinyFormWidth(context) * 1.0,
                             height: 250.0,
@@ -2457,7 +2468,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                               ),
                             ),
                           ),
-                        ),
+                        )),
                       if (currentUserDocument?.role == UserRole.Scruitneer)
                         Padding(
                           padding: EdgeInsets.all(4.0),
@@ -3270,9 +3281,11 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                           }
                                           showAppMessage(context, kDriverDraftSavedMessage,
                                               type: AppMessageType.success);
+                                          _draftTick.show();
                                           _reloadRows();
                                         },
                                         text: 'Save Draft',
+                                        successTick: _draftTick,
                                         options: FFButtonOptions(
                                           height: 48.0,
                                           padding:
@@ -3409,6 +3422,7 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                       savedSignature: twoWheelDriverScrutinycheckDriverScrutinyRow?.driverSignature,
                                     )) {
                                       showAppMessage(context, kDriverSignatureRequiredMessage);
+                                      unawaited(revealFirstProblem(_driverSignatureKey));
                                       return;
                                     }
                                     if (!_beginSave(context)) {
@@ -3482,9 +3496,11 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                     }
                                     showAppMessage(context, kDriverScrutinySavedMessage,
                                         type: AppMessageType.success);
+                                    _approvalsTick.show();
                                     _reloadRows();
                                   },
                                   text: 'Save Approvals',
+                                  successTick: _approvalsTick,
                                   options: FFButtonOptions(
                                     height: 48.0,
                                     padding: EdgeInsetsDirectional.fromSTEB(

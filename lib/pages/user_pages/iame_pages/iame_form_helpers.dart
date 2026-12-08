@@ -59,3 +59,29 @@ const kIameFormSteps = [
   'Medical declaration',
   'Payment',
 ];
+
+/// Payment-page inputs the Save / Submit checks need, in page order (form
+/// feedback, 2026-12-09).
+enum IamePaymentInput { mode, date, declaration }
+
+/// First payment input the page-6 Save / Submit check finds missing, in page
+/// order: payment mode (null, '' or '-'), then the transaction date (no
+/// stored and no picked date), then (only when [checkDeclaration], Submit)
+/// the declaration box. Same conditions as the buttons; null = none missing.
+IamePaymentInput? iameFirstMissingPaymentInput({
+  required String? mode,
+  required bool hasDate,
+  bool? declared,
+  bool checkDeclaration = false,
+}) {
+  if (mode == null || mode == '' || mode == '-') {
+    return IamePaymentInput.mode;
+  }
+  if (!hasDate) {
+    return IamePaymentInput.date;
+  }
+  if (checkDeclaration && declared != true) {
+    return IamePaymentInput.declaration;
+  }
+  return null;
+}

@@ -1,6 +1,7 @@
 import '/backend/supabase/supabase.dart';
 import '/pages/user_pages/iame_pages/iame_form_helpers.dart';
 import '/backend/api_requests/api_calls.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/index.dart';
@@ -15,6 +16,143 @@ class IameRegistrationModel extends FlutterFlowModel<IameRegistrationWidget> {
 
   /// Page shown in the PageView (0-based), for the step header.
   int currentStep = 0;
+
+  // Form feedback (design-system.md "Form feedback", 2026-12-09).
+  /// Tick on the page-6 "Save" button after a successful save.
+  final saveTick = AppSuccessTick();
+
+  /// Shake targets, in form order per page.
+  final fmsciLicenseShakeKey = GlobalKey<AppShakeTargetState>();
+  final no1DropDownShakeKey = GlobalKey<AppShakeTargetState>();
+  final numbersSectionShakeKey = GlobalKey<AppShakeTargetState>();
+  final addressLaneShakeKey = GlobalKey<AppShakeTargetState>();
+  final streetLaneShakeKey = GlobalKey<AppShakeTargetState>();
+  final cityTextShakeKey = GlobalKey<AppShakeTargetState>();
+  final stateTextFieldShakeKey = GlobalKey<AppShakeTargetState>();
+  final zipcodeTextFieldShakeKey = GlobalKey<AppShakeTargetState>();
+  final countryTextFieldShakeKey = GlobalKey<AppShakeTargetState>();
+  final emergencyTextFieldShakeKey = GlobalKey<AppShakeTargetState>();
+  final relationshipTextFieldShakeKey = GlobalKey<AppShakeTargetState>();
+  final emergencyCodeShakeKey = GlobalKey<AppShakeTargetState>();
+  final emergencyPhoneShakeKey = GlobalKey<AppShakeTargetState>();
+  final emergencyEmailShakeKey = GlobalKey<AppShakeTargetState>();
+  final entrantManagerShakeKey = GlobalKey<AppShakeTargetState>();
+  final entrantMobileShakeKey = GlobalKey<AppShakeTargetState>();
+  final entrantemailShakeKey = GlobalKey<AppShakeTargetState>();
+  final entrantFmsciShakeKey = GlobalKey<AppShakeTargetState>();
+  final tyrePaymentModeShakeKey = GlobalKey<AppShakeTargetState>();
+  final paymentDateShakeKey = GlobalKey<AppShakeTargetState>();
+  final paymentRefernceShakeKey = GlobalKey<AppShakeTargetState>();
+  final paymentProofShakeKey = GlobalKey<AppShakeTargetState>();
+  final declarationShakeKey = GlobalKey<AppShakeTargetState>();
+
+  /// Validated text fields of each Form, in form order: (shake key, the
+  /// field's own validator, its controller).
+  List<IameValidatedField> get basicInfoFields => [
+        (
+          key: fmsciLicenseShakeKey,
+          validator: fmsciLicenseTextControllerValidator,
+          controller: fmsciLicenseTextController,
+        ),
+      ];
+
+  List<IameValidatedField> get addressFields => [
+        (
+          key: addressLaneShakeKey,
+          validator: addressLaneTextControllerValidator,
+          controller: addressLaneTextController,
+        ),
+        (
+          key: streetLaneShakeKey,
+          validator: streetLaneTextControllerValidator,
+          controller: streetLaneTextController,
+        ),
+        (
+          key: cityTextShakeKey,
+          validator: cityTextTextControllerValidator,
+          controller: cityTextTextController,
+        ),
+        (
+          key: stateTextFieldShakeKey,
+          validator: stateTextFieldTextControllerValidator,
+          controller: stateTextFieldTextController,
+        ),
+        (
+          key: zipcodeTextFieldShakeKey,
+          validator: zipcodeTextFieldTextControllerValidator,
+          controller: zipcodeTextFieldTextController,
+        ),
+        (
+          key: countryTextFieldShakeKey,
+          validator: countryTextFieldTextControllerValidator,
+          controller: countryTextFieldTextController,
+        ),
+        (
+          key: emergencyTextFieldShakeKey,
+          validator: emergencyTextFieldTextControllerValidator,
+          controller: emergencyTextFieldTextController,
+        ),
+        (
+          key: relationshipTextFieldShakeKey,
+          validator: relationshipTextFieldTextControllerValidator,
+          controller: relationshipTextFieldTextController,
+        ),
+        (
+          key: emergencyCodeShakeKey,
+          validator: textController10Validator,
+          controller: textController10,
+        ),
+        (
+          key: emergencyPhoneShakeKey,
+          validator: emergencycontactTextFieldTextController1Validator,
+          controller: emergencycontactTextFieldTextController1,
+        ),
+        (
+          key: emergencyEmailShakeKey,
+          validator: emergencycontactTextFieldTextController2Validator,
+          controller: emergencycontactTextFieldTextController2,
+        ),
+      ];
+
+  List<IameValidatedField> get entrantFields => [
+        (
+          key: entrantManagerShakeKey,
+          validator: entrantManagerTextControllerValidator,
+          controller: entrantManagerTextController,
+        ),
+        (
+          key: entrantMobileShakeKey,
+          validator: entrantMobileTextControllerValidator,
+          controller: entrantMobileTextController,
+        ),
+        (
+          key: entrantemailShakeKey,
+          validator: entrantemailTextControllerValidator,
+          controller: entrantemailTextController,
+        ),
+        (
+          key: entrantFmsciShakeKey,
+          validator: entrantFmsciTextControllerValidator,
+          controller: entrantFmsciTextController,
+        ),
+      ];
+
+  List<IameValidatedField> get paymentFields => [
+        (
+          key: paymentRefernceShakeKey,
+          validator: paymentRefernceTextControllerValidator,
+          controller: paymentRefernceTextController,
+        ),
+      ];
+
+  /// Shake key of the page-6 payment input [input].
+  GlobalKey<AppShakeTargetState> paymentInputShakeKey(
+          IamePaymentInput input) =>
+      switch (input) {
+        IamePaymentInput.mode => tyrePaymentModeShakeKey,
+        IamePaymentInput.date => paymentDateShakeKey,
+        IamePaymentInput.declaration => declarationShakeKey,
+      };
 
   /// "Total Payable": entry (or late) fee + tyre fee + fuel fee.
   int totalPayable(DateTime? lateFeeDate) => iameTotalPayable(
@@ -406,6 +544,8 @@ class IameRegistrationModel extends FlutterFlowModel<IameRegistrationWidget> {
 
   @override
   void dispose() {
+    saveTick.dispose();
+
     fmsciLicenseFocusNode?.dispose();
     fmsciLicenseTextController?.dispose();
 
@@ -466,4 +606,36 @@ class IameRegistrationModel extends FlutterFlowModel<IameRegistrationWidget> {
       tyreFeeRadioButtonValueController?.value;
   String? get fuelFeeRadioButtonValue =>
       fuelFeeRadioButtonValueController?.value;
+}
+
+/// A validated text field of the IAME form: its shake key, its own validator
+/// and its controller.
+typedef IameValidatedField = ({
+  GlobalKey<AppShakeTargetState> key,
+  String? Function(BuildContext, String?)? validator,
+  TextEditingController? controller,
+});
+
+/// Whether [field]'s validator currently fails on the controller text (the
+/// same validator `Form.validate()` just ran; nothing is changed).
+bool iameFieldFails(BuildContext context, IameValidatedField field) =>
+    field.validator?.call(context, field.controller?.text) != null;
+
+/// Shake keys of the failing [fields], in form order.
+List<GlobalKey<AppShakeTargetState>> iameFailingFieldKeys(
+        BuildContext context, List<IameValidatedField> fields) =>
+    [
+      for (final f in fields)
+        if (iameFieldFails(context, f)) f.key,
+    ];
+
+/// After a refused `formKey.validate()`: scrolls to the first failing field
+/// of [fields] and shakes the failing ones. Never awaited by the buttons.
+Future<void> revealIameInvalidFields(
+    BuildContext context, List<IameValidatedField> fields) {
+  final failing = iameFailingFieldKeys(context, fields);
+  if (failing.isEmpty) {
+    return Future.value();
+  }
+  return revealFirstProblem(failing.first, alsoShake: failing.skip(1));
 }

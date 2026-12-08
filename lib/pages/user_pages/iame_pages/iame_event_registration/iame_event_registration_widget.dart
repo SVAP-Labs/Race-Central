@@ -3,6 +3,7 @@ import '/components/app_message.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/supabase.dart';
+import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -189,7 +190,7 @@ class _IameEventRegistrationWidgetState
                                         .fontStyle,
                                   ),
                         ),
-                        Container(
+                        AppShakeTarget(key: _model.categoryShakeKey, child: Container(
                           width: double.infinity,
                           height: 56.0,
                           decoration: BoxDecoration(
@@ -249,7 +250,7 @@ class _IameEventRegistrationWidgetState
                             isSearchable: false,
                             isMultiSelect: false,
                           ),
-                        ),
+                        )),
                       ].divide(SizedBox(height: 8.0)),
                     ),
                     Column(
@@ -273,7 +274,7 @@ class _IameEventRegistrationWidgetState
                                         .fontStyle,
                                   ),
                         ),
-                        Container(
+                        AppShakeTarget(key: _model.teamNameShakeKey, child: Container(
                           width: double.infinity,
                           height: 56.0,
                           decoration: BoxDecoration(
@@ -369,7 +370,7 @@ class _IameEventRegistrationWidgetState
                               );
                             },
                           ),
-                        ),
+                        )),
                       ].divide(SizedBox(height: 8.0)),
                     ),
                     if (_model.formError != null)
@@ -435,11 +436,13 @@ class _IameEventRegistrationWidgetState
                             if ((_model.categoryValue ?? '').isEmpty) {
                               safeSetState(() => _model.formError =
                                   'Please choose your entry category.');
+                              revealFirstProblem(_model.categoryShakeKey);
                               return;
                             }
                             if ((_model.teamNameValue ?? '').isEmpty) {
                               safeSetState(() => _model.formError =
                                   'Please choose your team.');
+                              revealFirstProblem(_model.teamNameShakeKey);
                               return;
                             }
                             safeSetState(() => _model.formError = null);
@@ -464,6 +467,7 @@ class _IameEventRegistrationWidgetState
                                 null) {
                               safeSetState(() => _model.formError =
                                   'You have already registered for this category in this event.');
+                              revealFirstProblem(_model.categoryShakeKey);
                             } else {
                               var confirmDialogResponse = await showDialog<
                                       bool>(

@@ -1,6 +1,10 @@
 import '/components/step_progress_header.dart';
 import '/components/app_message.dart';
 import '/components/status_chip.dart';
+import 'dart:async' show unawaited;
+
+import '/flutter_flow/app_form_feedback.dart';
+import '/pages/user_pages/meco_pages/meco_form_feedback.dart';
 import '/pages/user_pages/meco_pages/meco_form_helpers.dart';
 import '/pages/user_pages/registration_form_helpers.dart';
 import '/auth/firebase_auth/auth_util.dart';
@@ -347,6 +351,52 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
       }
       return false;
     }
+  }
+
+  /// Form feedback (2026-12-09): after a refused `formKey.validate()` on
+  /// PageView page [page], scroll to and shake the first field whose
+  /// validator fails (also shakes the others). Next to the existing red
+  /// field errors; changes nothing, never awaited.
+  void _revealInvalidFields(int page) {
+    final failing = _model.failingFieldTargets(context, page);
+    if (failing.isEmpty) {
+      return;
+    }
+    unawaited(revealFirstProblem(failing.first, alsoShake: failing.skip(1)));
+  }
+
+  /// Form feedback: scroll to and shake [targets] (form order) next to an
+  /// existing payment message. Never awaited.
+  void _revealTargets(List<GlobalKey<AppShakeTargetState>> targets) {
+    if (targets.isEmpty) {
+      return;
+    }
+    unawaited(revealFirstProblem(targets.first, alsoShake: targets.skip(1)));
+  }
+
+  /// Shake targets of the entry-fee page (page 5) payment fields.
+  GlobalKey<AppShakeTargetState> _entryFeeTarget(MecoFeeField field) =>
+      switch (field) {
+        MecoFeeField.amount => _model.entryFeeAmountShakeKey,
+        MecoFeeField.mode => _model.feePayModeShakeKey,
+        MecoFeeField.date => _model.feeDateShakeKey,
+      };
+
+  /// Shake targets of the tyre-fee page (page 6) payment fields.
+  GlobalKey<AppShakeTargetState> _tyreFeeTarget(MecoFeeField field) =>
+      switch (field) {
+        MecoFeeField.amount => _model.tyreFeeAmountShakeKey,
+        MecoFeeField.mode => _model.tyrePayModeShakeKey,
+        MecoFeeField.date => _model.tyreDateShakeKey,
+      };
+
+  /// Page 6 Save/Submit payment message: the missing tyre-fee fields.
+  void _revealTyreFeeProblems() {
+    _revealTargets(mecoTyreFeeMissing(
+      amount: _model.tyreFeeRadioButtonValue,
+      paymentMode: _model.tyrePaymentModeValue,
+      hasDate: _model.psTyreTransDate != null || _model.datePicked2 != null,
+    ).map(_tyreFeeTarget).toList());
   }
 
   /// Approved and rejected entries never open the form (M1, J7 as IAME/JK):
@@ -1340,7 +1390,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _model.fmsciLicenseShakeKey, child: TextFormField(
                                                           controller: _model
                                                                   .fmsciLicenseTextController ??=
                                                               TextEditingController(
@@ -1526,7 +1576,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                     StyledDivider(
@@ -1673,6 +1723,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         !_model.formKey3
                                                             .currentState!
                                                             .validate()) {
+                                                      _revealInvalidFields(0);
                                                       return;
                                                     }
                                                     if (!_canWrite([
@@ -2035,7 +2086,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .fontStyle,
                                                         ),
                                               )),
-                                              Padding(
+                                              AppShakeTarget(key: _model.numbersSectionShakeKey, child: Padding(
                                                 padding: EdgeInsetsDirectional
                                                     .fromSTEB(
                                                         0.0, 10.0, 0.0, 0.0),
@@ -2075,7 +2126,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                       .fontStyle,
                                                                 ),
                                                           ),
-                                                          FlutterFlowDropDown<
+                                                          AppShakeTarget(key: _model.no1DropDownShakeKey, child: FlutterFlowDropDown<
                                                               String>(
                                                             controller: _model
                                                                     .no1DropDownValueController ??=
@@ -2143,7 +2194,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             isSearchable: false,
                                                             isMultiSelect:
                                                                 false,
-                                                          ),
+                                                          )),
                                                         ].divide(SizedBox(
                                                             width: 15.0)),
                                                       ),
@@ -2245,7 +2296,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     ),
                                                   ],
                                                 ),
-                                              ),
+                                              )),
                                             ].divide(SizedBox(height: 8.0)),
                                           ),
                                         ),
@@ -2391,6 +2442,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   if (numberMessage != null) {
                                                     showAppMessage(context,
                                                         numberMessage);
+                                                    _revealTargets([
+                                                      mecoNumberMessageTargetsOption1(
+                                                              numberMessage)
+                                                          ? _model
+                                                              .no1DropDownShakeKey
+                                                          : _model
+                                                              .numbersSectionShakeKey
+                                                    ]);
                                                     return;
                                                   }
                                                   final userRef =
@@ -2658,7 +2717,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _model.addressLaneShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .addressLaneTextController,
                                                           focusNode: _model
@@ -2840,7 +2899,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -2856,7 +2915,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _model.streetLaneShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .streetLaneTextController,
                                                           focusNode: _model
@@ -3038,7 +3097,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -3054,7 +3113,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _model.cityShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .cityTextTextController,
                                                           focusNode: _model
@@ -3235,7 +3294,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -3251,7 +3310,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _model.stateShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .stateTextFieldTextController,
                                                           focusNode: _model
@@ -3435,7 +3494,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -3451,7 +3510,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _model.zipcodeShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .zipcodeTextFieldTextController,
                                                           focusNode: _model
@@ -3616,7 +3675,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               .zipcodeTextFieldTextControllerValidator
                                                               .asValidator(
                                                                   context),
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -3936,7 +3995,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _model.emergencyNameShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .emergencyTextFieldTextController,
                                                           focusNode: _model
@@ -4119,7 +4178,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -4135,7 +4194,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _model.relationshipShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .relationshipTextFieldTextController,
                                                           focusNode: _model
@@ -4319,7 +4378,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 );
                                                               }),
                                                           ],
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -4337,7 +4396,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               Container(
                                                             width: 30.0,
                                                             child:
-                                                                TextFormField(
+                                                                AppShakeTarget(key: _model.emergencyCodeShakeKey, child: TextFormField(
                                                               controller: _model
                                                                   .textController10,
                                                               focusNode: _model
@@ -4473,7 +4532,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .textController10Validator
                                                                   .asValidator(
                                                                       context),
-                                                            ),
+                                                            )),
                                                           ),
                                                         ),
                                                       ),
@@ -4491,7 +4550,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                     .width *
                                                                 0.7,
                                                             child:
-                                                                TextFormField(
+                                                                AppShakeTarget(key: _model.emergencyPhoneShakeKey, child: TextFormField(
                                                               controller: _model
                                                                   .emergencycontactTextFieldTextController1,
                                                               focusNode: _model
@@ -4655,7 +4714,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .emergencycontactTextFieldTextController1Validator
                                                                   .asValidator(
                                                                       context),
-                                                            ),
+                                                            )),
                                                           ),
                                                         ),
                                                       ),
@@ -4673,7 +4732,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                         context)
                                                                     .width *
                                                                 1.0,
-                                                        child: TextFormField(
+                                                        child: AppShakeTarget(key: _model.emergencyEmailShakeKey, child: TextFormField(
                                                           controller: _model
                                                               .emergencycontactTextFieldTextController2,
                                                           focusNode: _model
@@ -4835,7 +4894,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               .emergencycontactTextFieldTextController2Validator
                                                               .asValidator(
                                                                   context),
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                   ),
@@ -4963,6 +5022,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     !_model
                                                         .formKey1.currentState!
                                                         .validate()) {
+                                                  _revealInvalidFields(2);
                                                   return;
                                                 }
 
@@ -5181,7 +5241,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 context)
                                                             .width *
                                                         1.0,
-                                                    child: TextFormField(
+                                                    child: AppShakeTarget(key: _model.entrantManagerShakeKey, child: TextFormField(
                                                       controller: _model
                                                               .entrantManagerTextController ??=
                                                           TextEditingController(
@@ -5367,7 +5427,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             );
                                                           }),
                                                       ],
-                                                    ),
+                                                    )),
                                                   ),
                                                 ),
                                                 Align(
@@ -5379,7 +5439,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 context)
                                                             .width *
                                                         1.0,
-                                                    child: TextFormField(
+                                                    child: AppShakeTarget(key: _model.entrantMobileShakeKey, child: TextFormField(
                                                       controller: _model
                                                               .entrantMobileTextController ??=
                                                           TextEditingController(
@@ -5548,7 +5608,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       validator: _model
                                                           .entrantMobileTextControllerValidator
                                                           .asValidator(context),
-                                                    ),
+                                                    )),
                                                   ),
                                                 ),
                                                 Align(
@@ -5560,7 +5620,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 context)
                                                             .width *
                                                         1.0,
-                                                    child: TextFormField(
+                                                    child: AppShakeTarget(key: _model.entrantEmailShakeKey, child: TextFormField(
                                                       controller: _model
                                                               .entrantemailTextController ??=
                                                           TextEditingController(
@@ -5726,7 +5786,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       validator: _model
                                                           .entrantemailTextControllerValidator
                                                           .asValidator(context),
-                                                    ),
+                                                    )),
                                                   ),
                                                 ),
                                                 Align(
@@ -5738,7 +5798,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 context)
                                                             .width *
                                                         1.0,
-                                                    child: TextFormField(
+                                                    child: AppShakeTarget(key: _model.entrantFmsciShakeKey, child: TextFormField(
                                                       controller: _model
                                                               .entrantFmsciTextController ??=
                                                           TextEditingController(
@@ -5925,7 +5985,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             );
                                                           }),
                                                       ],
-                                                    ),
+                                                    )),
                                                   ),
                                                 ),
                                               ].divide(SizedBox(height: 8.0)),
@@ -6065,6 +6125,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                             !_model.formKey4
                                                                 .currentState!
                                                                 .validate()) {
+                                                          _revealInvalidFields(3);
                                                           return;
                                                         }
                                                         if (!_canWrite([
@@ -7676,7 +7737,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .fontStyle,
                                                         ),
                                               )),
-                                              FlutterFlowDropDown<String>(
+                                              AppShakeTarget(key: _model.feePayModeShakeKey, child: FlutterFlowDropDown<String>(
                                                 controller: _model
                                                         .feePayModeDropDownValueController ??=
                                                     FormFieldController<String>(
@@ -7741,7 +7802,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                 isOverButton: false,
                                                 isSearchable: false,
                                                 isMultiSelect: false,
-                                              ),
+                                              )),
                                               SelectionArea(
                                                   child: Text(
                                                 'Date of Transaction - For Entry Fee',
@@ -7773,7 +7834,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .fontStyle,
                                                         ),
                                               )),
-                                              Row(
+                                              AppShakeTarget(key: _model.feeDateShakeKey, child: Row(
                                                 mainAxisSize: MainAxisSize.max,
                                                 mainAxisAlignment:
                                                     MainAxisAlignment
@@ -7929,7 +7990,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     },
                                                   ),
                                                 ],
-                                              ),
+                                              )),
                                               SelectionArea(
                                                   child: Text(
                                                 'Amount Paid',
@@ -8107,7 +8168,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               .first
                                                           : null;
 
-                                                  return keepRadioColoursWhenLocked(
+                                                  return AppShakeTarget(key: _model.entryFeeAmountShakeKey, child: keepRadioColoursWhenLocked(
                                                     locked: locked,
                                                     selected: FlutterFlowTheme.of(context).error,
                                                     unselected: FlutterFlowTheme.of(context).secondaryText,
@@ -8263,7 +8324,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                 .start,
                                                       ),
                                                     ],
-                                                  ));
+                                                  )));
                                                 },
                                               ),
                                               SelectionArea(
@@ -8306,7 +8367,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       MediaQuery.sizeOf(context)
                                                               .width *
                                                           1.0,
-                                                  child: TextFormField(
+                                                  child: AppShakeTarget(key: _model.feeUtrShakeKey, child: TextFormField(
                                                     controller: _model
                                                             .feeUTRTextFieldTextController ??=
                                                         TextEditingController(
@@ -8453,7 +8514,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           );
                                                         }),
                                                     ],
-                                                  ),
+                                                  )),
                                                 ),
                                               ),
                                             ].divide(SizedBox(height: 8.0)),
@@ -8594,6 +8655,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                               .validate())) {
                                                     safeSetState(() => _model
                                                         .aOVValidate = false);
+                                                    _revealInvalidFields(4);
                                                     return;
                                                   }
                                                   if (freeEntryFee == null &&
@@ -8603,6 +8665,9 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     // starts at '-'); kept as a guard.
                                                     showAppMessage(context,
                                                         'Please select the payment mode.');
+                                                    _revealTargets([
+                                                      _model.feePayModeShakeKey
+                                                    ]);
                                                     _model.aOVValidate = false;
                                                     safeSetState(() {});
                                                     return;
@@ -8688,10 +8753,25 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     } else {
                                                       showAppMessage(context,
                                                           'Please choose the payment mode and the amount paid.');
+                                                      _revealTargets(
+                                                          mecoEntryFeeMissing(
+                                                        paymentMode: _model
+                                                            .feePayModeDropDownValue,
+                                                        earlyFeeValue: _model
+                                                            .earlyfeeRadioButtonValue,
+                                                        lateFeeValue: _model
+                                                            .latefeeRadioButtonValue,
+                                                      )
+                                                              .map(
+                                                                  _entryFeeTarget)
+                                                              .toList());
                                                     }
                                                   } else {
                                                     showAppMessage(context,
                                                         'Please select the fee transaction date.');
+                                                    _revealTargets([
+                                                      _model.feeDateShakeKey
+                                                    ]);
                                                   }
 
                                                   safeSetState(() {});
@@ -9505,7 +9585,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                         ),
                                                   ),
                                                 ),
-                                              keepRadioColoursWhenLocked(
+                                              AppShakeTarget(key: _model.tyreFeeAmountShakeKey, child: keepRadioColoursWhenLocked(
                                                 locked: locked,
                                                 selected: FlutterFlowTheme.of(context).error,
                                                 unselected: FlutterFlowTheme.of(context).secondaryText,
@@ -9578,7 +9658,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     WrapAlignment.start,
                                                 verticalAlignment:
                                                     WrapCrossAlignment.start,
-                                              )),
+                                              ))),
                                             ],
                                           ),
                                         );
@@ -9716,7 +9796,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .fontStyle,
                                                         ),
                                               )),
-                                              FlutterFlowDropDown<String>(
+                                              AppShakeTarget(key: _model.tyrePayModeShakeKey, child: FlutterFlowDropDown<String>(
                                                 controller: _model
                                                         .tyrePaymentModeValueController ??=
                                                     FormFieldController<String>(
@@ -9781,7 +9861,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                 isOverButton: false,
                                                 isSearchable: false,
                                                 isMultiSelect: false,
-                                              ),
+                                              )),
                                               SelectionArea(
                                                   child: Text(
                                                 'Date of Transaction - For Tyre Payment',
@@ -9813,7 +9893,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                                   .fontStyle,
                                                         ),
                                               )),
-                                              Row(
+                                              AppShakeTarget(key: _model.tyreDateShakeKey, child: Row(
                                                 mainAxisSize: MainAxisSize.max,
                                                 mainAxisAlignment:
                                                     MainAxisAlignment
@@ -9969,7 +10049,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                     },
                                                   ),
                                                 ],
-                                              ),
+                                              )),
                                               Padding(
                                                 padding: EdgeInsetsDirectional
                                                     .fromSTEB(
@@ -10016,7 +10096,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       MediaQuery.sizeOf(context)
                                                               .width *
                                                           1.0,
-                                                  child: TextFormField(
+                                                  child: AppShakeTarget(key: _model.tyreUtrShakeKey, child: TextFormField(
                                                     controller: _model
                                                             .textController18 ??=
                                                         TextEditingController(
@@ -10163,7 +10243,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           );
                                                         }),
                                                     ],
-                                                  ),
+                                                  )),
                                                 ),
                                               ),
                                             ].divide(SizedBox(height: 8.0)),
@@ -10412,11 +10492,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       !_model.formKey6
                                                           .currentState!
                                                           .validate())) {
+                                                _revealInvalidFields(5);
                                                 return;
                                               }
                                               if (freeTyreFee == null &&
                                                   _model.tyrePaymentModeValue ==
                                                       null) {
+                                                _revealTargets([
+                                                  _model.tyrePayModeShakeKey
+                                                ]);
                                                 return;
                                               }
                                               if (freeTyreFee != null ||
@@ -10489,11 +10573,14 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   'Saved.',
                                                   type: AppMessageType.success,
                                                 );
+                                                _model.saveTick.show();
                                               } else {
                                                 showAppMessage(context,
                                                     'Please choose the payment amount, mode and transaction date.');
+                                                _revealTyreFeeProblems();
                                               }
                                             },
+                                            successTick: _model.saveTick,
                                             text: 'Save',
                                             icon: Icon(
                                               Icons.save,
@@ -10584,11 +10671,15 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                           !_model.formKey6
                                                               .currentState!
                                                               .validate())) {
+                                                    _revealInvalidFields(5);
                                                     return;
                                                   }
                                                   if (freeTyreFee == null &&
                                                       _model.tyrePaymentModeValue ==
                                                           null) {
+                                                    _revealTargets([
+                                                      _model.tyrePayModeShakeKey
+                                                    ]);
                                                     return;
                                                   }
                                                   if (freeTyreFee != null ||
@@ -10709,6 +10800,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                   } else {
                                                     showAppMessage(context,
                                                         'Please choose the payment mode and the transaction date.');
+                                                    _revealTyreFeeProblems();
                                                   }
                                                 },
                                                 text: 'Submit',

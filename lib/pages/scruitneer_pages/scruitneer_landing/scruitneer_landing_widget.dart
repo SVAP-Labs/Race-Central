@@ -1,6 +1,7 @@
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/supabase/scrutineer_access.dart';
 import '/backend/supabase/supabase.dart';
+import '/components/app_message.dart';
 import '/components/event_cover_image.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -52,9 +53,12 @@ class _ScruitneerLandingWidgetState extends State<ScruitneerLandingWidget> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text("Couldn't refresh. Check your connection.")),
+      // Same text and duration as the old plain SnackBar (default 4 s).
+      showAppMessage(
+        context,
+        "Couldn't refresh. Check your connection.",
+        type: AppMessageType.error,
+        duration: const Duration(milliseconds: 4000),
       );
     }
   }

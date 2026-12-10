@@ -2,6 +2,22 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-10 — App updates: Play in-app update, optional prompt, foreground re-check (AU1, uncommitted)
+- User asked (2026-12-10) for careful, fast user updates: A optional prompt, B re-check on resume, C native
+  Play in-app update. New dep `in_app_update: 5.0.0` (Android only; no iOS/web code paths call it).
+- `lib/custom_code/app_update/app_update_policy.dart` (pure: isVersionOlder, decideUpdateLevel,
+  AppUpdateConfig.fromData, throttles) + `app_update_flow.dart` (runAppUpdateCheck, Play immediate/flexible,
+  themed dialogs, `AppUpdateWatcher`). `forceUpdateCheck` now delegates; same signature + return values.
+- Firestore `app_version` still decides WHETHER (min = forced, latest = optional); Play decides HOW on Android.
+  Forced: Play immediate update first, else the same blocking "Update Required" dialog (now theme-styled; its
+  button retries Play, else store URL). Empty store URL still fails open. Optional: Android Play flexible
+  (download in background → "Restart now" prompt), iOS dialog with store link; never on web; once per 12 h per
+  version. Watcher (mobile only): on resume + every 30 min in foreground, max one check per 5 min.
+- Tests: test/unit/custom_code/app_update/app_update_policy_test.dart. analyze clean, 904+ tests pass.
+- Not testable without a Play install: user tests with Internal testing / internal app sharing on a phone.
+- Known (unchanged, pre-existing): on web a forced update shows the Android store link — web cache handling
+  belongs with web hosting (P3).
+
 ## 2026-12-09 — Form feedback: save tick, shake + scroll, messages (committed by user 2070f0b)
 - User-approved 2026-12-08 (decisions.md). Shared: `lib/flutter_flow/app_form_feedback.dart` (AppSuccessTick,
   AppShakeTarget, revealFirstProblem/revealProblems) + FFButtonWidget `successTick:` (ui-designer).

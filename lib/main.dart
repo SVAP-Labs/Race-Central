@@ -8,6 +8,7 @@ import 'auth/firebase_auth/firebase_user_provider.dart';
 import 'auth/firebase_auth/auth_util.dart';
 
 import '/backend/supabase/supabase.dart';
+import '/custom_code/app_update/app_update_flow.dart';
 import 'backend/firebase/firebase_config.dart';
 import 'flutter_flow/app_motion.dart';
 import 'flutter_flow/flutter_flow_util.dart';
@@ -85,11 +86,14 @@ class _MyAppState extends State<MyApp> {
       Duration(milliseconds: 1000),
       () => _appStateNotifier.stopShowingSplashImage(),
     );
+    // Re-check for app updates on return to the foreground (mobile only).
+    AppUpdateWatcher.instance.start();
   }
 
   @override
   void dispose() {
     authUserSub.cancel();
+    AppUpdateWatcher.instance.stop();
 
     super.dispose();
   }

@@ -52,3 +52,13 @@ devices + iOS, app description/audience, access instructions + demo logins (each
 services, regional differences, regulated-industry docs. Answers + recording script:
 `docs/store/app-review-notes.md`. Privacy policy draft: `docs/store/privacy-policy.md` (user posts on
 ranbolt.com; fill [ ] placeholders, retention period).
+
+## Update rollout (AU1, 2026-12-10)
+1. Upload .aab → Internal testing → install from Play on a phone, check with test logins.
+2. Promote to Production → **Publishing overview → Send for review** (promoting alone only saves).
+   Managed publishing is OFF: approved = live automatically. Staged rollout (20 → 50 → 100 %) for risky releases.
+3. When "Available on Google Play" at 100 %: Firestore `app_version` → `latest_version` = new version
+   (optional prompt + Play flexible update). Raise `min_required_version` only for a must-have fix, never
+   during an event weekend, and only after 100 % rollout (else users are blocked with no update offered).
+4. iOS: leave `ios_store_url` empty until the App Store version is live (empty = iOS never blocked).
+5. DB changes must work with the old app version until min_required_version is raised (organiser app too).

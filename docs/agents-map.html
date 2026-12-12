@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race Central agent map</title>
+<meta name="claude:search" content="Documentation page that maps the Claude Code agents used to develop the Race Central motorsport app. A diagram shows the main session orchestrating builder agents, a QA reviewer and championship representatives, and what each one touches. Cards list each agent's scope, limits and model, followed by the workflow and the project guardrails. Also known as an agent org chart or team topology.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1424);--ink:light-dark(#101418,#e8edf5);--mut:light-dark(#4a5568,#a8b3c4);--line:light-dark(#d6dbe3,#2a3a55);--card:light-dark(#f1f4f8,#13213a);--gold:#FFD700;--blue:light-dark(#0A47A2,#5b93ec);--blueFill:#0A47A2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:16px}
+h3{font-size:18px;font-weight:600}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--blueFill);color:#fff;padding-bottom:24px}
+header p{max-width:70ch;margin:12px 0 0;color:#dce6f7}
+header b{color:var(--gold)}
+.fig{background:var(--blueFill);padding-top:0}
+figure{margin:0;background:var(--bg);border-radius:14px;padding:clamp(10px,2vw,24px);overflow-x:auto}
+svg{display:block;width:100%;min-width:720px;height:auto;color:var(--ink)}
+figcaption{color:var(--mut);font-size:14px;margin-top:10px;max-width:90ch}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;counter-reset:s}
+.steps div{background:var(--card);border-radius:10px;padding:16px;border-top:4px solid var(--gold)}
+.steps b{display:block;font-family:"Inter Tight";font-size:17px;margin-bottom:4px}
+.steps p{margin:0;color:var(--mut);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.card{background:var(--card);border-radius:10px;padding:18px}
+.card h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tag{font:600 13px Inter;padding:2px 8px;border-radius:99px;background:var(--gold);color:#101418}
+.tag.b{background:var(--blueFill);color:#fff}
+.card p{margin:8px 0 0;font-size:15px}
+.card ul{margin:8px 0 0;padding-left:18px;font-size:15px}
+.card .no{color:var(--mut)}
+.alt{background:var(--card)}
+.alt .card{background:var(--bg)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Inter Tight";font-weight:600}
+code{font-size:14px;overflow-wrap:anywhere}
+.rules{columns:2 320px;gap:32px;padding-left:20px;margin:0}
+.rules li{break-inside:avoid;margin-bottom:10px}
+footer{color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+  <h1>Race Central agent map</h1>
+  <p>How Race Central is developed with Claude Code. The <b>main session</b> plans the work and hands it out.
+  <b>Builder</b> agents write code, <b>qa-reviewer</b> checks every change, and the <b>domain representatives</b> say
+  what each championship and the scrutineer need, then confirm nothing broke. Sub-agents cannot start
+  other agents, so all hand-offs go through the main session.</p>
+</div></header>
+
+<section class="band fig"><div class="wrap">
+<figure>
+<svg viewBox="0 0 1000 540" role="img" aria-label="The user gives tasks to the main session. It briefs the domain representatives and the builder agents. Builders send their diff to qa-reviewer, which returns a verdict to the main session. Builders edit app code, read Supabase prod and build the platforms. Everyone reads the shared project memory.">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+  </defs>
+  <g font-family="Inter, sans-serif" font-size="12" fill="currentColor">
+
+  <!-- user -->
+  <rect x="400" y="14" width="200" height="50" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+  <text x="500" y="35" text-anchor="middle" font-weight="700" font-size="14">You (user)</text>
+  <text x="500" y="53" text-anchor="middle" opacity=".75">decide · test · commit</text>
+  <line x1="480" y1="64" x2="480" y2="110" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="472" y="92" text-anchor="end">task</text>
+  <line x1="520" y1="110" x2="520" y2="66" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="528" y="92">report</text>
+
+  <!-- orchestrator -->
+  <rect x="300" y="112" width="320" height="66" rx="10" fill="#FFD700"/>
+  <text x="460" y="139" text-anchor="middle" font-weight="700" font-size="15" fill="#101418">Main session = orchestrator</text>
+  <text x="460" y="159" text-anchor="middle" fill="#101418">/orchestrate: plan · delegate · record</text>
+
+  <!-- qa -->
+  <rect x="700" y="112" width="284" height="66" rx="10" fill="#0A47A2"/>
+  <text x="842" y="134" text-anchor="middle" font-weight="700" font-size="15" fill="#fff">qa-reviewer</text>
+  <text x="842" y="152" text-anchor="middle" fill="#fff">reviews every diff, writes tests</text>
+  <text x="842" y="168" text-anchor="middle" fill="#dce6f7">backends always faked</text>
+  <line x1="700" y1="150" x2="624" y2="150" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="660" y="142" text-anchor="middle">verdict</text>
+
+  <!-- orchestrator to reps -->
+  <polyline points="300,145 126,145 126,218" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)" marker-start="url(#ar)"/>
+  <text x="136" y="137">① brief before · ④ verdict after</text>
+
+  <!-- orchestrator to builders -->
+  <line x1="460" y1="178" x2="460" y2="218" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="470" y="203">② brief</text>
+  <!-- builders to qa -->
+  <line x1="894" y1="220" x2="894" y2="180" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="904" y="203">③ diff</text>
+
+  <!-- reps panel -->
+  <rect x="16" y="220" width="220" height="238" rx="12" fill="none" stroke="currentColor" stroke-dasharray="5 4" opacity=".7"/>
+  <text x="30" y="242" font-weight="700" font-size="13">Domain representatives</text>
+  <text x="30" y="257" opacity=".75" font-size="11">advise + verify, never edit app code</text>
+  <g>
+    <rect x="30" y="266" width="192" height="40" rx="8" fill="none" stroke="currentColor"/>
+    <text x="42" y="283" font-weight="700">meco-championship</text>
+    <text x="42" y="299" opacity=".75" font-size="11">Karting → meco_pages</text>
+    <rect x="30" y="312" width="192" height="40" rx="8" fill="none" stroke="currentColor"/>
+    <text x="42" y="329" font-weight="700">iame-championship</text>
+    <text x="42" y="345" opacity=".75" font-size="11">Karting_IAME → iame_pages</text>
+    <rect x="30" y="358" width="192" height="40" rx="8" fill="none" stroke="currentColor"/>
+    <text x="42" y="375" font-weight="700">jk-championship</text>
+    <text x="42" y="391" opacity=".75" font-size="11">Racing → jk_pages</text>
+    <rect x="30" y="404" width="192" height="40" rx="8" fill="none" stroke="currentColor"/>
+    <text x="42" y="421" font-weight="700">scrutineer</text>
+    <text x="42" y="437" opacity=".75" font-size="11">scrutiny · sealing · sheets</text>
+  </g>
+
+  <!-- builders panel -->
+  <rect x="268" y="220" width="716" height="118" rx="12" fill="none" stroke="currentColor" stroke-dasharray="5 4" opacity=".7"/>
+  <text x="284" y="242" font-weight="700" font-size="13">Builders: write code</text>
+  <g>
+    <rect x="284" y="252" width="164" height="72" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="296" y="274" font-weight="700" font-size="13">ui-designer</text>
+    <text x="296" y="293" opacity=".8" font-size="11">theme, components,</text>
+    <text x="296" y="308" opacity=".8" font-size="11">layout, motion, a11y</text>
+    <rect x="460" y="252" width="164" height="72" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="472" y="274" font-weight="700" font-size="13">flutter-dev</text>
+    <text x="472" y="293" opacity=".8" font-size="11">features, navigation,</text>
+    <text x="472" y="308" opacity=".8" font-size="11">state, custom code</text>
+    <rect x="636" y="252" width="164" height="72" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="648" y="274" font-weight="700" font-size="13">supabase-data</text>
+    <text x="648" y="293" opacity=".8" font-size="11">schema, queries,</text>
+    <text x="648" y="308" opacity=".8" font-size="11">SQL proposals only</text>
+    <rect x="812" y="252" width="164" height="72" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="824" y="274" font-weight="700" font-size="13">release-platform</text>
+    <text x="824" y="293" opacity=".8" font-size="11">builds, Firebase, store,</text>
+    <text x="824" y="308" opacity=".8" font-size="11">FlutterFlow cherry-picks</text>
+  </g>
+
+  <!-- builders to resources -->
+  <line x1="366" y1="324" x2="366" y2="378" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="374" y="360">edits</text>
+  <line x1="542" y1="324" x2="542" y2="378" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="550" y="360">edits</text>
+  <line x1="718" y1="324" x2="718" y2="378" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="726" y="360">reads only</text>
+  <line x1="894" y1="324" x2="894" y2="378" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="902" y="360">builds</text>
+
+  <!-- resources -->
+  <rect x="284" y="380" width="340" height="66" rx="8" fill="currentColor" fill-opacity=".07"/>
+  <text x="298" y="402" font-weight="700" font-size="13">lib/ app code</text>
+  <text x="298" y="420" opacity=".8" font-size="11">screens, theme tokens, custom_code,</text>
+  <text x="298" y="435" opacity=".8" font-size="11">Dart table classes (lib/backend/supabase)</text>
+  <rect x="636" y="380" width="164" height="66" rx="8" fill="currentColor" fill-opacity=".07"/>
+  <text x="648" y="402" font-weight="700" font-size="13">Supabase prod</text>
+  <text x="648" y="420" opacity=".8" font-size="11">SELECT only; changes as</text>
+  <text x="648" y="435" opacity=".8" font-size="11">SQL that you apply</text>
+  <rect x="812" y="380" width="172" height="66" rx="8" fill="currentColor" fill-opacity=".07"/>
+  <text x="824" y="402" font-weight="700" font-size="13">Platforms</text>
+  <text x="824" y="420" opacity=".8" font-size="11">android/ ios/ web/,</text>
+  <text x="824" y="435" opacity=".8" font-size="11">firebase/, pubspec</text>
+
+  <!-- memory -->
+  <rect x="16" y="478" width="968" height="48" rx="10" fill="none" stroke="#FFD700" stroke-width="2.5"/>
+  <text x="500" y="498" text-anchor="middle" font-weight="700" font-size="13">Shared project memory: .claude/memory/ + .claude/agent-memory/&lt;agent&gt;/</text>
+  <text x="500" y="515" text-anchor="middle" opacity=".8">tasks · decisions · project-log · design-system · each agent's own facts. Everyone reads it first; the orchestrator records results.</text>
+  </g>
+</svg>
+<figcaption>Work flows top to bottom. The numbers give the order for one change: ① representatives brief, ② builders work, ③ qa-reviewer checks the diff, ④ representatives confirm their championship still behaves the same. Nothing is committed until you review it.</figcaption>
+</figure>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>One change, step by step</h2>
+  <div class="steps">
+    <div><b>Plan</b><p>Main session reads tasks.md, decisions.md and the project log, splits the work by owner and shows you the plan.</p></div>
+    <div><b>Brief</b><p>Affected representatives list what must not change, with file:line references. That goes into the builder's brief.</p></div>
+    <div><b>Build</b><p>Usual order: data → behaviour → look. Two agents never edit the same files at once.</p></div>
+    <div><b>Verify</b><p>qa-reviewer reviews the diff and runs analyze + tests. Representatives give a verdict. Blocking issues go back to the builder.</p></div>
+    <div><b>Record + report</b><p>Task status, project-log entry and new decisions are written down. You get the result and a check-list to test in the app.</p></div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Builders and reviewer</h2>
+  <div class="grid">
+    <div class="card"><h3>ui-designer <span class="tag">sonnet</span></h3>
+      <p>How the app looks: theme and tokens, shared components, layout polish, responsive phone/tablet/web, motion, accessibility. Owns <code>design-system.md</code>.</p>
+      <ul class="no"><li>Keeps gold + blue; no monochrome screens</li><li>Palette, font or whole-screen redesign needs your approval</li></ul></div>
+    <div class="card"><h3>flutter-dev <span class="tag">opus</span></h3>
+      <p>How the app behaves: screens, go_router navigation, FFAppState and page models, custom actions and widgets, refactoring FlutterFlow code.</p>
+      <ul class="no"><li>Refactors keep behaviour the same</li><li>No schema or Firebase config changes</li><li>Leaves legacy organiser pages alone</li></ul></div>
+    <div class="card"><h3>supabase-data <span class="tag">sonnet</span></h3>
+      <p>The data layer: schema knowledge, queries the app uses, Dart table classes, diagnosing data issues.</p>
+      <ul class="no"><li>Prod is read-only: SELECT and catalog queries</li><li>Changes go to <code>supabase/proposed/</code> with forward + rollback; you apply them</li><li>Checks impact on the organiser web app</li></ul></div>
+    <div class="card"><h3>release-platform <span class="tag">sonnet</span></h3>
+      <p>Builds and releases: web, APK/AAB, iOS config, versioning, Firebase functions, hosting and stores, dependency upgrades, cherry-picks from <code>flutterflow</code>.</p>
+      <ul class="no"><li>Asks before touching Firebase/Google config or signing</li><li>iOS changes are marked "verify on the Mac"</li></ul></div>
+    <div class="card"><h3>qa-reviewer <span class="tag b">opus</span></h3>
+      <p>Last step for every code change: regressions in core flows, look and uniformity, three-platform safety, data safety. Owns code-level tests in <code>test/</code>.</p>
+      <ul class="no"><li>Unit, widget and a few integration tests</li><li>Never calls real Supabase or Firebase</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Domain representatives</h2>
+  <p style="max-width:70ch;margin-top:0">Each championship family shares one entry form, so each family has one representative. They advise before a change and verify after it. They do not write app code; they keep their knowledge in <code>.claude/agent-memory/&lt;agent&gt;/</code> (categories, form flow, writes, field matrix).</p>
+  <table class="stack">
+    <thead><tr><th>Agent</th><th>Represents</th><th>Event type</th><th>Form / area</th></tr></thead>
+    <tbody>
+      <tr><td><b>meco-championship</b></td><td>MECO Motorsports: MECO Meritus Cup, Rotax / Indian National Karting Championship</td><td><code>Karting</code></td><td><code>meco_pages</code></td></tr>
+      <tr><td><b>iame-championship</b></td><td>RA Motorsports: IAME Series India, IAME Winter Cup</td><td><code>Karting_IAME</code></td><td><code>iame_pages</code></td></tr>
+      <tr><td><b>jk-championship</b></td><td>JK Tyre Motorsports: National Car Racing Championship (F4, touring, Levitas Cup, Royal Enfield 2W), JK Tyre Racing Festival</td><td><code>Racing</code></td><td><code>jk_pages</code></td></tr>
+      <tr><td><b>scrutineer</b></td><td>The Scrutineer user, all championships</td><td>all</td><td>scrutiny, sealing, seal summary, weighment, printable sheet spec</td></tr>
+    </tbody>
+  </table>
+  <p style="color:var(--mut);font-size:14px">A change to shared code (a shared form section or shared scrutiny code) is checked by every affected representative. RPPL (Indian Racing Festival) has no representative until it is onboarded.</p>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Rules every agent follows</h2>
+  <ul class="rules">
+    <li><b>Supabase prod is read-only for agents.</b> Any DDL, DML or RLS change is a SQL proposal that you apply.</li>
+    <li><b>No real backends in tests.</b> Agents test code only; you test the app on web and APK with the test logins and the test event.</li>
+    <li><b>Behaviour stays the same</b> in refactors. Registration, scrutiny, sealing, weighment, results and auth only change when you ask.</li>
+    <li><b>Keep the brand.</b> Gold + blue, theme tokens and shared components; light theme only.</li>
+    <li><b>Roles are never changed by a profile save.</b> New signups are Driver. The stored spelling <code>Scruitneer</code> stays.</li>
+    <li><b>Web, Android and iOS</b> must all compile; platform-only APIs are guarded.</li>
+    <li><b>No commits.</b> You review and commit; work happens on <code>migration_to_flutter</code>.</li>
+    <li><b>Legacy organiser code</b> (<code>s_o_m_pages</code>, <code>admin_pages</code>) is left alone until you schedule its removal.</li>
+  </ul>
+</div></section>
+
+<footer class="band"><div class="wrap">Source: <code>CLAUDE.md</code>, <code>.claude/agents/*.md</code> and <code>.claude/skills/orchestrate/SKILL.md</code> as of 2026-12-12.</div></footer>
+
+</body>
+</html>

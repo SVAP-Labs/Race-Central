@@ -116,5 +116,15 @@ Light, purposeful, never heavier: no new deps, no assets, nothing loops after lo
 - Rules: no blur, no animated shadows, no per-item animation beyond the cap, never delay navigation or saves.
   `assets/jsons/Speedometer.json` and its widget are off limits.
 
+## Race history (HI1, 2026-12-13)
+- `lib/pages/user_pages/race_history/race_history_widgets.dart`: `RaceHistoryCard` (white card, `alternate`
+  border, radius 12, 5dp left stripe in event colour via `eventAccent` — accent only, never text/icons),
+  `RaceHistorySeasonHeader` (titleMedium w600 `tertiary`), result `StatusChip`s, `PastEventTile`.
+- `PastEventTile`: the info-tile pattern shared with Race Day (white, `alternate` border, radius 8, titleSmall 14,
+  18dp icon) but 48dp high; Race Day's own 30dp tiles are left alone. Same icons as Race Day; 2 columns, 3 from 560dp.
+- `PastRacesLink` (Race Day AppBar action): icon+label (tertiary, 48dp) normally; icon-only IconButton with
+  tooltip when width < 400 or text scale > ~1.18, so it never crowds the 26pt title.
+- Pages cap content at 720dp, 16 margin, 12 between cards.
+
 ## Spacing, radii, components, screen patterns
 To be defined by `ui-designer` on its first design-system task (with user approval).

@@ -45,6 +45,10 @@ export '/pages/scruitneer_pages/scruitny_pages/with_a_drop_page/with_a_drop_page
     show WithADropPageWidget;
 export '/pages/scruitneer_pages/tyre_lots_page/tyre_lots_page_widget.dart'
     show TyreLotsPageWidget;
+export '/pages/user_pages/race_history/race_history_page/race_history_page_widget.dart'
+    show RaceHistoryPageWidget;
+export '/pages/user_pages/race_history/past_event_page/past_event_page_widget.dart'
+    show PastEventPageWidget;
 export '/pages/user_pages/meco_pages/meco_registration/meco_registration_widget.dart'
     show MecoRegistrationWidget;
 export '/pages/s_o_m_pages/s_o_m_approved/s_o_m_approved_widget.dart'

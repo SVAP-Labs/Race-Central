@@ -29,6 +29,9 @@ metadata:
 - Web browser back: simulate via SystemChannels.navigation 'pushRouteInformation' with the recorded entry (scrutiny_hub_await_push_test.dart).
 - Broadcast-stream events arrive after the frame of `pump()`: pump twice.
 
+- Entry-point buttons that call `context.pushNamed(X.routeName)`: `MaterialApp.router` + own `GoRouter` with a dummy GoRoute under the real name/path, tap, `pumpAndSettle`, find the dummy text (race_history_qa_test.dart, 2026-12-13). Text scale via `MediaQuery.copyWith(textScaler: TextScaler.linear(s))` inside the route builder.
+- Line endings: working files may be LF even when the brief says CRLF; compare `grep -c $'\r$'` on the file vs `git show HEAD:file` before calling it churn.
+
 ## Layout / keyboard
 - `tester.view.physicalSize`, `devicePixelRatio = 1`, `addTearDown(tester.view.reset)`; insets via `MediaQuery.copyWith`; `tester.takeException()` isNull = no overflow.
 - Keyboard: `tester.showKeyboard(field)` + `tester.view.viewInsets = FakeViewPadding(bottom: k)`; submit actions via `testTextInput.receiveAction`. Find FF fields by `decoration.labelText`. Check phone landscape 800x360 kbd 180.

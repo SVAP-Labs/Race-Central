@@ -293,6 +293,26 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           allowedRoles: const {UserRole.Sporting},
           builder: (context, params) => SealSummaryPageCopyWidget(),
         ),
+        // HI1 race history (2026-12-13): Driver only, read-only.
+        FFRoute(
+          name: RaceHistoryPageWidget.routeName,
+          path: RaceHistoryPageWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Driver},
+          builder: (context, params) => RaceHistoryPageWidget(),
+        ),
+        FFRoute(
+          name: PastEventPageWidget.routeName,
+          path: PastEventPageWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Driver},
+          builder: (context, params) => PastEventPageWidget(
+            registrationId: params.getParam(
+              'registrationId',
+              ParamType.String,
+            ),
+          ),
+        ),
         FFRoute(
           name: TyreLotsPageWidget.routeName,
           path: TyreLotsPageWidget.routePath,

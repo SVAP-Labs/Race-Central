@@ -2,6 +2,27 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-13 — HI1 driver race history (uncommitted)
+- User decisions 2026-12-13 (decisions.md): Race tab only; approved registrations of events with eventEndDate < today IST;
+  read-only past event, never the registration form; own result on the card.
+- New: `lib/backend/supabase/driver_race_history.dart` (pure rules istToday/isPastEventEnd/result summary/season
+  grouping + loaders loadDriverRaceHistory, loadPastRaceEntry (own + approved + past), RaceHistoryLoader; 5 plain
+  reads, no writes, never reads isEventCompleted); `lib/pages/user_pages/race_history/` (race_history_widgets.dart:
+  RaceHistoryCard, PastEventTile, PastRacesLink, SeePastRacesButton; race_history_page `/race-history`;
+  past_event_page `/past-event?registrationId=`). Routes Driver-only, pinned (44 routes).
+- Race Day: only a "Past races" AppBar link (icon-only < 400px / large text) + "See your past races" under "No race
+  yet". loadDriverEntries untouched (Race Day + Registered Events unchanged).
+- Card result: race_results linked by registration_id only; race_type finals / race_1..3 (not pre_finals, heats,
+  practice, qualifying); chips "R1 P3 · 15 pts", DNF/DNS/DSQ, never P0, no points total; none → "Results not published".
+- Past event tiles: Schedule, Entry List (card category), Race Results, Track Info, Notice Board, Regulations — same
+  navigation as Race Day; no scrutiny/tyres/live/payment. Tiles 48dp (Race Day's are 30dp).
+- Verdicts: MECO OK w/ notes (Meritus R1/R2 have no results → "not published", correct), IAME OK w/ notes (0 results
+  yet; depends on organiser app filling registration_id), JK OK (277/278 show results); QA PASS with notes.
+  analyze 0/39/6, 956 tests (+28 QA in test/unit/pages/race_history_qa_test.dart).
+- Follow-ups (non-blocking): refresh catches only `on Exception` (race_history_page_widget.dart:73,
+  past_event_page_widget.dart:86); heats/qualifying could be added to kHistoryRaceTypes later if wanted.
+- User checks on web/APK with the test login (check-list in the chat report 2026-12-13).
+
 ## 2026-12-10 — App updates: Play in-app update, optional prompt, foreground re-check (AU1, uncommitted)
 - User asked (2026-12-10) for careful, fast user updates: A optional prompt, B re-check on resume, C native
   Play in-app update. New dep `in_app_update: 5.0.0` (Android only; no iOS/web code paths call it).

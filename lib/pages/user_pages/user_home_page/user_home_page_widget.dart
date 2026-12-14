@@ -20,6 +20,8 @@ import 'package:simple_gradient_text/simple_gradient_text.dart';
 import 'package:webviewx_plus/webviewx_plus.dart';
 import '/pages/scruitneer_pages/tyre_lots_page/tyre_lots_helpers.dart'
     show isTyreLotEvent;
+import '/pages/user_pages/race_history/race_history_widgets.dart'
+    show PastRacesLink, SeePastRacesButton;
 import 'driver_tyres_sheet.dart';
 import 'user_home_page_model.dart';
 export 'user_home_page_model.dart';
@@ -176,7 +178,8 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
               gradientType: GradientType.linear,
             ),
           ),
-          actions: [],
+          // HI1: past races, shown with or without current races.
+          actions: [PastRacesLink()],
           centerTitle: false,
           elevation: 20.0,
         ),
@@ -223,11 +226,18 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
                                     snapshot.data!;
 
                                 if (listViewEventRegistrationsRowList.isEmpty) {
-                                  return AppEmptyState(
-                                    icon: Icons.sports_score_rounded,
-                                    title: 'No race yet',
-                                    message:
-                                        'Once an organiser approves your registration, your race appears here. Pull down to refresh.',
+                                  return Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      AppEmptyState(
+                                        icon: Icons.sports_score_rounded,
+                                        title: 'No race yet',
+                                        message:
+                                            'Once an organiser approves your registration, your race appears here. Pull down to refresh.',
+                                      ),
+                                      // HI1: past races from the empty state.
+                                      SeePastRacesButton(),
+                                    ],
                                   );
                                 }
 

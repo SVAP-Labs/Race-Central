@@ -3024,7 +3024,9 @@ class _KartDriverScrutinycheckWidgetState
                           ),
                           child: Container(
                             width: scrutinyFormWidth(context) * 0.6,
-                            height: 50.0,
+                            // Grows with large text / zoom instead of overflowing.
+                            constraints: const BoxConstraints(minHeight: 50.0),
+                            padding: const EdgeInsets.symmetric(vertical: 4.0),
                             decoration: BoxDecoration(
                               color: FlutterFlowTheme.of(context).success,
                               borderRadius: BorderRadius.circular(16.0),
@@ -3033,6 +3035,7 @@ class _KartDriverScrutinycheckWidgetState
                               alignment: AlignmentDirectional(0.0, 0.0),
                               child: Text(
                                 'Driver Check Passed',
+                                textAlign: TextAlign.center,
                                 style: FlutterFlowTheme.of(context)
                                     .bodyMedium
                                     .override(

@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-14 — Zoom / large-text overflow fixes (uncommitted)
+- "Vehicle Checks Passed" (4W one-make, open-wheel, touring, 2W) and "Driver Check Passed" (adult, kart,
+  2W): fixed `height` → `BoxConstraints(minHeight: same)` + small vertical padding + centred text, so the
+  banner grows with large text instead of overflowing (Kart Checks Passed already had this). Same for the
+  "Competition Number #" chip at the top of the 4 vehicle forms (minHeight 30).
+- Scrutiny Summary card: category line ends in "…" (Expanded + Flexible, maxLines 1); #number badge and
+  OK/Pending chip keep their size, text scales down (FittedBox scaleDown) at large zoom.
+- No change at normal text size. analyze clean on changed files; 956 tests pass.
+- WS4 Min Weight column is in code since a08ee67 (2026-12-06), one code path only; user saw it missing
+  2026-12-14 → likely an older build/web URL; to confirm with user.
+
 ## 2026-12-13 — HI1 driver race history (uncommitted)
 - User decisions 2026-12-13 (decisions.md): Race tab only; approved registrations of events with eventEndDate < today IST;
   read-only past event, never the registration form; own result on the card.

@@ -364,7 +364,9 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> wit
                                           CrossAxisAlignment.center,
                                       children: [
                                         Container(
-                                          height: 30.0,
+                                          // Grows with large text / zoom instead of overflowing.
+                                          constraints: const BoxConstraints(minHeight: 30.0),
+                                          padding: const EdgeInsets.symmetric(vertical: 4.0),
                                           decoration: BoxDecoration(
                                             color: FlutterFlowTheme.of(context)
                                                 .alternate,
@@ -4661,7 +4663,10 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> wit
                         ),
                         child: Container(
                           width: vehicleFormWidth(context) * 0.6,
-                          height: 35.0,
+                          // Grows with large text / zoom instead of overflowing.
+                          constraints: const BoxConstraints(minHeight: 35.0),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12.0, vertical: 4.0),
                           decoration: BoxDecoration(
                             color: FlutterFlowTheme.of(context).success,
                             borderRadius: BorderRadius.circular(16.0),
@@ -4670,6 +4675,7 @@ class _TwoWheelerScrutinyWidgetState extends State<TwoWheelerScrutinyWidget> wit
                             alignment: AlignmentDirectional(0.0, 0.0),
                             child: Text(
                               'Vehicle Checks Passed',
+                              textAlign: TextAlign.center,
                               style: FlutterFlowTheme.of(context)
                                   .bodyMedium
                                   .override(

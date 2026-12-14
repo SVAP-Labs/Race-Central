@@ -843,8 +843,8 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                                       dashGap: 4.0,
                                                                                     ),
                                                                                   ),
-                                                                                  child: Align(
-                                                                                    alignment: AlignmentDirectional(0.0, 0.0),
+                                                                                  child: FittedBox( // number shrinks to fit at large zoom
+                                                                                    fit: BoxFit.scaleDown,
                                                                                     child: Padding(
                                                                                       padding: EdgeInsets.all(8.0),
                                                                                       child: Text(
@@ -923,8 +923,9 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                                       color: FlutterFlowTheme.of(context).success,
                                                                                       borderRadius: BorderRadius.circular(6.0),
                                                                                     ),
-                                                                                    child: Align(
-                                                                                      alignment: AlignmentDirectional(0.0, 0.0),
+                                                                                    // Badge keeps its size; text shrinks to fit at large zoom.
+                                                                                    child: FittedBox(
+                                                                                      fit: BoxFit.scaleDown,
                                                                                       child: Text(
                                                                                         'OK',
                                                                                         textAlign: TextAlign.center,
@@ -952,8 +953,9 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                                       color: Color(0xFFE67E22),
                                                                                       borderRadius: BorderRadius.circular(6.0),
                                                                                     ),
-                                                                                    child: Align(
-                                                                                      alignment: AlignmentDirectional(0.0, 0.0),
+                                                                                    // Badge keeps its size; text shrinks to fit at large zoom.
+                                                                                    child: FittedBox(
+                                                                                      fit: BoxFit.scaleDown,
                                                                                       child: Text(
                                                                                         'Pending',
                                                                                         textAlign: TextAlign.center,
@@ -998,7 +1000,10 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                     MainAxisAlignment
                                                                         .spaceBetween,
                                                                 children: [
-                                                                  Row(
+                                                                  // Long category names end in "…"
+                                                                  // instead of running off the card.
+                                                                  Expanded(
+                                                                   child: Row(
                                                                     mainAxisSize:
                                                                         MainAxisSize
                                                                             .max,
@@ -1011,14 +1016,17 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                         size:
                                                                             16.0,
                                                                       ),
-                                                                      Text(
+                                                                      Flexible(
+                                                                       child: Text(
                                                                         valueOrDefault<
                                                                             String>(
                                                                           driverListItem
                                                                               .category,
                                                                           '-',
                                                                         ),
-                                                                        style: FlutterFlowTheme.of(context)
+                                                                        maxLines: 1,
+                                                                        overflow: TextOverflow.ellipsis,
+                                                                        style:FlutterFlowTheme.of(context)
                                                                             .labelMedium
                                                                             .override(
                                                                               font: GoogleFonts.inter(
@@ -1030,10 +1038,12 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                               fontWeight: FontWeight.w500,
                                                                               fontStyle: FlutterFlowTheme.of(context).labelMedium.fontStyle,
                                                                             ),
+                                                                       ),
                                                                       ),
                                                                     ].divide(SizedBox(
                                                                         width:
                                                                             6.0)),
+                                                                   ),
                                                                   ),
                                                                   Row(
                                                                     mainAxisSize:

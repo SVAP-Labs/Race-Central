@@ -78,6 +78,10 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   work). NEXT: user uploads to Internal testing, tests on a phone, then Production. Never publish from FlutterFlow again.
   Later: E10, E11, E14, E18, E19, visuals E20-E22.
 
+- **DONE in code 2026-12-19: registration deadline** — end date open until 23:59 IST; unfinished entries
+  after the deadline show "Registration Closed - Contact Organiser" (decisions.md 2026-12-19). QA PASS with notes (962 tests). User checks in
+  the app; organisers enter the real last day from now on.
+
 ## Previous handoff (2026-11-29, session ended on token limit)
 - **FIRST on resume: PG (9) driver scrutiny forms — only `qa-reviewer` still to (re-)run** (update maps
   vs HEAD, kart U15 values for age <15 / >=15 / null, adult duplicate-gear path, busy/mounted, helper

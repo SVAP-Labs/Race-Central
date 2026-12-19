@@ -603,16 +603,9 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                             .success,
                                                                   ),
                                                                 ),
-                                                                if (valueOrDefault<
-                                                                    bool>(
-                                                                  upComingEventsItem
-                                                                              .eventRegEndDate !=
-                                                                          null &&
-                                                                      upComingEventsItem
-                                                                              .eventRegEndDate! >=
-                                                                          getCurrentTimestamp,
-                                                                  false,
-                                                                ))
+                                                                if (registrationOpen(
+                                                                    upComingEventsItem
+                                                                        .eventRegEndDate))
                                                                   FFButtonWidget(
                                                                     onPressed:
                                                                         () async {
@@ -1422,16 +1415,28 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                                 'Rejected / Withdrawn',
                                                                           ),
                                                                         );
-                                                                      } else {
-                                                                        return Visibility(
-                                                                          visible:
-                                                                              valueOrDefault<bool>(
-                                                                            cardEventsRow.eventRegEndDate != null &&
-                                                                                cardEventsRow.eventRegEndDate! >= getCurrentTimestamp,
-                                                                            false,
-                                                                          ),
+                                                                      } else if (!registrationOpen(
+                                                                          cardEventsRow.eventRegEndDate)) {
+                                                                        // Unfinished entry after the deadline:
+                                                                        // say why there is no button (2026-12-19).
+                                                                        return Padding(
+                                                                          padding: EdgeInsetsDirectional.fromSTEB(
+                                                                              0.0,
+                                                                              10.0,
+                                                                              0.0,
+                                                                              0.0),
                                                                           child:
-                                                                              Padding(
+                                                                              StatusChip(
+                                                                            type:
+                                                                                AppMessageType.error,
+                                                                            icon:
+                                                                                Icons.event_busy_rounded,
+                                                                            label:
+                                                                                kRegistrationClosedLabel,
+                                                                          ),
+                                                                        );
+                                                                      } else {
+                                                                        return Padding(
                                                                             padding: EdgeInsetsDirectional.fromSTEB(
                                                                                 0.0,
                                                                                 10.0,
@@ -1604,7 +1609,6 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                                 hoverColor: FlutterFlowTheme.of(context).success,
                                                                               ),
                                                                             ),
-                                                                          ),
                                                                         );
                                                                       }
                                                                     },

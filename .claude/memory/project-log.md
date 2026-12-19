@@ -16,6 +16,16 @@ Newest first. Each entry: date, what changed, why, files, follow-ups.
   `app_update_flow.dart`; tests in `test/unit/custom_code/app_update/app_update_policy_test.dart`.
   Unit suite 969 pass. Verify on an iPhone (only possible once the app is on the App Store / TestFlight).
 
+## 2026-12-19 — Registration deadline: last day inclusive + closed chip
+- User decisions in decisions.md 2026-12-19. New `registrationOpen(regEndDate, {now})` in
+  `lib/pages/user_pages/event_registration_guard.dart` (calendar day of the DATE column vs `istToday`; null = closed)
+  + `kRegistrationClosedLabel`.
+- Driver events list: Register button and "Continue Registration" both use it; an unfinished entry after the
+  deadline shows a red StatusChip "Registration Closed - Contact Organiser" (before: no button, no reason).
+  Approved / submitted / rejected branches unchanged. Forms (IAME/JK/MECO) untouched.
+- Tests: group in `test/unit/pages/event_registration_guard_test.dart`; analyze clean on changed files; 962 tests pass. QA PASS with notes 2026-12-19 (+3 QA tests: DATE parse keeps the day on any device timezone; chip after approved/submitted/rejected).
+- Note for organisers: enter the real last day from now on; live events entered with "next day" stay open one day longer.
+
 ## 2026-12-14 — Zoom / large-text overflow fixes (uncommitted)
 - "Vehicle Checks Passed" (4W one-make, open-wheel, touring, 2W) and "Driver Check Passed" (adult, kart,
   2W): fixed `height` → `BoxConstraints(minHeight: same)` + small vertical padding + centred text, so the

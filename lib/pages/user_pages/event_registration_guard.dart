@@ -1,3 +1,4 @@
+import '/backend/supabase/driver_race_history.dart' show istToday;
 import '/backend/supabase/supabase.dart';
 
 /// Event fields an organiser may leave empty must not crash the driver's
@@ -13,6 +14,23 @@ bool eventReadyForRegistration(EventsRow event) =>
 
 const kEventNotReadyMessage =
     'This event isn\'t set up for registration yet. Please try again later.';
+
+/// Registration is open up to and including the end date, until 23:59 IST
+/// (user 2026-12-19). `eventRegEndDate` is a DATE column, so only its calendar
+/// day counts — it used to be compared as 00:00, which closed registration at
+/// the start of the last day. No end date = closed (as before). The same rule
+/// applies to new entries and to unfinished (`pending_submission`) ones: the
+/// deadline is firm for everyone.
+bool registrationOpen(DateTime? regEndDate, {DateTime? now}) {
+  if (regEndDate == null) {
+    return false;
+  }
+  final lastDay = DateTime(regEndDate.year, regEndDate.month, regEndDate.day);
+  return !istToday(now: now).isAfter(lastDay);
+}
+
+/// Card chip for an unfinished entry once registration has closed.
+const kRegistrationClosedLabel = 'Registration Closed - Contact Organiser';
 
 /// Late entry fee applies from the late-fee date on. No late-fee date = the
 /// normal entry fee (same rule as `iameEntryFee`).

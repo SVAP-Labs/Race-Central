@@ -122,4 +122,67 @@ void main() {
       expect(s, contains('?.$f)'), reason: f);
     }
   });
+
+  group('registrationOpen (end date inclusive until 23:59 IST, 2026-12-19)', () {
+    // End date as read from the DATE column: local midnight of that day.
+    final end = DateTime(2026, 12, 20);
+    // IST instants expressed in UTC (IST = UTC+5:30).
+    DateTime ist(int d, int h, int m) =>
+        DateTime.utc(2026, 12, d, h, m).subtract(const Duration(hours: 5, minutes: 30));
+
+    test('open before and on the whole last day', () {
+      expect(registrationOpen(end, now: ist(19, 12, 0)), isTrue);
+      expect(registrationOpen(end, now: ist(20, 0, 0)), isTrue);
+      expect(registrationOpen(end, now: ist(20, 23, 59)), isTrue);
+    });
+
+    test('closed from 00:00 IST the next day', () {
+      expect(registrationOpen(end, now: ist(21, 0, 0)), isFalse);
+      expect(registrationOpen(end, now: ist(25, 10, 0)), isFalse);
+    });
+
+    test('no end date = closed (unchanged)', () {
+      expect(registrationOpen(null, now: ist(1, 0, 0)), isFalse);
+    });
+
+    test('events list uses the rule for Register and the closed chip', () {
+      final s = File(
+              '${d}user_events_list_page/user_events_list_page_widget.dart')
+          .readAsStringSync();
+      expect('registrationOpen('.allMatches(s).length, 2);
+      expect(s, contains('kRegistrationClosedLabel'));
+      expect(s, isNot(contains('eventRegEndDate! >=')));
+    });
+
+    // QA 2026-12-19: device timezone must not matter. The DATE column string
+    // parses to local midnight of the right day on any device; only y/m/d is
+    // used, and "today" is IST from the UTC instant.
+    test('QA: end date read via the row parser keeps its calendar day', () {
+      final row = EventsRow({'eventRegEndDate': '2026-12-20'});
+      final parsed = row.eventRegEndDate!;
+      expect([parsed.year, parsed.month, parsed.day], [2026, 12, 20]);
+      expect(registrationOpen(parsed, now: ist(20, 23, 59)), isTrue);
+      expect(registrationOpen(parsed, now: ist(21, 0, 0)), isFalse);
+    });
+
+    test('QA: time part / UTC flag of the end date is ignored', () {
+      expect(registrationOpen(DateTime(2026, 12, 20, 23, 30),
+          now: ist(21, 0, 1)), isFalse);
+      expect(registrationOpen(DateTime.utc(2026, 12, 20),
+          now: ist(20, 23, 59)), isTrue);
+    });
+
+    test('QA: closed chip sits after approved/submitted/rejected branches', () {
+      final s = File(
+              '${d}user_events_list_page/user_events_list_page_widget.dart')
+          .readAsStringSync();
+      final approved = s.indexOf("'approved'");
+      final rejected = s.indexOf("'rejected'");
+      final chip = s.indexOf('!registrationOpen(');
+      expect(approved, greaterThan(0));
+      expect(rejected, greaterThan(approved));
+      expect(chip, greaterThan(rejected));
+      expect(s.indexOf("'submitted'"), lessThan(chip));
+    });
+  });
 }

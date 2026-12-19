@@ -32,10 +32,14 @@ class ScrutinyHubFilter {
 
 /// The hub list plus each card's texts.
 class ScrutinyHubData {
-  const ScrutinyHubData(this.entries, this.details);
+  const ScrutinyHubData(this.entries, this.details, {this.counts = const {}});
 
   final List<EventRegistrationsRow> entries;
   final Map<String, HubCardDetails> details;
+
+  /// OK / In Progress / Pending counts for the chosen team + category, before
+  /// the status filter (2026-12-20).
+  final Map<HubScrutinyStatus, int> counts;
 
   HubCardDetails detailsFor(EventRegistrationsRow row) =>
       details[row.id] ?? HubCardDetails.missing;
@@ -56,7 +60,6 @@ Future<ScrutinyHubData> loadScrutinyHub(ScrutinyHubFilter filter) async {
         .eqOrNull('status', 'approved')
         .eqOrNull('teamName', filter.team)
         .inFilterOrNull('isScrutineerOK', [false, true])
-        .eqOrNull('isScrutineerOK', hubStatusScrutineerOk(filter.status))
         .eqOrNull('category', filter.category)
         .order('entry_number', ascending: true),
   );
@@ -91,9 +94,18 @@ Future<ScrutinyHubData> loadScrutinyHub(ScrutinyHubFilter filter) async {
     for (final e in kartRows.entries)
       if (e.value.scrutinisedAt != null) e.key,
   };
+  // Status of every entry: counted before the status filter, which is
+  // applied here (OK included) so the counts never depend on it.
+  final statusOf = {
+    for (final e in entries)
+      e.id: hubEntryStatus(
+        isScrutineerOK: e.isScrutineerOK,
+        started: started.contains(e.id),
+      ),
+  };
   final shown = [
     for (final e in entries)
-      if (hubStatusKeeps(filter.status, started: started.contains(e.id))) e,
+      if (filter.status == null || statusOf[e.id] == filter.status) e,
   ];
 
   final details = buildHubCardDetails(
@@ -111,7 +123,11 @@ Future<ScrutinyHubData> loadScrutinyHub(ScrutinyHubFilter filter) async {
         kartRows.map((k, r) => MapEntry(k, r.remarks)),
     startedRegistrationIds: started,
   );
-  return ScrutinyHubData(shown, details);
+  return ScrutinyHubData(
+    shown,
+    details,
+    counts: hubStatusCounts(statusOf.values),
+  );
 }
 
 /// Teams of the event's championship (`championship_teams`, one row per team

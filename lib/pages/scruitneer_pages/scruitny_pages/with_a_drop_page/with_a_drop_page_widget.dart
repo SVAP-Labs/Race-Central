@@ -1,6 +1,7 @@
 import '/backend/supabase/supabase.dart';
 import '/components/app_empty_state.dart';
 import '/components/app_message.dart';
+import '/components/scrutiny_status_badge.dart';
 import '/components/pull_to_refresh.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_styled_border.dart';
@@ -52,6 +53,11 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
+  /// Search by entry number or driver name (2026-12-20); filters the loaded
+  /// list only, no extra query.
+  final _searchController = TextEditingController();
+  String _search = '';
+
   @override
   void initState() {
     super.initState();
@@ -73,6 +79,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
   @override
   void dispose() {
     _model.dispose();
+    _searchController.dispose();
 
     super.dispose();
   }
@@ -524,12 +531,11 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                         _model.categoryDropDownValue ??= 'ALL',
                       ),
                       options: categoryOptions,
-                      optionLabels: hubFilterLabels(
-                          categoryOptions, kAllCategoriesLabel),
+                      optionLabels:
+                          hubFilterLabels(categoryOptions, kAllCategoriesLabel),
                       hint: 'Category',
                       onChanged: (val) async {
-                        safeSetState(
-                            () => _model.categoryDropDownValue = val);
+                        safeSetState(() => _model.categoryDropDownValue = val);
                         if (_model.categoryDropDownValue == 'ALL') {
                           _model.psCategory = null;
                           safeSetState(() {});
@@ -569,27 +575,117 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
   }
 
   /// "41 entries" line at the top of the list.
-  Widget _entryCount(BuildContext context, ScrutinyHubData? hubData) {
+  /// "N entries" (what is listed now) and, under it, the OK / In Progress /
+  /// Pending counts for the chosen team + category (2026-12-20).
+  Widget _entryCount(
+      BuildContext context, ScrutinyHubData? hubData, int shown) {
     final theme = FlutterFlowTheme.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 8.0),
-      child: Text(
-        hubData == null
-            ? entryCountLabel(null)
-            : entryCountLabel(hubData.entries.length),
-        style: theme.labelMedium.override(
+    TextStyle style(Color color) => theme.labelMedium.override(
           font: GoogleFonts.inter(
             fontWeight: FontWeight.w600,
             fontStyle: theme.labelMedium.fontStyle,
           ),
-          color: theme.secondaryText,
+          color: color,
           letterSpacing: 0.0,
           fontWeight: FontWeight.w600,
           fontStyle: theme.labelMedium.fontStyle,
+        );
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 8.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            hubData == null ? entryCountLabel(null) : entryCountLabel(shown),
+            style: style(theme.secondaryText),
+          ),
+          if (hubData != null && hubData.counts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6.0),
+              child: Wrap(
+                spacing: 12.0,
+                runSpacing: 4.0,
+                children: [
+                  for (final status in HubScrutinyStatus.values)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 10.0,
+                          height: 10.0,
+                          decoration: BoxDecoration(
+                            color: scrutinyStatusColor(context, status),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6.0),
+                        Text(
+                          '${scrutinyStatusLabel(status)} '
+                          '${hubData.counts[status] ?? 0}',
+                          style: style(theme.primaryText),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Search box under the filters (entry number or driver name).
+  Widget _searchBox(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 8.0),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (value) => safeSetState(() => _search = value),
+        textInputAction: TextInputAction.search,
+        style: theme.bodyMedium.override(letterSpacing: 0.0),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: kHubSearchHint,
+          hintStyle: theme.bodyMedium
+              .override(color: theme.secondaryText, letterSpacing: 0.0),
+          prefixIcon: Icon(Icons.search_rounded,
+              color: theme.secondaryText, size: 20.0),
+          suffixIcon: _search.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  icon: Icon(Icons.close_rounded,
+                      color: theme.secondaryText, size: 20.0),
+                  onPressed: () => safeSetState(() {
+                    _searchController.clear();
+                    _search = '';
+                  }),
+                ),
+          filled: true,
+          fillColor: theme.secondaryBackground,
+          contentPadding:
+              const EdgeInsetsDirectional.fromSTEB(12.0, 10.0, 12.0, 10.0),
+          enabledBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: theme.alternate, width: 1.0),
+            borderRadius: BorderRadius.circular(8.0),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: theme.tertiary, width: 1.0),
+            borderRadius: BorderRadius.circular(8.0),
+          ),
         ),
       ),
     );
   }
+
+  /// Nothing to list: no entries for these filters, or none match the search.
+  Widget _noEntries() => AppEmptyState(
+        icon: Icons.search_off_rounded,
+        title: _search.trim().isEmpty ? kHubNoEntriesTitle : kHubNoMatchTitle,
+        message:
+            _search.trim().isEmpty ? kHubNoEntriesMessage : kHubNoMatchMessage,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -615,7 +711,15 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
         // Null when the list could not be loaded (H4): the page still shows
         // its filters and an error card that can be pulled to retry.
         final hubData = snapshot.data;
-        final driverList = hubData?.entries ?? <EventRegistrationsRow>[];
+        final driverList = [
+          for (final e in hubData?.entries ?? <EventRegistrationsRow>[])
+            if (hubMatchesSearch(
+              _search,
+              entryNumber: e.entryNumber,
+              driverName: hubData!.detailsFor(e).driverName,
+            ))
+              e,
+        ];
 
         return GestureDetector(
           onTap: () {
@@ -672,6 +776,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
               children: [
                 // Filters stay on screen while the list scrolls.
                 _filterBar(context),
+                _searchBox(context),
                 Container(
                   height: 1.0,
                   color: FlutterFlowTheme.of(context).alternate,
@@ -684,13 +789,19 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding:
                           const EdgeInsets.fromLTRB(10.0, 10.0, 10.0, 80.0),
-                      itemCount: hubData == null ? 2 : driverList.length + 1,
+                      itemCount: hubData == null || driverList.isEmpty
+                          ? 2
+                          : driverList.length + 1,
                       itemBuilder: (context, index) {
                         if (index == 0) {
-                          return _entryCount(context, hubData);
+                          return _entryCount(
+                              context, hubData, driverList.length);
                         }
                         if (hubData == null) {
                           return _listLoadError();
+                        }
+                        if (driverList.isEmpty) {
+                          return _noEntries();
                         }
                         return _entryCard(
                             context, driverList[index - 1], hubData);
@@ -720,50 +831,15 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
     );
   }
 
+  /// Card status badge (shared with the driver's Race Day card).
+  Widget _statusBadge(BuildContext context, HubScrutinyStatus status) =>
+      Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0),
+        child: ScrutinyStatusBadge(status: status),
+      );
+
   /// One entry card: number, name, team, status, Driver / Vehicle Scrutiny
   /// buttons, remarks; the scrutiny sheet downloads are in the header menu.
-  /// Card status badge (OK green, In Progress brand blue, Pending orange as
-  /// before); same size as before, text shrinks to fit at large zoom.
-  Widget _statusBadge(BuildContext context, HubScrutinyStatus status) {
-    final theme = FlutterFlowTheme.of(context);
-    final (color, label) = switch (status) {
-      HubScrutinyStatus.ok => (theme.success, kHubStatusOkLabel),
-      HubScrutinyStatus.inProgress => (theme.tertiary, kHubStatusInProgressLabel),
-      HubScrutinyStatus.pending => (const Color(0xFFE67E22), kHubStatusPendingLabel),
-    };
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0),
-      child: Container(
-        width: 70.0,
-        height: 28.0,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(6.0),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: theme.labelSmall.override(
-                font: GoogleFonts.inter(
-                  fontWeight: FontWeight.w600,
-                  fontStyle: theme.labelSmall.fontStyle,
-                ),
-                color: Colors.white,
-                letterSpacing: 0.0,
-                fontWeight: FontWeight.w600,
-                fontStyle: theme.labelSmall.fontStyle,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _entryCard(
     BuildContext context,
     EventRegistrationsRow driverListItem,
@@ -772,567 +848,475 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
     // Name + remarks, loaded with the list (H8).
     final cardDetails = hubData.detailsFor(driverListItem);
     return Padding(
-                                                    padding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(0.0, 0.0,
-                                                                0.0, 12.0),
-                                                    child: Container(
-                                                      width: double.infinity,
-                                                      decoration: BoxDecoration(
-                                                        color: FlutterFlowTheme
-                                                                .of(context)
-                                                            .secondaryBackground,
-                                                        boxShadow: [
-                                                          BoxShadow(
-                                                            blurRadius: 8.0,
-                                                            color: Color(
-                                                                0x1A000000),
-                                                            offset: Offset(
-                                                              0.0,
-                                                              2.0,
-                                                            ),
-                                                          )
-                                                        ],
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(16.0),
-                                                      ),
-                                                      child: Padding(
-                                                        padding:
-                                                            EdgeInsets.all(8.0),
-                                                        child: Column(
-                                                          mainAxisSize:
-                                                              MainAxisSize.max,
-                                                          children: [
-                                                            Container(
-                                                              width: double
-                                                                  .infinity,
-                                                              child: Stack(
-                                                                children: [
-                                                                  Padding(
-                                                                    padding: EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            5.0,
-                                                                            0.0,
-                                                                            5.0,
-                                                                            5.0),
-                                                                    child:
-                                                                        Container(
-                                                                      width: double
-                                                                          .infinity,
-                                                                      decoration:
-                                                                          BoxDecoration(
-                                                                        gradient:
-                                                                            LinearGradient(
-                                                                          colors: [
-                                                                            FlutterFlowTheme.of(context).accent2,
-                                                                            Color(0xFF34495E)
-                                                                          ],
-                                                                          stops: [
-                                                                            0.0,
-                                                                            1.0
-                                                                          ],
-                                                                          begin: AlignmentDirectional(
-                                                                              1.0,
-                                                                              0.0),
-                                                                          end: AlignmentDirectional(
-                                                                              -1.0,
-                                                                              0),
-                                                                        ),
-                                                                        borderRadius:
-                                                                            BorderRadius.circular(8.0),
-                                                                      ),
-                                                                      child:
-                                                                          Row(
-                                                                        mainAxisSize:
-                                                                            MainAxisSize.max,
-                                                                        mainAxisAlignment:
-                                                                            MainAxisAlignment.spaceBetween,
-                                                                        crossAxisAlignment:
-                                                                            CrossAxisAlignment.center,
-                                                                        children: [
-                                                                          Expanded(child: Row(
-                                                                            mainAxisSize:
-                                                                                MainAxisSize.max,
-                                                                            children:
-                                                                                [
-                                                                              Material(
-                                                                                color: Colors.transparent,
-                                                                                elevation: 10.0,
-                                                                                shape: RoundedRectangleBorder(
-                                                                                  borderRadius: BorderRadius.circular(10.0),
-                                                                                ),
-                                                                                child: Container(
-                                                                                  width: 70.0,
-                                                                                  height: 44.0,
-                                                                                  decoration: BoxDecoration(
-                                                                                    color: valueOrDefault<Color>(
-                                                                                      (driverListItem.driverOK ?? false) && (driverListItem.kartOK ?? false) ? FlutterFlowTheme.of(context).success : Color(0xFF34495E),
-                                                                                      Color(0xFF34495E),
-                                                                                    ),
-                                                                                    borderRadius: BorderRadius.circular(10.0),
-                                                                                    border: FlutterFlowStyledBorder(
-                                                                                      side: BorderSide(
-                                                                                        color: Color(0xFFA8A8A8),
-                                                                                      ),
-                                                                                      style: FlutterFlowDashStyle.dotted,
-                                                                                      dashGap: 4.0,
-                                                                                    ),
-                                                                                  ),
-                                                                                  child: FittedBox( // number shrinks to fit at large zoom
-                                                                                    fit: BoxFit.scaleDown,
-                                                                                    child: Padding(
-                                                                                      padding: EdgeInsets.all(8.0),
-                                                                                      child: Text(
-                                                                                        '#${driverListItem.entryNumber?.toString()}',
-                                                                                        style: FlutterFlowTheme.of(context).headlineSmall.override(
-                                                                                              font: GoogleFonts.interTight(
-                                                                                                fontWeight: FontWeight.bold,
-                                                                                                fontStyle: FlutterFlowTheme.of(context).headlineSmall.fontStyle,
-                                                                                              ),
-                                                                                              color: Colors.white,
-                                                                                              fontSize: 16.0,
-                                                                                              letterSpacing: 0.0,
-                                                                                              fontWeight: FontWeight.bold,
-                                                                                              fontStyle: FlutterFlowTheme.of(context).headlineSmall.fontStyle,
-                                                                                            ),
-                                                                                      ),
-                                                                                    ),
-                                                                                  ),
-                                                                                ),
-                                                                              ),
-                                                                              Expanded(child: Column(
-                                                                                mainAxisSize: MainAxisSize.max,
-                                                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                                                children: [
-                                                                                  Container(
-                                                                                    decoration: BoxDecoration(),
-                                                                                    child: Text(
-                                                                                      cardDetails.driverName,
-                                                                                          style: FlutterFlowTheme.of(context).titleMedium.override(
-                                                                                                font: GoogleFonts.interTight(
-                                                                                                  fontWeight: FontWeight.w500,
-                                                                                                  fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle,
-                                                                                                ),
-                                                                                                color: Colors.white,
-                                                                                                fontSize: 14.0,
-                                                                                                letterSpacing: 0.0,
-                                                                                                fontWeight: FontWeight.w500,
-                                                                                                fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle,
-                                                                                              ),
-                                                                                          overflow: TextOverflow.ellipsis,
-                                                                                    ),
-                                                                                  ),
-                                                                                  Text(
-                                                                                    valueOrDefault<String>(
-                                                                                      driverListItem.teamName,
-                                                                                      '-',
-                                                                                    ),
-                                                                                    style: FlutterFlowTheme.of(context).bodySmall.override(
-                                                                                          font: GoogleFonts.inter(
-                                                                                            fontWeight: FontWeight.normal,
-                                                                                            fontStyle: FlutterFlowTheme.of(context).bodySmall.fontStyle,
-                                                                                          ),
-                                                                                          color: Color(0xCCFFFFFF),
-                                                                                          letterSpacing: 0.0,
-                                                                                          fontWeight: FontWeight.normal,
-                                                                                          fontStyle: FlutterFlowTheme.of(context).bodySmall.fontStyle,
-                                                                                        ),
-                                                                                    maxLines: 1,
-                                                                                    overflow: TextOverflow.ellipsis,
-                                                                                  ),
-                                                                                ],
-                                                                              )),
-                                                                            ].divide(SizedBox(width: 10.0)),
-                                                                          )),
-                                                                          const SizedBox(width: 8.0),
-                                                                          _statusBadge(
-                                                                            context,
-                                                                            hubCardStatus(
-                                                                              driverOK: driverListItem.driverOK,
-                                                                              kartOK: driverListItem.kartOK,
-                                                                              started: hubData.detailsFor(driverListItem).started,
-                                                                            ),
-                                                                          ),
-                                                                          _sheetMenu(driverListItem),
-                                                                        ],
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                            Padding(
-                                                              padding:
-                                                                  EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          10.0,
-                                                                          5.0,
-                                                                          10.0,
-                                                                          0.0),
-                                                              child: Row(
-                                                                mainAxisSize:
-                                                                    MainAxisSize
-                                                                        .max,
-                                                                mainAxisAlignment:
-                                                                    MainAxisAlignment
-                                                                        .spaceBetween,
-                                                                children: [
-                                                                  // Long category names end in "…"
-                                                                  // instead of running off the card.
-                                                                  Expanded(
-                                                                   child: Row(
-                                                                    mainAxisSize:
-                                                                        MainAxisSize
-                                                                            .max,
-                                                                    children: [
-                                                                      Icon(
-                                                                        Icons
-                                                                            .category_outlined,
-                                                                        color: FlutterFlowTheme.of(context)
-                                                                            .accent1,
-                                                                        size:
-                                                                            16.0,
-                                                                      ),
-                                                                      Flexible(
-                                                                       child: Text(
-                                                                        valueOrDefault<
-                                                                            String>(
-                                                                          driverListItem
-                                                                              .category,
-                                                                          '-',
-                                                                        ),
-                                                                        maxLines: 1,
-                                                                        overflow: TextOverflow.ellipsis,
-                                                                        style:FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .override(
-                                                                              font: GoogleFonts.inter(
-                                                                                fontWeight: FontWeight.w500,
-                                                                                fontStyle: FlutterFlowTheme.of(context).labelMedium.fontStyle,
-                                                                              ),
-                                                                              color: FlutterFlowTheme.of(context).secondaryText,
-                                                                              letterSpacing: 0.0,
-                                                                              fontWeight: FontWeight.w500,
-                                                                              fontStyle: FlutterFlowTheme.of(context).labelMedium.fontStyle,
-                                                                            ),
-                                                                       ),
-                                                                      ),
-                                                                    ].divide(SizedBox(
-                                                                        width:
-                                                                            6.0)),
-                                                                   ),
-                                                                  ),
-                                                                  Row(
-                                                                    mainAxisSize:
-                                                                        MainAxisSize
-                                                                            .max,
-                                                                    children: [
-                                                                      if (valueOrDefault<
-                                                                          bool>(
-                                                                        driverListItem
-                                                                            .driverOK,
-                                                                        false,
-                                                                      ))
-                                                                        Icon(
-                                                                          Icons
-                                                                              .sports_motorsports_outlined,
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).success,
-                                                                          size:
-                                                                              16.0,
-                                                                        ),
-                                                                      if (valueOrDefault<
-                                                                          bool>(
-                                                                        driverListItem
-                                                                            .kartOK,
-                                                                        false,
-                                                                      ))
-                                                                        Icon(
-                                                                          Icons
-                                                                              .directions_car_sharp,
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).success,
-                                                                          size:
-                                                                              16.0,
-                                                                        ),
-                                                                    ].divide(SizedBox(
-                                                                        width:
-                                                                            6.0)),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                            Padding(
-                                                              padding:
-                                                                  EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          10.0,
-                                                                          5.0,
-                                                                          10.0,
-                                                                          0.0),
-                                                              child: Row(
-                                                                mainAxisSize:
-                                                                    MainAxisSize
-                                                                        .max,
-                                                                children: [
-                                                                  Expanded(
-                                                                    child:
-                                                                        FFButtonWidget(
-                                                                      onPressed:
-                                                                          () async {
-                                                                        await _openDriverScrutiny(driverListItem);
-                                                                      },
-                                                                      text:
-                                                                          'Driver Scrutiny',
-                                                                      icon:
-                                                                          Icon(
-                                                                        Icons
-                                                                            .person_outline_rounded,
-                                                                        size:
-                                                                            16.0,
-                                                                      ),
-                                                                      options:
-                                                                          FFButtonOptions(
-                                                                        height:
-                                                                            35.0,
-                                                                        padding: EdgeInsetsDirectional.fromSTEB(
-                                                                            12.0,
-                                                                            0.0,
-                                                                            12.0,
-                                                                            0.0),
-                                                                        iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                        iconColor:
-                                                                            FlutterFlowTheme.of(context).primary,
-                                                                        color: Color(
-                                                                            0x1A6C63FC),
-                                                                        textStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .override(
-                                                                              font: GoogleFonts.inter(
-                                                                                fontWeight: FontWeight.w600,
-                                                                                fontStyle: FlutterFlowTheme.of(context).labelMedium.fontStyle,
-                                                                              ),
-                                                                              color: FlutterFlowTheme.of(context).secondaryText,
-                                                                              letterSpacing: 0.0,
-                                                                              fontWeight: FontWeight.w600,
-                                                                              fontStyle: FlutterFlowTheme.of(context).labelMedium.fontStyle,
-                                                                            ),
-                                                                        elevation:
-                                                                            10.0,
-                                                                        borderSide:
-                                                                            BorderSide(
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).success,
-                                                                          width:
-                                                                              1.0,
-                                                                        ),
-                                                                        borderRadius:
-                                                                            BorderRadius.circular(10.0),
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                  Expanded(
-                                                                    child:
-                                                                        FFButtonWidget(
-                                                                      onPressed:
-                                                                          () async {
-                                                                        await _openVehicleScrutiny(driverListItem);
-                                                                      },
-                                                                      text:
-                                                                          'Vehicle Scrutiny',
-                                                                      icon:
-                                                                          Icon(
-                                                                        Icons
-                                                                            .directions_car_outlined,
-                                                                        size:
-                                                                            16.0,
-                                                                      ),
-                                                                      options:
-                                                                          FFButtonOptions(
-                                                                        height:
-                                                                            35.0,
-                                                                        padding: EdgeInsetsDirectional.fromSTEB(
-                                                                            12.0,
-                                                                            0.0,
-                                                                            12.0,
-                                                                            0.0),
-                                                                        iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0),
-                                                                        iconColor:
-                                                                            Color(0xFFFF6B35),
-                                                                        color: Color(
-                                                                            0x1AFF6B35),
-                                                                        textStyle: FlutterFlowTheme.of(context)
-                                                                            .labelMedium
-                                                                            .override(
-                                                                              font: GoogleFonts.inter(
-                                                                                fontWeight: FontWeight.w600,
-                                                                                fontStyle: FlutterFlowTheme.of(context).labelMedium.fontStyle,
-                                                                              ),
-                                                                              color: Color(0xFFFF6B35),
-                                                                              letterSpacing: 0.0,
-                                                                              fontWeight: FontWeight.w600,
-                                                                              fontStyle: FlutterFlowTheme.of(context).labelMedium.fontStyle,
-                                                                            ),
-                                                                        elevation:
-                                                                            0.0,
-                                                                        borderSide:
-                                                                            BorderSide(
-                                                                          color:
-                                                                              Color(0xFFFF6B35),
-                                                                          width:
-                                                                              1.0,
-                                                                        ),
-                                                                        borderRadius:
-                                                                            BorderRadius.circular(10.0),
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ].divide(SizedBox(
-                                                                    width:
-                                                                        10.0)),
-                                                              ),
-                                                            ),
-                                                            Padding(
-                                                              padding:
-                                                                  EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          0.0,
-                                                                          5.0,
-                                                                          0.0,
-                                                                          0.0),
-                                                              child: Row(
-                                                                mainAxisSize:
-                                                                    MainAxisSize
-                                                                        .max,
-                                                                children: [
-                                                                  Text(
-                                                                    'Driver : ',
-                                                                    style: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.inter(
-                                                                            fontWeight:
-                                                                                FontWeight.w600,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                          ),
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.w600,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .bodyMedium
-                                                                              .fontStyle,
-                                                                        ),
-                                                                  ),
-                                                                  Expanded(
-                                                                    child:
-                                                                        Container(
-                                                                      width: MediaQuery.sizeOf(context)
-                                                                              .width *
-                                                                          0.7,
-                                                                      decoration:
-                                                                          BoxDecoration(),
-                                                                      child: Text(
-                                                                        cardDetails.driverRemarks,
-                                                                            style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                  font: GoogleFonts.inter(
-                                                                                    fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                                    fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                                  ),
-                                                                                  fontSize: 12.0,
-                                                                                  letterSpacing: 0.0,
-                                                                                  fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                                  fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                                ),
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                            Divider(
-                                                              thickness: 1.0,
-                                                              color: FlutterFlowTheme
-                                                                      .of(context)
-                                                                  .alternate,
-                                                            ),
-                                                            Padding(
-                                                              padding:
-                                                                  EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          0.0,
-                                                                          5.0,
-                                                                          0.0,
-                                                                          0.0),
-                                                              child: Row(
-                                                                mainAxisSize:
-                                                                    MainAxisSize
-                                                                        .max,
-                                                                children: [
-                                                                  Text(
-                                                                    'Vehicle : ',
-                                                                    style: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.inter(
-                                                                            fontWeight:
-                                                                                FontWeight.w600,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                          ),
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.w600,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .bodyMedium
-                                                                              .fontStyle,
-                                                                        ),
-                                                                  ),
-                                                                  Expanded(
-                                                                    child:
-                                                                        Container(
-                                                                      width: MediaQuery.sizeOf(context)
-                                                                              .width *
-                                                                          0.7,
-                                                                      decoration:
-                                                                          BoxDecoration(),
-                                                                      child: Text(
-                                                                        cardDetails.vehicleRemarks,
-                                                                            style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                  font: GoogleFonts.inter(
-                                                                                    fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                                    fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                                  ),
-                                                                                  fontSize: 12.0,
-                                                                                  letterSpacing: 0.0,
-                                                                                  fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                                  fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                                ),
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  );
+      padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 12.0),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: FlutterFlowTheme.of(context).secondaryBackground,
+          boxShadow: [
+            BoxShadow(
+              blurRadius: 8.0,
+              color: Color(0x1A000000),
+              offset: Offset(
+                0.0,
+                2.0,
+              ),
+            )
+          ],
+          borderRadius: BorderRadius.circular(16.0),
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(8.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.max,
+            children: [
+              Container(
+                width: double.infinity,
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding:
+                          EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 5.0, 5.0),
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              FlutterFlowTheme.of(context).accent2,
+                              Color(0xFF34495E)
+                            ],
+                            stops: [0.0, 1.0],
+                            begin: AlignmentDirectional(1.0, 0.0),
+                            end: AlignmentDirectional(-1.0, 0),
+                          ),
+                          borderRadius: BorderRadius.circular(8.0),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.max,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                                child: Row(
+                              mainAxisSize: MainAxisSize.max,
+                              children: [
+                                Material(
+                                  color: Colors.transparent,
+                                  elevation: 10.0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10.0),
+                                  ),
+                                  child: Container(
+                                    width: 70.0,
+                                    height: 44.0,
+                                    decoration: BoxDecoration(
+                                      color: valueOrDefault<Color>(
+                                        (driverListItem.driverOK ?? false) &&
+                                                (driverListItem.kartOK ?? false)
+                                            ? FlutterFlowTheme.of(context)
+                                                .success
+                                            : Color(0xFF34495E),
+                                        Color(0xFF34495E),
+                                      ),
+                                      borderRadius: BorderRadius.circular(10.0),
+                                      border: FlutterFlowStyledBorder(
+                                        side: BorderSide(
+                                          color: Color(0xFFA8A8A8),
+                                        ),
+                                        style: FlutterFlowDashStyle.dotted,
+                                        dashGap: 4.0,
+                                      ),
+                                    ),
+                                    child: FittedBox(
+                                      // number shrinks to fit at large zoom
+                                      fit: BoxFit.scaleDown,
+                                      child: Padding(
+                                        padding: EdgeInsets.all(8.0),
+                                        child: Text(
+                                          '#${driverListItem.entryNumber?.toString()}',
+                                          style: FlutterFlowTheme.of(context)
+                                              .headlineSmall
+                                              .override(
+                                                font: GoogleFonts.interTight(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontStyle:
+                                                      FlutterFlowTheme.of(
+                                                              context)
+                                                          .headlineSmall
+                                                          .fontStyle,
+                                                ),
+                                                color: Colors.white,
+                                                fontSize: 16.0,
+                                                letterSpacing: 0.0,
+                                                fontWeight: FontWeight.bold,
+                                                fontStyle:
+                                                    FlutterFlowTheme.of(context)
+                                                        .headlineSmall
+                                                        .fontStyle,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                    child: Column(
+                                  mainAxisSize: MainAxisSize.max,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      decoration: BoxDecoration(),
+                                      child: Text(
+                                        cardDetails.driverName,
+                                        style: FlutterFlowTheme.of(context)
+                                            .titleMedium
+                                            .override(
+                                              font: GoogleFonts.interTight(
+                                                fontWeight: FontWeight.w500,
+                                                fontStyle:
+                                                    FlutterFlowTheme.of(context)
+                                                        .titleMedium
+                                                        .fontStyle,
+                                              ),
+                                              color: Colors.white,
+                                              fontSize: 14.0,
+                                              letterSpacing: 0.0,
+                                              fontWeight: FontWeight.w500,
+                                              fontStyle:
+                                                  FlutterFlowTheme.of(context)
+                                                      .titleMedium
+                                                      .fontStyle,
+                                            ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    Text(
+                                      valueOrDefault<String>(
+                                        driverListItem.teamName,
+                                        '-',
+                                      ),
+                                      style: FlutterFlowTheme.of(context)
+                                          .bodySmall
+                                          .override(
+                                            font: GoogleFonts.inter(
+                                              fontWeight: FontWeight.normal,
+                                              fontStyle:
+                                                  FlutterFlowTheme.of(context)
+                                                      .bodySmall
+                                                      .fontStyle,
+                                            ),
+                                            color: Color(0xCCFFFFFF),
+                                            letterSpacing: 0.0,
+                                            fontWeight: FontWeight.normal,
+                                            fontStyle:
+                                                FlutterFlowTheme.of(context)
+                                                    .bodySmall
+                                                    .fontStyle,
+                                          ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                )),
+                              ].divide(SizedBox(width: 10.0)),
+                            )),
+                            const SizedBox(width: 8.0),
+                            _statusBadge(
+                              context,
+                              hubCardStatus(
+                                driverOK: driverListItem.driverOK,
+                                kartOK: driverListItem.kartOK,
+                                started:
+                                    hubData.detailsFor(driverListItem).started,
+                              ),
+                            ),
+                            _sheetMenu(driverListItem),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(10.0, 5.0, 10.0, 0.0),
+                child: Row(
+                  mainAxisSize: MainAxisSize.max,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Long category names end in "…"
+                    // instead of running off the card.
+                    Expanded(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.max,
+                        children: [
+                          Icon(
+                            Icons.category_outlined,
+                            color: FlutterFlowTheme.of(context).accent1,
+                            size: 16.0,
+                          ),
+                          Flexible(
+                            child: Text(
+                              valueOrDefault<String>(
+                                driverListItem.category,
+                                '-',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: FlutterFlowTheme.of(context)
+                                  .labelMedium
+                                  .override(
+                                    font: GoogleFonts.inter(
+                                      fontWeight: FontWeight.w500,
+                                      fontStyle: FlutterFlowTheme.of(context)
+                                          .labelMedium
+                                          .fontStyle,
+                                    ),
+                                    color: FlutterFlowTheme.of(context)
+                                        .secondaryText,
+                                    letterSpacing: 0.0,
+                                    fontWeight: FontWeight.w500,
+                                    fontStyle: FlutterFlowTheme.of(context)
+                                        .labelMedium
+                                        .fontStyle,
+                                  ),
+                            ),
+                          ),
+                        ].divide(SizedBox(width: 6.0)),
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.max,
+                      children: [
+                        if (valueOrDefault<bool>(
+                          driverListItem.driverOK,
+                          false,
+                        ))
+                          Icon(
+                            Icons.sports_motorsports_outlined,
+                            color: FlutterFlowTheme.of(context).success,
+                            size: 16.0,
+                          ),
+                        if (valueOrDefault<bool>(
+                          driverListItem.kartOK,
+                          false,
+                        ))
+                          Icon(
+                            Icons.directions_car_sharp,
+                            color: FlutterFlowTheme.of(context).success,
+                            size: 16.0,
+                          ),
+                      ].divide(SizedBox(width: 6.0)),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(10.0, 5.0, 10.0, 0.0),
+                child: Row(
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    Expanded(
+                      child: FFButtonWidget(
+                        onPressed: () async {
+                          await _openDriverScrutiny(driverListItem);
+                        },
+                        text: 'Driver Scrutiny',
+                        icon: Icon(
+                          Icons.person_outline_rounded,
+                          size: 16.0,
+                        ),
+                        options: FFButtonOptions(
+                          height: 35.0,
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              12.0, 0.0, 12.0, 0.0),
+                          iconPadding: EdgeInsetsDirectional.fromSTEB(
+                              0.0, 0.0, 0.0, 0.0),
+                          iconColor: FlutterFlowTheme.of(context).primary,
+                          color: Color(0x1A6C63FC),
+                          textStyle: FlutterFlowTheme.of(context)
+                              .labelMedium
+                              .override(
+                                font: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w600,
+                                  fontStyle: FlutterFlowTheme.of(context)
+                                      .labelMedium
+                                      .fontStyle,
+                                ),
+                                color:
+                                    FlutterFlowTheme.of(context).secondaryText,
+                                letterSpacing: 0.0,
+                                fontWeight: FontWeight.w600,
+                                fontStyle: FlutterFlowTheme.of(context)
+                                    .labelMedium
+                                    .fontStyle,
+                              ),
+                          elevation: 10.0,
+                          borderSide: BorderSide(
+                            color: FlutterFlowTheme.of(context).success,
+                            width: 1.0,
+                          ),
+                          borderRadius: BorderRadius.circular(10.0),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: FFButtonWidget(
+                        onPressed: () async {
+                          await _openVehicleScrutiny(driverListItem);
+                        },
+                        text: 'Vehicle Scrutiny',
+                        icon: Icon(
+                          Icons.directions_car_outlined,
+                          size: 16.0,
+                        ),
+                        options: FFButtonOptions(
+                          height: 35.0,
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              12.0, 0.0, 12.0, 0.0),
+                          iconPadding: EdgeInsetsDirectional.fromSTEB(
+                              0.0, 0.0, 0.0, 0.0),
+                          iconColor: Color(0xFFFF6B35),
+                          color: Color(0x1AFF6B35),
+                          textStyle:
+                              FlutterFlowTheme.of(context).labelMedium.override(
+                                    font: GoogleFonts.inter(
+                                      fontWeight: FontWeight.w600,
+                                      fontStyle: FlutterFlowTheme.of(context)
+                                          .labelMedium
+                                          .fontStyle,
+                                    ),
+                                    color: Color(0xFFFF6B35),
+                                    letterSpacing: 0.0,
+                                    fontWeight: FontWeight.w600,
+                                    fontStyle: FlutterFlowTheme.of(context)
+                                        .labelMedium
+                                        .fontStyle,
+                                  ),
+                          elevation: 0.0,
+                          borderSide: BorderSide(
+                            color: Color(0xFFFF6B35),
+                            width: 1.0,
+                          ),
+                          borderRadius: BorderRadius.circular(10.0),
+                        ),
+                      ),
+                    ),
+                  ].divide(SizedBox(width: 10.0)),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0),
+                child: Row(
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    Text(
+                      'Driver : ',
+                      style: FlutterFlowTheme.of(context).bodyMedium.override(
+                            font: GoogleFonts.inter(
+                              fontWeight: FontWeight.w600,
+                              fontStyle: FlutterFlowTheme.of(context)
+                                  .bodyMedium
+                                  .fontStyle,
+                            ),
+                            letterSpacing: 0.0,
+                            fontWeight: FontWeight.w600,
+                            fontStyle: FlutterFlowTheme.of(context)
+                                .bodyMedium
+                                .fontStyle,
+                          ),
+                    ),
+                    Expanded(
+                      child: Container(
+                        width: MediaQuery.sizeOf(context).width * 0.7,
+                        decoration: BoxDecoration(),
+                        child: Text(
+                          cardDetails.driverRemarks,
+                          style:
+                              FlutterFlowTheme.of(context).bodyMedium.override(
+                                    font: GoogleFonts.inter(
+                                      fontWeight: FlutterFlowTheme.of(context)
+                                          .bodyMedium
+                                          .fontWeight,
+                                      fontStyle: FlutterFlowTheme.of(context)
+                                          .bodyMedium
+                                          .fontStyle,
+                                    ),
+                                    fontSize: 12.0,
+                                    letterSpacing: 0.0,
+                                    fontWeight: FlutterFlowTheme.of(context)
+                                        .bodyMedium
+                                        .fontWeight,
+                                    fontStyle: FlutterFlowTheme.of(context)
+                                        .bodyMedium
+                                        .fontStyle,
+                                  ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(
+                thickness: 1.0,
+                color: FlutterFlowTheme.of(context).alternate,
+              ),
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0),
+                child: Row(
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    Text(
+                      'Vehicle : ',
+                      style: FlutterFlowTheme.of(context).bodyMedium.override(
+                            font: GoogleFonts.inter(
+                              fontWeight: FontWeight.w600,
+                              fontStyle: FlutterFlowTheme.of(context)
+                                  .bodyMedium
+                                  .fontStyle,
+                            ),
+                            letterSpacing: 0.0,
+                            fontWeight: FontWeight.w600,
+                            fontStyle: FlutterFlowTheme.of(context)
+                                .bodyMedium
+                                .fontStyle,
+                          ),
+                    ),
+                    Expanded(
+                      child: Container(
+                        width: MediaQuery.sizeOf(context).width * 0.7,
+                        decoration: BoxDecoration(),
+                        child: Text(
+                          cardDetails.vehicleRemarks,
+                          style:
+                              FlutterFlowTheme.of(context).bodyMedium.override(
+                                    font: GoogleFonts.inter(
+                                      fontWeight: FlutterFlowTheme.of(context)
+                                          .bodyMedium
+                                          .fontWeight,
+                                      fontStyle: FlutterFlowTheme.of(context)
+                                          .bodyMedium
+                                          .fontStyle,
+                                    ),
+                                    fontSize: 12.0,
+                                    letterSpacing: 0.0,
+                                    fontWeight: FlutterFlowTheme.of(context)
+                                        .bodyMedium
+                                        .fontWeight,
+                                    fontStyle: FlutterFlowTheme.of(context)
+                                        .bodyMedium
+                                        .fontStyle,
+                                  ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -5,6 +5,12 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
 `DONE (date)` · `DEFERRED`. Owner = agent that does the work; `qa-reviewer` reviews every code task.
 
 ## ▶ Resume here (2026-11-30)
+- **NEXT (user 2026-12-20): N1 push notifications** — plan first (FCM on Android/iOS/web, what triggers a
+  notification — e.g. scrutiny status change, noticeboard, schedule — who sends it: Cloud Function vs organiser
+  app, iOS APNs key + Info.plist/entitlements on the Mac). Get user sign-off before code.
+- **DONE 2026-12-20 (code, uncommitted until user asks):** hub status counts (OK / In Progress / Pending) +
+  search by entry number or driver name; driver Race Day card shows Vehicle/Driver scrutiny status + scrutineer
+  remarks. SKIPPED by user: "My next session" (timetable data not reliable yet).
 - **DONE 2026-12-08 (code): M1 light motion system** (ui-designer; QA PASS with notes, 784 tests, analyze
   0/39/6) — page transitions, button press, skeletons + entrance on entry list/notice board/results, message
   icon pop/shake. Speedometer.json untouched (user). User checked on Chrome 2026-12-08: OK (also Profile back fix OK). NEXT: APK check. Form feedback (tick, shake +

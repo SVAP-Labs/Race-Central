@@ -140,9 +140,15 @@ void main() {
   group('ScrutinyHubFilter', () {
     test('equal filters are equal (cached list reused)', () {
       const a = ScrutinyHubFilter(
-          eventId: 'e1', team: 'T', status: HubScrutinyStatus.ok, category: 'C');
+          eventId: 'e1',
+          team: 'T',
+          status: HubScrutinyStatus.ok,
+          category: 'C');
       const b = ScrutinyHubFilter(
-          eventId: 'e1', team: 'T', status: HubScrutinyStatus.ok, category: 'C');
+          eventId: 'e1',
+          team: 'T',
+          status: HubScrutinyStatus.ok,
+          category: 'C');
       expect(a, b);
       expect(a.hashCode, b.hashCode);
     });
@@ -153,7 +159,9 @@ void main() {
       expect(
           base == const ScrutinyHubFilter(eventId: 'e1', team: 'T'), isFalse);
       expect(
-          base == const ScrutinyHubFilter(eventId: 'e1', status: HubScrutinyStatus.pending),
+          base ==
+              const ScrutinyHubFilter(
+                  eventId: 'e1', status: HubScrutinyStatus.pending),
           isFalse);
       expect(base == const ScrutinyHubFilter(eventId: 'e1', category: 'C'),
           isFalse);
@@ -296,21 +304,49 @@ void main() {
           HubScrutinyStatus.pending);
     });
 
-    test('filter: OK on the server; In Progress / Pending split by started',
-        () {
-      expect(hubStatusScrutineerOk(null), isNull);
-      expect(hubStatusScrutineerOk(HubScrutinyStatus.ok), isTrue);
-      expect(hubStatusScrutineerOk(HubScrutinyStatus.inProgress), isFalse);
-      expect(hubStatusScrutineerOk(HubScrutinyStatus.pending), isFalse);
+    test('entry status: OK flag wins; else started -> In Progress', () {
+      expect(hubEntryStatus(isScrutineerOK: true, started: false),
+          HubScrutinyStatus.ok);
+      expect(hubEntryStatus(isScrutineerOK: true, started: true),
+          HubScrutinyStatus.ok);
+      expect(hubEntryStatus(isScrutineerOK: false, started: true),
+          HubScrutinyStatus.inProgress);
+      expect(hubEntryStatus(isScrutineerOK: null, started: false),
+          HubScrutinyStatus.pending);
+    });
 
-      expect(hubStatusKeeps(null, started: false), isTrue);
-      expect(hubStatusKeeps(HubScrutinyStatus.ok, started: false), isTrue);
-      expect(hubStatusKeeps(HubScrutinyStatus.inProgress, started: true),
-          isTrue);
-      expect(hubStatusKeeps(HubScrutinyStatus.inProgress, started: false),
-          isFalse);
-      expect(hubStatusKeeps(HubScrutinyStatus.pending, started: false), isTrue);
-      expect(hubStatusKeeps(HubScrutinyStatus.pending, started: true), isFalse);
+    test('counts list every status, 0 when none', () {
+      expect(hubStatusCounts(const []), {
+        HubScrutinyStatus.ok: 0,
+        HubScrutinyStatus.inProgress: 0,
+        HubScrutinyStatus.pending: 0,
+      });
+      expect(
+          hubStatusCounts(const [
+            HubScrutinyStatus.ok,
+            HubScrutinyStatus.pending,
+            HubScrutinyStatus.ok,
+          ]),
+          {
+            HubScrutinyStatus.ok: 2,
+            HubScrutinyStatus.inProgress: 0,
+            HubScrutinyStatus.pending: 1,
+          });
+    });
+
+    test('search by entry number or driver name', () {
+      bool m(String q, int? n, String name) =>
+          hubMatchesSearch(q, entryNumber: n, driverName: name);
+      expect(m('', 7, 'Driver A'), isTrue);
+      expect(m('  ', null, kHubMissingText), isTrue);
+      expect(m('12', 12, 'Driver A'), isTrue);
+      expect(m('#12', 12, 'Driver A'), isTrue);
+      expect(m('1', 21, 'Driver A'), isTrue);
+      expect(m('13', 12, 'Driver A'), isFalse);
+      expect(m('driv', 12, 'Driver A'), isTrue);
+      expect(m('DRIVER a', 12, 'Driver A'), isTrue);
+      expect(m('xyz', 12, 'Driver A'), isFalse);
+      expect(m('-', 12, kHubMissingText), isFalse);
     });
 
     test('dropdown values and labels line up', () {

@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-20 — Hub counts + search; driver sees scrutiny status on Race Day
+- Scrutiny hub (`with_a_drop_page`): counts line "OK n · In Progress n · Pending n" for the chosen team/category
+  (counted before the status filter; status filter now applied in the app, OK included, so one query serves
+  both). Search box under the filters: digits / `#12` match the entry number, else part of the driver name
+  (loaded list only, no query). Empty list → `AppEmptyState` (no entries / no match).
+- New shared `ScrutinyStatusBadge` (`lib/components/scrutiny_status_badge.dart`) used by hub + Race Day.
+- Race Day (`user_home_page`): `loadDriverEntries(approvedOnly: true)` also loads `driver_scrutiny` +
+  `kart_scrutiny_check` rows for the driver's registrations (2 parallel queries, errors → no panel).
+  `RaceDayScrutinyPanel` shows Vehicle (kartOK / vehicle scrutinised_at) and Driver (driverOK / driver
+  scrutinised_at) badges + non-empty scrutineer remarks. Registered Events tab unchanged.
+- Tests: hub helper tests updated, new `test/unit/pages/race_day_scrutiny_test.dart`; 994 tests pass.
+
 ## 2026-12-20 — Two-wheeler driver scrutiny: Scrutineer Name read-only
 - `two_wheel_driver_scrutinycheck`: Scrutineer Name not typable (Save already stores the logged-in scrutineer), same as
   kart + JK. Rest of the 2W form left as is (user 2026-12-20; no helmet check on Submit). 986 tests pass.

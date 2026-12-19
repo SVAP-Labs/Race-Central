@@ -237,19 +237,54 @@ HubScrutinyStatus hubCardStatus({
   return started ? HubScrutinyStatus.inProgress : HubScrutinyStatus.pending;
 }
 
-/// `isScrutineerOK` value the entry query filters on for [status] (null = no
-/// filter): OK → true; In Progress and Pending → false (then split by
-/// [hubStatusKeeps]).
-bool? hubStatusScrutineerOk(HubScrutinyStatus? status) => switch (status) {
-      null => null,
-      HubScrutinyStatus.ok => true,
-      _ => false,
-    };
+/// The status an entry is counted and filtered under (OK from
+/// `isScrutineerOK`, as the OK filter always did; else by [started]).
+HubScrutinyStatus hubEntryStatus({
+  required bool? isScrutineerOK,
+  required bool started,
+}) {
+  if (isScrutineerOK == true) {
+    return HubScrutinyStatus.ok;
+  }
+  return started ? HubScrutinyStatus.inProgress : HubScrutinyStatus.pending;
+}
 
-/// Whether an entry returned by the query stays in the list for [status].
-bool hubStatusKeeps(HubScrutinyStatus? status, {required bool started}) =>
-    switch (status) {
-      HubScrutinyStatus.inProgress => started,
-      HubScrutinyStatus.pending => !started,
-      _ => true,
-    };
+/// How many entries have each status (every status present, 0 if none).
+Map<HubScrutinyStatus, int> hubStatusCounts(
+    Iterable<HubScrutinyStatus> statuses) {
+  final counts = {for (final s in HubScrutinyStatus.values) s: 0};
+  for (final s in statuses) {
+    counts[s] = counts[s]! + 1;
+  }
+  return counts;
+}
+
+// ---------------------------------------------------------------------------
+// Search (2026-12-20): by entry number or driver name, in the loaded list
+// ---------------------------------------------------------------------------
+
+/// True when [query] is empty, or matches the entry number (digits, e.g.
+/// "12" or "#12") or part of the driver's name (any case).
+bool hubMatchesSearch(
+  String query, {
+  required int? entryNumber,
+  required String driverName,
+}) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) {
+    return true;
+  }
+  final digits = q.startsWith('#') ? q.substring(1) : q;
+  if (entryNumber != null &&
+      digits.isNotEmpty &&
+      entryNumber.toString().contains(digits)) {
+    return true;
+  }
+  return driverName != kHubMissingText && driverName.toLowerCase().contains(q);
+}
+
+const kHubSearchHint = 'Search by number or name';
+const kHubNoEntriesTitle = 'No entries';
+const kHubNoEntriesMessage = 'No entries for these filters.';
+const kHubNoMatchTitle = 'No match';
+const kHubNoMatchMessage = 'No entry matches your search.';

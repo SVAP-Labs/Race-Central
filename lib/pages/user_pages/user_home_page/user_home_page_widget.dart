@@ -23,6 +23,7 @@ import '/pages/scruitneer_pages/tyre_lots_page/tyre_lots_helpers.dart'
 import '/pages/user_pages/race_history/race_history_widgets.dart'
     show PastRacesLink, SeePastRacesButton;
 import 'driver_tyres_sheet.dart';
+import 'race_day_scrutiny_panel.dart';
 import 'user_home_page_model.dart';
 export 'user_home_page_model.dart';
 
@@ -712,6 +713,26 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
                                                                   context)
                                                               .alternate,
                                                     ),
+                                                    // Scrutiny status + remarks
+                                                    // (2026-12-20).
+                                                    if (listViewEventRegistrationsRowList[
+                                                                listViewIndex]
+                                                            .scrutiny !=
+                                                        null) ...[
+                                                      RaceDayScrutinyPanel(
+                                                        scrutiny:
+                                                            listViewEventRegistrationsRowList[
+                                                                    listViewIndex]
+                                                                .scrutiny!,
+                                                      ),
+                                                      Divider(
+                                                        thickness: 2.0,
+                                                        color:
+                                                            FlutterFlowTheme.of(
+                                                                    context)
+                                                                .alternate,
+                                                      ),
+                                                    ],
                                                     Padding(
                                                       padding:
                                                           EdgeInsetsDirectional

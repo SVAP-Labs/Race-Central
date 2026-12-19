@@ -108,3 +108,56 @@ bool shouldPromptOptional({
   }
   return now.difference(lastPromptAt) >= quietPeriod;
 }
+
+// ------------------------------------------------------------------ App Store
+
+/// The live App Store listing, from Apple's public lookup API
+/// (`https://itunes.apple.com/lookup?bundleId=...`).
+class AppStoreListing {
+  const AppStoreListing({required this.version, required this.url});
+
+  final String version;
+  final String url;
+
+  /// Parses the lookup JSON; null when the app isn't in that store (yet).
+  static AppStoreListing? fromLookup(Map<String, dynamic> json) {
+    final results = json['results'];
+    if (results is! List || results.isEmpty || results.first is! Map) {
+      return null;
+    }
+    final first = results.first as Map;
+    final version = first['version'];
+    if (version is! String || version.isEmpty) {
+      return null;
+    }
+    final url = first['trackViewUrl'];
+    return AppStoreListing(version: version, url: url is String ? url : '');
+  }
+}
+
+/// iOS rule (usual iOS practice): only ask for an update the App Store
+/// actually offers, so iOS users are never sent to a version Apple hasn't
+/// approved yet (Play and App Store go live at different times).
+/// - App Store unknown (offline, not listed) -> none (fail open).
+/// - Firestore says force and the store has min_required_version -> force.
+/// - Otherwise, if the store has a newer version than installed -> optional.
+AppUpdateLevel decideIosUpdateLevel(
+  String currentVersion,
+  AppUpdateConfig cfg,
+  String? storeVersion,
+) {
+  if (storeVersion == null) {
+    return AppUpdateLevel.none;
+  }
+  final level = decideUpdateLevel(currentVersion, cfg);
+  if (level == AppUpdateLevel.none) {
+    return AppUpdateLevel.none;
+  }
+  if (level == AppUpdateLevel.force &&
+      !isVersionOlder(storeVersion, cfg.minRequiredVersion)) {
+    return AppUpdateLevel.force;
+  }
+  return isVersionOlder(currentVersion, storeVersion)
+      ? AppUpdateLevel.optional
+      : AppUpdateLevel.none;
+}

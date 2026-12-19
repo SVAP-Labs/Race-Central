@@ -118,4 +118,71 @@ void main() {
           isTrue);
     });
   });
+
+  group('AppStoreListing.fromLookup', () {
+    test('reads version and link of the first result', () {
+      final l = AppStoreListing.fromLookup({
+        'resultCount': 1,
+        'results': [
+          {'version': '1.0.5', 'trackViewUrl': 'https://apps.apple.com/app/x'}
+        ],
+      });
+      expect(l?.version, '1.0.5');
+      expect(l?.url, 'https://apps.apple.com/app/x');
+    });
+
+    test('not listed / bad data -> null; missing link -> empty url', () {
+      expect(AppStoreListing.fromLookup({'resultCount': 0, 'results': []}),
+          isNull);
+      expect(AppStoreListing.fromLookup({}), isNull);
+      expect(
+          AppStoreListing.fromLookup({
+            'results': [
+              {'version': 5}
+            ]
+          }),
+          isNull);
+      expect(
+          AppStoreListing.fromLookup({
+            'results': [
+              {'version': '1.0.5'}
+            ]
+          })?.url,
+          '');
+    });
+  });
+
+  group('decideIosUpdateLevel', () {
+    test('App Store unknown -> none (fail open)', () {
+      expect(decideIosUpdateLevel('1.0.3', cfg(min: '1.0.5'), null),
+          AppUpdateLevel.none);
+    });
+
+    test('force only when the App Store has min_required_version', () {
+      expect(decideIosUpdateLevel('1.0.3', cfg(min: '1.0.5'), '1.0.5'),
+          AppUpdateLevel.force);
+      expect(decideIosUpdateLevel('1.0.3', cfg(min: '1.0.5'), '1.0.6'),
+          AppUpdateLevel.force);
+    });
+
+    test('store behind min: optional if the store is newer, else none', () {
+      expect(decideIosUpdateLevel('1.0.3', cfg(min: '1.0.5'), '1.0.4'),
+          AppUpdateLevel.optional);
+      expect(decideIosUpdateLevel('1.0.4', cfg(min: '1.0.5'), '1.0.4'),
+          AppUpdateLevel.none);
+    });
+
+    test('optional only when the App Store has a newer version', () {
+      expect(decideIosUpdateLevel('1.0.4', cfg(latest: '1.0.5'), '1.0.5'),
+          AppUpdateLevel.optional);
+      // Firestore raised before Apple approved: don't ask yet.
+      expect(decideIosUpdateLevel('1.0.4', cfg(latest: '1.0.5'), '1.0.4'),
+          AppUpdateLevel.none);
+    });
+
+    test('Firestore says up to date -> none even if the store is newer', () {
+      expect(decideIosUpdateLevel('1.0.4', cfg(latest: '1.0.4'), '1.0.5'),
+          AppUpdateLevel.none);
+    });
+  });
 }

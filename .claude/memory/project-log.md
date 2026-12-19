@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-19 — iOS app-update prompt follows usual iOS practice
+- User asked for iOS to work "as normally followed". Apple has no in-app update API, so iOS now shows a
+  native Cupertino alert ("Not Now" / "Update"; forced = "Update" only) that opens the App Store.
+- The app reads the live App Store version + link from `itunes.apple.com/lookup?bundleId=<runtime>&country=in`.
+  `decideIosUpdateLevel` only prompts for a version the store already offers; offline/not listed = none
+  (fails open).
+- Forced update on Android (user 2026-12-19: half sheet like other apps, not full screen): blocking dialog
+  opens Play's flexible sheet itself -> "Downloading update" (progress, no button) -> "Update ready" with only
+  "Restart now" (completeFlexibleUpdate). Closing the sheet keeps the dialog; fallbacks: Play immediate, then
+  Play Store page. Optional flow unchanged.
+- Files: `lib/custom_code/app_update/app_update_policy.dart` (AppStoreListing, decideIosUpdateLevel),
+  `app_update_flow.dart`; tests in `test/unit/custom_code/app_update/app_update_policy_test.dart`.
+  Unit suite 969 pass. Verify on an iPhone (only possible once the app is on the App Store / TestFlight).
+
 ## 2026-12-14 — Zoom / large-text overflow fixes (uncommitted)
 - "Vehicle Checks Passed" (4W one-make, open-wheel, touring, 2W) and "Driver Check Passed" (adult, kart,
   2W): fixed `height` → `BoxConstraints(minHeight: same)` + small vertical padding + centred text, so the

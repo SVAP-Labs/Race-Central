@@ -2570,8 +2570,13 @@ class _TwoWheelDriverScrutinycheckWidgetState
                                                       ),
                                                 ),
                                               ),
+                                              // Not typable (user 2026-12-20): Save
+                                              // stores the logged-in scrutineer's name.
                                               TextFormField(
                                                 onChanged: (_) => markEdited(),
+                                                readOnly: true,
+                                                showCursor: false,
+                                                enableInteractiveSelection: false,
                                                 controller: _model
                                                         .scrutineerNameTextController ??=
                                                     TextEditingController(

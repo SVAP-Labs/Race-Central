@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-20 — Two-wheeler driver scrutiny: Scrutineer Name read-only
+- `two_wheel_driver_scrutinycheck`: Scrutineer Name not typable (Save already stores the logged-in scrutineer), same as
+  kart + JK. Rest of the 2W form left as is (user 2026-12-20; no helmet check on Submit). 986 tests pass.
+
 ## 2026-12-19 — App-wide "No internet" bar
 - New `lib/components/network_status_banner.dart` (NetworkStatus + NetworkStatusBanner), started in `main.dart`
   initState and mounted via MaterialApp.router `builder`. No network → bar at once; network back → bar hides only

@@ -17,8 +17,14 @@ class SignatureComponentWidget extends StatefulWidget {
       _SignatureComponentWidgetState();
 }
 
+/// Shown when the signature could not be uploaded (weak network).
+const kSignatureUploadFailedMessage =
+    'Could not upload the signature. Check the internet connection and tap '
+    'Save Signature again. The signature is kept.';
+
 class _SignatureComponentWidgetState extends State<SignatureComponentWidget> {
   late SignatureComponentModel _model;
+  bool _uploading = false;
 
   @override
   void setState(VoidCallback callback) {
@@ -150,6 +156,10 @@ class _SignatureComponentWidgetState extends State<SignatureComponentWidget> {
                     ),
                     FFButtonWidget(
                       onPressed: () async {
+                        // One upload at a time (double taps).
+                        if (_uploading) {
+                          return;
+                        }
                         final signatureImage =
                             await _model.signController!.toPngBytes();
                         if (signatureImage == null) {
@@ -159,13 +169,20 @@ class _SignatureComponentWidgetState extends State<SignatureComponentWidget> {
                           );
                           return;
                         }
+                        _uploading = true;
                         showUploadMessage(
                           context,
                           'Uploading signature...',
                           showLoading: true,
                         );
-                        final downloadUrl = (await uploadData(
-                            getSignatureStoragePath(), signatureImage));
+                        // Never throws; null after a network error or
+                        // timeout (user 2026-12-19).
+                        final downloadUrl = await uploadDataOrNull(
+                            getSignatureStoragePath(), signatureImage);
+                        _uploading = false;
+                        if (!mounted) {
+                          return;
+                        }
 
                         ScaffoldMessenger.of(context).hideCurrentSnackBar();
                         if (downloadUrl != null) {
@@ -176,9 +193,11 @@ class _SignatureComponentWidgetState extends State<SignatureComponentWidget> {
                             'Success!',
                           );
                         } else {
+                          // The drawing stays on the pad: no need to sign
+                          // again, just retry.
                           showUploadMessage(
                             context,
-                            'Failed to upload signature.',
+                            kSignatureUploadFailedMessage,
                           );
                           return;
                         }
@@ -188,7 +207,9 @@ class _SignatureComponentWidgetState extends State<SignatureComponentWidget> {
                             milliseconds: 2000,
                           ),
                         );
-                        Navigator.pop(context, _model.uploadedSignatureUrl);
+                        if (mounted) {
+                          Navigator.pop(context, _model.uploadedSignatureUrl);
+                        }
                       },
                       text: 'Save Signature',
                       icon: Icon(

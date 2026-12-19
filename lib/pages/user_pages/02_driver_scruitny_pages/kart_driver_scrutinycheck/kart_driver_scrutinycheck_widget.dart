@@ -90,6 +90,11 @@ class _KartDriverScrutinycheckWidgetState
   final _bodyProtStandardKey = GlobalKey<AppShakeTargetState>();
   final _bodyProtSerialKey = GlobalKey<AppShakeTargetState>();
   final _driverSignatureKey = GlobalKey<AppShakeTargetState>();
+  final _helmetStandardKey = GlobalKey<AppShakeTargetState>();
+
+  /// Set by Submit: the helmet standard is missing / not allowed for the
+  /// driver's age ([kartHelmetStandardMissing], user 2026-12-19).
+  bool _helmetMissing = false;
 
   /// Submit refused: scroll to and shake the first field the Submit checks
   /// failed on (serial validators re-run on the current text, then the
@@ -99,6 +104,7 @@ class _KartDriverScrutinycheckWidgetState
             TextEditingController? controller) =>
         validator?.call(context, controller?.text) != null;
     final problems = <GlobalKey<AppShakeTargetState>, bool>{
+      _helmetStandardKey: _helmetMissing,
       _helmetSerialKey: fails(_model.helmetSerialNumberTextControllerValidator,
           _model.helmetSerialNumberTextController),
       _overallsStandardKey: _model.overallsStandardValue == null,
@@ -663,9 +669,14 @@ class _KartDriverScrutinycheckWidgetState
                                                         width:
                                                             scrutinyFormWidth(context) *
                                                                 0.7,
+                                                        // Not editable (user 2026-12-19): the
+                                                        // entry number from the registration,
+                                                        // never saved by this form.
                                                         child: TextFormField(
                                                           onChanged: (_) => markEdited(),
-                                                          readOnly: driverLocked,
+                                                          readOnly: true,
+                                                          showCursor: false,
+                                                          enableInteractiveSelection: false,
                                                           controller: _model
                                                                   .competitionNumberTextController ??=
                                                               TextEditingController(
@@ -718,7 +729,7 @@ class _KartDriverScrutinycheckWidgetState
                                                                 OutlineInputBorder(
                                                               borderSide:
                                                                   BorderSide(
-                                                                color: FlutterFlowTheme.of(context).tertiary,
+                                                                color: FlutterFlowTheme.of(context).alternate,
                                                                 width: 1.0,
                                                               ),
                                                               borderRadius:
@@ -751,8 +762,10 @@ class _KartDriverScrutinycheckWidgetState
                                                                           10.0),
                                                             ),
                                                             filled: true,
+                                                            // Same grey as the other read-only
+                                                            // fields (Check Date).
                                                             fillColor:
-                                                                FlutterFlowTheme.of(context).secondaryBackground,
+                                                                FlutterFlowTheme.of(context).primaryBackground,
                                                           ),
                                                           style: FlutterFlowTheme
                                                                   .of(context)
@@ -1078,7 +1091,9 @@ class _KartDriverScrutinycheckWidgetState
                                               .first
                                           : null;
 
-                                  return Builder(
+                                  return AppShakeTarget(
+                                      key: _helmetStandardKey,
+                                      child: Builder(
                                     builder: (context) {
                                       if (kartDriverUsesU15Helmet(_ageOf(
                                           conditionalBuilderAppUsersRow))) {
@@ -1090,10 +1105,7 @@ class _KartDriverScrutinycheckWidgetState
                                                 kartDriverScrutinycheckDriverScrutinyRow
                                                     ?.helmetStandard,
                                           ),
-                                          options: [
-                                            'SNELL CMS 2016',
-                                            'SNELL CMR 2016'
-                                          ],
+                                          options: kKartHelmetU15Options,
                                           onChanged: (val) => editState(() =>
                                               _model.helmetStandardU15Value =
                                                   val),
@@ -1138,21 +1150,7 @@ class _KartDriverScrutinycheckWidgetState
                                                 kartDriverScrutinycheckDriverScrutinyRow
                                                     ?.helmetStandard,
                                           ),
-                                          options: [
-                                            'SNELL CMS 2016',
-                                            'SNELL CMR 2016',
-                                            'SNELL K2015',
-                                            'SNELL K2020',
-                                            'SNELL SA2015',
-                                            'SNELL SA2020',
-                                            'FIA 8859 - 2015',
-                                            'FIA 8860 - 2010',
-                                            'FIA 8860 - 2018',
-                                            'FIA 8860 - 2018 - ABP',
-                                            'FIA 8859 - 2024',
-                                            'FIA 8859 - 2024 - ABP',
-                                            'FIA 8878 - 2024'
-                                          ],
+                                          options: kKartHelmetOptions,
                                           onChanged: (val) => editState(() =>
                                               _model.helmetStandardValue = val),
                                           width: double.infinity,
@@ -1189,7 +1187,7 @@ class _KartDriverScrutinycheckWidgetState
                                         );
                                       }
                                     },
-                                  );
+                                  ));
                                 },
                               ),
                             ].divide(SizedBox(height: 6.0)),
@@ -2387,8 +2385,13 @@ class _KartDriverScrutinycheckWidgetState
                                                       ),
                                                 ),
                                               ),
+                                              // Not typable (user 2026-12-19): Save
+                                              // stores the logged-in scrutineer's name.
                                               TextFormField(
                                                 onChanged: (_) => markEdited(),
+                                                readOnly: true,
+                                                showCursor: false,
+                                                enableInteractiveSelection: false,
                                                 controller: _model
                                                         .scrutineerNameTextController ??=
                                                     TextEditingController(
@@ -3171,6 +3174,19 @@ class _KartDriverScrutinycheckWidgetState
                                                   null ||
                                               !_model.formKey.currentState!
                                                   .validate()) {
+                                            _model.formValidate = false;
+                                          }
+                                          _helmetMissing =
+                                              kartHelmetStandardMissing(
+                                            age: await _kartDriverAge(
+                                                kartDriverScrutinycheckDriverScrutinyRow
+                                                    ?.registrationId),
+                                            u15Value:
+                                                _model.helmetStandardU15Value,
+                                            standardValue:
+                                                _model.helmetStandardValue,
+                                          );
+                                          if (_helmetMissing) {
                                             _model.formValidate = false;
                                           }
                                           if (_model.overallsStandardValue ==

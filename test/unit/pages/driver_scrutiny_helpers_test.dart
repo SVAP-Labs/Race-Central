@@ -390,4 +390,60 @@ void main() {
       expect(find.text('Save Draft'), findsNothing);
     });
   });
+
+  group('kartHelmetStandardMissing (Submit, user 2026-12-19)', () {
+    test('nothing chosen -> missing, for any age', () {
+      expect(
+          kartHelmetStandardMissing(age: 12, u15Value: null, standardValue: null),
+          isTrue);
+      expect(
+          kartHelmetStandardMissing(age: 20, u15Value: null, standardValue: null),
+          isTrue);
+      expect(
+          kartHelmetStandardMissing(
+              age: null, u15Value: null, standardValue: null),
+          isTrue);
+    });
+
+    test('under 15 checks the U15 choice against the U15 list', () {
+      expect(
+          kartHelmetStandardMissing(
+              age: 12, u15Value: 'SNELL CMR 2016', standardValue: null),
+          isFalse);
+      // Only the normal choice is set: not what an under-15 driver saves.
+      expect(
+          kartHelmetStandardMissing(
+              age: 12, u15Value: null, standardValue: 'SNELL CMR 2016'),
+          isTrue);
+      // An adult helmet (e.g. copied from an older entry) is not allowed.
+      expect(
+          kartHelmetStandardMissing(
+              age: 14, u15Value: 'FIA 8860 - 2018', standardValue: null),
+          isTrue);
+    });
+
+    test('15 and over / unknown age checks the normal list', () {
+      expect(
+          kartHelmetStandardMissing(
+              age: 15, u15Value: null, standardValue: 'FIA 8878 - 2024'),
+          isFalse);
+      expect(
+          kartHelmetStandardMissing(
+              age: null, u15Value: null, standardValue: 'SNELL K2020'),
+          isFalse);
+      expect(
+          kartHelmetStandardMissing(
+              age: 30, u15Value: 'SNELL CMS 2016', standardValue: 'Other'),
+          isTrue);
+    });
+
+    test('lists keep their values (U15 list is part of the normal list)', () {
+      expect(kKartHelmetU15Options, ['SNELL CMS 2016', 'SNELL CMR 2016']);
+      expect(kKartHelmetOptions.length, 13);
+      expect(kKartHelmetOptions.first, 'SNELL CMS 2016');
+      expect(kKartHelmetOptions.last, 'FIA 8878 - 2024');
+      expect(kKartHelmetOptions.toSet().containsAll(kKartHelmetU15Options),
+          isTrue);
+    });
+  });
 }

@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-19 — Kart driver scrutiny review fixes + signature upload
+- Kart form (`kart_driver_scrutinycheck_widget.dart`): Competition Number + Scrutineer Name read-only (grey like
+  Check Date); Submit requires the helmet standard from the age list (`kartHelmetStandardMissing`,
+  `kKartHelmetU15Options` / `kKartHelmetOptions` in `driver_scrutiny_helpers.dart`), shakes the helmet field.
+- Signature pad (shared by 9 screens): `uploadDataOrNull` in `lib/backend/firebase_storage/storage.dart`
+  (30 s timeout, cancels, never throws); failure keeps the drawing, message asks to retry; double-tap guard.
+- Found: trigger `prefill_driver_gear` (BEFORE INSERT on driver_scrutiny) copies helmet/overalls/gloves/shoes/
+  body protection + serials from the driver's latest earlier row of ANY event type; no socks/undergarments/
+  balaclava. 24/298 drivers have more than one event type. User 2026-12-19: keep the trigger as it is (copies from ANY previous entry; socks/undergarments/balaclava not copied is accepted). No SQL change.
+- Tests: 973 pass (+4 helmet rule tests).
+
 ## 2026-12-19 — iOS app-update prompt follows usual iOS practice
 - User asked for iOS to work "as normally followed". Apple has no in-app update API, so iOS now shows a
   native Cupertino alert ("Not Now" / "Update"; forced = "Update" only) that opens the App Store.

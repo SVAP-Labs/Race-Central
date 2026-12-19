@@ -180,6 +180,40 @@ String? kartHelmetStandardToSave({
 }) =>
     kartDriverUsesU15Helmet(age) ? u15Value : standardValue;
 
+/// Helmet lists of the kart form (same values and order as before).
+const kKartHelmetU15Options = ['SNELL CMS 2016', 'SNELL CMR 2016'];
+const kKartHelmetOptions = [
+  'SNELL CMS 2016',
+  'SNELL CMR 2016',
+  'SNELL K2015',
+  'SNELL K2020',
+  'SNELL SA2015',
+  'SNELL SA2020',
+  'FIA 8859 - 2015',
+  'FIA 8860 - 2010',
+  'FIA 8860 - 2018',
+  'FIA 8860 - 2018 - ABP',
+  'FIA 8859 - 2024',
+  'FIA 8859 - 2024 - ABP',
+  'FIA 8878 - 2024',
+];
+
+/// Kart Submit (user 2026-12-19): the helmet standard is mandatory and must
+/// be one of the list the screen shows for [age] (under 15 → U15 list), so a
+/// helmet that isn't allowed for the driver's age (e.g. copied from an older
+/// entry) also has to be chosen again.
+bool kartHelmetStandardMissing({
+  required int? age,
+  required String? u15Value,
+  required String? standardValue,
+}) {
+  final value = kartHelmetStandardToSave(
+      age: age, u15Value: u15Value, standardValue: standardValue);
+  final allowed =
+      kartDriverUsesU15Helmet(age) ? kKartHelmetU15Options : kKartHelmetOptions;
+  return value == null || !allowed.contains(value);
+}
+
 // ---------------------------------------------------------------------------
 // Two-wheeler form: gear columns (DS14)
 // ---------------------------------------------------------------------------

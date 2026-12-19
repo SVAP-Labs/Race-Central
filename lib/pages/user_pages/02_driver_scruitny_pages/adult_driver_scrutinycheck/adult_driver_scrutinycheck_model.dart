@@ -66,7 +66,7 @@ class AdultDriverScrutinycheckModel
   String? _overallProtSerialNumberTextControllerValidator(
       BuildContext context, String? val) {
     if (val == null || val.isEmpty) {
-      return 'Body Protection Number is Required.';
+      return 'Protective Clothing Serial Number is Required';
     }
 
     return null;

@@ -1698,7 +1698,7 @@ class _AdultDriverScrutinycheckWidgetState
                                           obscureText: false,
                                           decoration: InputDecoration(
                                             hintText:
-                                                'Enter Body Protection serial number',
+                                                'Enter protective clothing serial number',
                                             hintStyle:
                                                 FlutterFlowTheme.of(context)
                                                     .bodyMedium
@@ -2630,8 +2630,13 @@ class _AdultDriverScrutinycheckWidgetState
                                                       ),
                                                 ),
                                               ),
+                                              // Not typable (user 2026-12-19): Save
+                                              // stores the logged-in scrutineer's name.
                                               TextFormField(
                                                 onChanged: (_) => markEdited(),
+                                                readOnly: true,
+                                                showCursor: false,
+                                                enableInteractiveSelection: false,
                                                 controller: _model
                                                         .scrutineerNameTextController ??=
                                                     TextEditingController(

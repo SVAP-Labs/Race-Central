@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-19 — JK driver scrutiny review
+- `adult_driver_scrutinycheck`: Scrutineer Name read-only (Save already stores the logged-in scrutineer, as on the
+  kart form). Protective Clothing serial: hint "Enter protective clothing serial number", error "Protective Clothing
+  Serial Number is Required" (was "Body Protection"). Rest left as is (user asked only for these two fixes): all 8
+  standards + 3 serials required on Submit; balaclava/undergarments/socks still have no scrutineer checkbox.
+- 973 tests pass; analyze clean.
+
 ## 2026-12-19 — Kart driver scrutiny review fixes + signature upload
 - Kart form (`kart_driver_scrutinycheck_widget.dart`): Competition Number + Scrutineer Name read-only (grey like
   Check Date); Submit requires the helmet standard from the age list (`kartHelmetStandardMissing`,

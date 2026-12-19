@@ -3,6 +3,7 @@ import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/index.dart';
 import 'scrutiny_hub_data.dart';
+import 'scrutiny_hub_helpers.dart';
 import 'with_a_drop_page_widget.dart' show WithADropPageWidget;
 import 'package:flutter/material.dart';
 
@@ -15,7 +16,8 @@ class WithADropPageModel extends FlutterFlowModel<WithADropPageWidget> {
 
   String? psSelectedTeam;
 
-  bool? psSelectedStatus;
+  /// Status filter (OK / In Progress / Pending); null = any.
+  HubScrutinyStatus? psSelectedStatus;
 
   String? psCategory;
 

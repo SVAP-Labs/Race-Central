@@ -7,13 +7,15 @@ class ScrutinyHubFilter {
   const ScrutinyHubFilter({
     required this.eventId,
     this.team,
-    this.scrutineerOK,
+    this.status,
     this.category,
   });
 
   final String? eventId;
   final String? team;
-  final bool? scrutineerOK;
+
+  /// OK / In Progress / Pending (2026-12-19); null = any status.
+  final HubScrutinyStatus? status;
   final String? category;
 
   @override
@@ -21,11 +23,11 @@ class ScrutinyHubFilter {
       other is ScrutinyHubFilter &&
       other.eventId == eventId &&
       other.team == team &&
-      other.scrutineerOK == scrutineerOK &&
+      other.status == status &&
       other.category == category;
 
   @override
-  int get hashCode => Object.hash(eventId, team, scrutineerOK, category);
+  int get hashCode => Object.hash(eventId, team, status, category);
 }
 
 /// The hub list plus each card's texts.
@@ -54,7 +56,7 @@ Future<ScrutinyHubData> loadScrutinyHub(ScrutinyHubFilter filter) async {
         .eqOrNull('status', 'approved')
         .eqOrNull('teamName', filter.team)
         .inFilterOrNull('isScrutineerOK', [false, true])
-        .eqOrNull('isScrutineerOK', filter.scrutineerOK)
+        .eqOrNull('isScrutineerOK', hubStatusScrutineerOk(filter.status))
         .eqOrNull('category', filter.category)
         .order('entry_number', ascending: true),
   );
@@ -63,43 +65,53 @@ Future<ScrutinyHubData> loadScrutinyHub(ScrutinyHubFilter filter) async {
   final driverIds =
       uniqueIds(entries.map((e) => e.getField<String>('driver_id')));
 
-  final lookups = await Future.wait([
-    _lookup<AppUsersRow>(
-      AppUsersTable(),
-      'id',
-      driverIds,
-      (r) => r.id,
-      (r) => r.name,
-    ),
-    _lookup<DriverScrutinyRow>(
+  final results = await Future.wait<Map<String, SupabaseDataRow>>([
+    _rowsBy<AppUsersRow>(AppUsersTable(), 'id', driverIds, (r) => r.id),
+    _rowsBy<DriverScrutinyRow>(
       DriverScrutinyTable(),
       'registration_id',
       registrationIds,
       (r) => r.getField<String>('registration_id'),
-      (r) => r.remarks,
     ),
-    _lookup<KartScrutinyCheckRow>(
+    _rowsBy<KartScrutinyCheckRow>(
       KartScrutinyCheckTable(),
       'registration_id',
       registrationIds,
       (r) => r.getField<String>('registration_id'),
-      (r) => r.remarks,
     ),
   ]);
+  final users = results[0].cast<String, AppUsersRow>();
+  final driverRows = results[1].cast<String, DriverScrutinyRow>();
+  final kartRows = results[2].cast<String, KartScrutinyCheckRow>();
+  // In Progress: a scrutineer saved either check (only their saves write
+  // scrutinised_at; the column has no default).
+  final started = <String>{
+    for (final e in driverRows.entries)
+      if (e.value.scrutinisedAt != null) e.key,
+    for (final e in kartRows.entries)
+      if (e.value.scrutinisedAt != null) e.key,
+  };
+  final shown = [
+    for (final e in entries)
+      if (hubStatusKeeps(filter.status, started: started.contains(e.id))) e,
+  ];
 
   final details = buildHubCardDetails(
     entries: [
-      for (final e in entries)
+      for (final e in shown)
         (
           registrationId: e.id,
           driverId: e.getField<String>('driver_id'),
         ),
     ],
-    driverNameById: lookups[0],
-    driverRemarksByRegistrationId: lookups[1],
-    vehicleRemarksByRegistrationId: lookups[2],
+    driverNameById: users.map((k, r) => MapEntry(k, r.name)),
+    driverRemarksByRegistrationId:
+        driverRows.map((k, r) => MapEntry(k, r.remarks)),
+    vehicleRemarksByRegistrationId:
+        kartRows.map((k, r) => MapEntry(k, r.remarks)),
+    startedRegistrationIds: started,
   );
-  return ScrutinyHubData(entries, details);
+  return ScrutinyHubData(shown, details);
 }
 
 /// Teams of the event's championship (`championship_teams`, one row per team
@@ -114,16 +126,15 @@ Future<List<ChampionshipTeamsRow>> loadHubTeams(String? championshipId) async {
   );
 }
 
-/// `column in ids` on [table] → key → value. Errors give an empty map for
-/// that chunk (the cards then show '-').
-Future<Map<String, String?>> _lookup<T extends SupabaseDataRow>(
+/// `column in ids` on [table] → key → first row. Errors give an empty map for
+/// that chunk (the cards then show '-' and the entry counts as not started).
+Future<Map<String, T>> _rowsBy<T extends SupabaseDataRow>(
   SupabaseTable<T> table,
   String column,
   List<String> ids,
   String? Function(T row) keyOf,
-  String? Function(T row) valueOf,
 ) async {
-  final result = <String, String?>{};
+  final result = <String, T>{};
   if (ids.isEmpty) {
     return result;
   }
@@ -140,7 +151,7 @@ Future<Map<String, String?>> _lookup<T extends SupabaseDataRow>(
     for (final row in rows) {
       final key = keyOf(row);
       if (key != null) {
-        result.putIfAbsent(key, () => valueOf(row));
+        result.putIfAbsent(key, () => row);
       }
     }
   }

@@ -85,6 +85,7 @@ class HubCardDetails {
     this.driverName = kHubMissingText,
     this.driverRemarks = kHubMissingText,
     this.vehicleRemarks = kHubMissingText,
+    this.started = false,
   });
 
   /// `app_users.name` of the entry's driver.
@@ -95,6 +96,10 @@ class HubCardDetails {
 
   /// `kart_scrutiny_check.remarks` of the entry.
   final String vehicleRemarks;
+
+  /// A scrutineer saved the vehicle or the driver check at least once
+  /// (`scrutinised_at` set on either row; only scrutineer saves write it).
+  final bool started;
 
   static const missing = HubCardDetails();
 }
@@ -116,6 +121,7 @@ Map<String, HubCardDetails> buildHubCardDetails({
   required Map<String, String?> driverNameById,
   required Map<String, String?> driverRemarksByRegistrationId,
   required Map<String, String?> vehicleRemarksByRegistrationId,
+  Set<String> startedRegistrationIds = const {},
 }) {
   final result = <String, HubCardDetails>{};
   for (final e in entries) {
@@ -128,6 +134,7 @@ Map<String, HubCardDetails> buildHubCardDetails({
       driverName: hubText(driverId == null ? null : driverNameById[driverId]),
       driverRemarks: hubText(driverRemarksByRegistrationId[regId]),
       vehicleRemarks: hubText(vehicleRemarksByRegistrationId[regId]),
+      started: startedRegistrationIds.contains(regId),
     );
   }
   return result;
@@ -185,4 +192,64 @@ String entryCountLabel(int? count) => switch (count) {
       null => 'Entries: -',
       1 => '1 entry',
       _ => '$count entries',
+    };
+
+// ---------------------------------------------------------------------------
+// Status: OK / In Progress / Pending (scrutineer request, user 2026-12-19)
+// ---------------------------------------------------------------------------
+
+/// Scrutiny status of an entry on the hub. Each entry has exactly one:
+/// OK = scrutiny OK; In Progress = not OK, but a scrutineer has saved the
+/// vehicle or driver check at least once; Pending = no scrutineer save yet.
+enum HubScrutinyStatus { ok, inProgress, pending }
+
+const kHubStatusOkLabel = 'OK';
+const kHubStatusInProgressLabel = 'In Progress';
+const kHubStatusPendingLabel = 'Pending';
+
+/// Status filter values (dropdown) and their labels, ALL first.
+const kHubStatusFilterValues = ['ALL', 'OK', 'IN_PROGRESS', 'PENDING'];
+const kHubStatusFilterLabels = [
+  kAnyStatusLabel,
+  kHubStatusOkLabel,
+  kHubStatusInProgressLabel,
+  kHubStatusPendingLabel,
+];
+
+/// Dropdown value → status filter; 'ALL' / unknown → null (no filter).
+HubScrutinyStatus? hubStatusFromFilterValue(String? value) => switch (value) {
+      'OK' => HubScrutinyStatus.ok,
+      'IN_PROGRESS' => HubScrutinyStatus.inProgress,
+      'PENDING' => HubScrutinyStatus.pending,
+      _ => null,
+    };
+
+/// The card badge: OK when vehicle and driver are both OK (as before), else
+/// In Progress once a scrutineer has saved, else Pending.
+HubScrutinyStatus hubCardStatus({
+  required bool? driverOK,
+  required bool? kartOK,
+  required bool started,
+}) {
+  if ((driverOK ?? false) && (kartOK ?? false)) {
+    return HubScrutinyStatus.ok;
+  }
+  return started ? HubScrutinyStatus.inProgress : HubScrutinyStatus.pending;
+}
+
+/// `isScrutineerOK` value the entry query filters on for [status] (null = no
+/// filter): OK → true; In Progress and Pending → false (then split by
+/// [hubStatusKeeps]).
+bool? hubStatusScrutineerOk(HubScrutinyStatus? status) => switch (status) {
+      null => null,
+      HubScrutinyStatus.ok => true,
+      _ => false,
+    };
+
+/// Whether an entry returned by the query stays in the list for [status].
+bool hubStatusKeeps(HubScrutinyStatus? status, {required bool started}) =>
+    switch (status) {
+      HubScrutinyStatus.inProgress => started,
+      HubScrutinyStatus.pending => !started,
+      _ => true,
     };

@@ -140,9 +140,9 @@ void main() {
   group('ScrutinyHubFilter', () {
     test('equal filters are equal (cached list reused)', () {
       const a = ScrutinyHubFilter(
-          eventId: 'e1', team: 'T', scrutineerOK: true, category: 'C');
+          eventId: 'e1', team: 'T', status: HubScrutinyStatus.ok, category: 'C');
       const b = ScrutinyHubFilter(
-          eventId: 'e1', team: 'T', scrutineerOK: true, category: 'C');
+          eventId: 'e1', team: 'T', status: HubScrutinyStatus.ok, category: 'C');
       expect(a, b);
       expect(a.hashCode, b.hashCode);
     });
@@ -153,7 +153,7 @@ void main() {
       expect(
           base == const ScrutinyHubFilter(eventId: 'e1', team: 'T'), isFalse);
       expect(
-          base == const ScrutinyHubFilter(eventId: 'e1', scrutineerOK: false),
+          base == const ScrutinyHubFilter(eventId: 'e1', status: HubScrutinyStatus.pending),
           isFalse);
       expect(base == const ScrutinyHubFilter(eventId: 'e1', category: 'C'),
           isFalse);
@@ -275,8 +275,70 @@ void main() {
     test('filters keep the same values (ALL = no filter)', () {
       expect(widget, contains("_model.psSelectedTeam = null"));
       expect(widget, contains("_model.psCategory = null"));
-      expect(widget, contains("_model.psSelectedStatus = null"));
-      expect(widget, contains("['ALL', 'TRUE', 'FALSE']"));
+      // Status: OK / In Progress / Pending since 2026-12-19; 'ALL' → null
+      // via hubStatusFromFilterValue (tested below).
+      expect(widget, contains("hubStatusFromFilterValue(val)"));
+      expect(widget, contains("options: kHubStatusFilterValues"));
+    });
+  });
+
+  group('In Progress status (user 2026-12-19)', () {
+    test('card badge: OK needs both checks; else started -> In Progress', () {
+      expect(hubCardStatus(driverOK: true, kartOK: true, started: true),
+          HubScrutinyStatus.ok);
+      expect(hubCardStatus(driverOK: true, kartOK: true, started: false),
+          HubScrutinyStatus.ok);
+      expect(hubCardStatus(driverOK: false, kartOK: true, started: true),
+          HubScrutinyStatus.inProgress);
+      expect(hubCardStatus(driverOK: null, kartOK: null, started: true),
+          HubScrutinyStatus.inProgress);
+      expect(hubCardStatus(driverOK: null, kartOK: false, started: false),
+          HubScrutinyStatus.pending);
+    });
+
+    test('filter: OK on the server; In Progress / Pending split by started',
+        () {
+      expect(hubStatusScrutineerOk(null), isNull);
+      expect(hubStatusScrutineerOk(HubScrutinyStatus.ok), isTrue);
+      expect(hubStatusScrutineerOk(HubScrutinyStatus.inProgress), isFalse);
+      expect(hubStatusScrutineerOk(HubScrutinyStatus.pending), isFalse);
+
+      expect(hubStatusKeeps(null, started: false), isTrue);
+      expect(hubStatusKeeps(HubScrutinyStatus.ok, started: false), isTrue);
+      expect(hubStatusKeeps(HubScrutinyStatus.inProgress, started: true),
+          isTrue);
+      expect(hubStatusKeeps(HubScrutinyStatus.inProgress, started: false),
+          isFalse);
+      expect(hubStatusKeeps(HubScrutinyStatus.pending, started: false), isTrue);
+      expect(hubStatusKeeps(HubScrutinyStatus.pending, started: true), isFalse);
+    });
+
+    test('dropdown values and labels line up', () {
+      expect(kHubStatusFilterValues.length, kHubStatusFilterLabels.length);
+      expect(kHubStatusFilterLabels,
+          [kAnyStatusLabel, 'OK', 'In Progress', 'Pending']);
+      expect(hubStatusFromFilterValue('ALL'), isNull);
+      expect(hubStatusFromFilterValue(null), isNull);
+      expect(hubStatusFromFilterValue('OK'), HubScrutinyStatus.ok);
+      expect(hubStatusFromFilterValue('IN_PROGRESS'),
+          HubScrutinyStatus.inProgress);
+      expect(hubStatusFromFilterValue('PENDING'), HubScrutinyStatus.pending);
+    });
+
+    test('card details carry started from the save-time lookup', () {
+      final details = buildHubCardDetails(
+        entries: const [
+          (registrationId: 'r1', driverId: null),
+          (registrationId: 'r2', driverId: null),
+        ],
+        driverNameById: const {},
+        driverRemarksByRegistrationId: const {},
+        vehicleRemarksByRegistrationId: const {},
+        startedRegistrationIds: const {'r2'},
+      );
+      expect(details['r1']!.started, isFalse);
+      expect(details['r2']!.started, isTrue);
+      expect(HubCardDetails.missing.started, isFalse);
     });
   });
 }

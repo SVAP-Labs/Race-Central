@@ -87,7 +87,7 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
   ScrutinyHubFilter get _filter => ScrutinyHubFilter(
         eventId: widget.eventID,
         team: _model.psSelectedTeam,
-        scrutineerOK: _model.psSelectedStatus,
+        status: _model.psSelectedStatus,
         category: _model.psCategory,
       );
 
@@ -547,21 +547,15 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                           FormFieldController<String>(
                         _model.statusDropdownValue ??= 'ALL',
                       ),
-                      options: List<String>.from(['ALL', 'TRUE', 'FALSE']),
-                      optionLabels: [kAnyStatusLabel, 'OK', 'Pending'],
+                      options: kHubStatusFilterValues,
+                      optionLabels: kHubStatusFilterLabels,
                       hint: 'Status',
                       onChanged: (val) async {
-                        safeSetState(() => _model.statusDropdownValue = val);
-                        if (_model.statusDropdownValue == 'ALL') {
-                          _model.psSelectedStatus = null;
-                          safeSetState(() {});
-                        } else {
+                        safeSetState(() {
+                          _model.statusDropdownValue = val;
                           _model.psSelectedStatus =
-                              _model.statusDropdownValue == 'TRUE'
-                                  ? true
-                                  : false;
-                          safeSetState(() {});
-                        }
+                              hubStatusFromFilterValue(val);
+                        });
                       },
                     ),
                   ),
@@ -728,6 +722,48 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
 
   /// One entry card: number, name, team, status, Driver / Vehicle Scrutiny
   /// buttons, remarks; the scrutiny sheet downloads are in the header menu.
+  /// Card status badge (OK green, In Progress brand blue, Pending orange as
+  /// before); same size as before, text shrinks to fit at large zoom.
+  Widget _statusBadge(BuildContext context, HubScrutinyStatus status) {
+    final theme = FlutterFlowTheme.of(context);
+    final (color, label) = switch (status) {
+      HubScrutinyStatus.ok => (theme.success, kHubStatusOkLabel),
+      HubScrutinyStatus.inProgress => (theme.tertiary, kHubStatusInProgressLabel),
+      HubScrutinyStatus.pending => (const Color(0xFFE67E22), kHubStatusPendingLabel),
+    };
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0),
+      child: Container(
+        width: 70.0,
+        height: 28.0,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(6.0),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: theme.labelSmall.override(
+                font: GoogleFonts.inter(
+                  fontWeight: FontWeight.w600,
+                  fontStyle: theme.labelSmall.fontStyle,
+                ),
+                color: Colors.white,
+                letterSpacing: 0.0,
+                fontWeight: FontWeight.w600,
+                fontStyle: theme.labelSmall.fontStyle,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _entryCard(
     BuildContext context,
     EventRegistrationsRow driverListItem,
@@ -910,71 +946,13 @@ class _WithADropPageWidgetState extends State<WithADropPageWidget> {
                                                                             ].divide(SizedBox(width: 10.0)),
                                                                           )),
                                                                           const SizedBox(width: 8.0),
-                                                                          Builder(
-                                                                            builder:
-                                                                                (context) {
-                                                                              if ((driverListItem.driverOK ?? false) && (driverListItem.kartOK ?? false)) {
-                                                                                return Padding(
-                                                                                  padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0),
-                                                                                  child: Container(
-                                                                                    width: 70.0,
-                                                                                    height: 28.0,
-                                                                                    decoration: BoxDecoration(
-                                                                                      color: FlutterFlowTheme.of(context).success,
-                                                                                      borderRadius: BorderRadius.circular(6.0),
-                                                                                    ),
-                                                                                    // Badge keeps its size; text shrinks to fit at large zoom.
-                                                                                    child: FittedBox(
-                                                                                      fit: BoxFit.scaleDown,
-                                                                                      child: Text(
-                                                                                        'OK',
-                                                                                        textAlign: TextAlign.center,
-                                                                                        style: FlutterFlowTheme.of(context).labelSmall.override(
-                                                                                              font: GoogleFonts.inter(
-                                                                                                fontWeight: FontWeight.w600,
-                                                                                                fontStyle: FlutterFlowTheme.of(context).labelSmall.fontStyle,
-                                                                                              ),
-                                                                                              color: Colors.white,
-                                                                                              letterSpacing: 0.0,
-                                                                                              fontWeight: FontWeight.w600,
-                                                                                              fontStyle: FlutterFlowTheme.of(context).labelSmall.fontStyle,
-                                                                                            ),
-                                                                                      ),
-                                                                                    ),
-                                                                                  ),
-                                                                                );
-                                                                              } else {
-                                                                                return Padding(
-                                                                                  padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0),
-                                                                                  child: Container(
-                                                                                    width: 70.0,
-                                                                                    height: 28.0,
-                                                                                    decoration: BoxDecoration(
-                                                                                      color: Color(0xFFE67E22),
-                                                                                      borderRadius: BorderRadius.circular(6.0),
-                                                                                    ),
-                                                                                    // Badge keeps its size; text shrinks to fit at large zoom.
-                                                                                    child: FittedBox(
-                                                                                      fit: BoxFit.scaleDown,
-                                                                                      child: Text(
-                                                                                        'Pending',
-                                                                                        textAlign: TextAlign.center,
-                                                                                        style: FlutterFlowTheme.of(context).labelSmall.override(
-                                                                                              font: GoogleFonts.inter(
-                                                                                                fontWeight: FontWeight.w600,
-                                                                                                fontStyle: FlutterFlowTheme.of(context).labelSmall.fontStyle,
-                                                                                              ),
-                                                                                              color: Colors.white,
-                                                                                              letterSpacing: 0.0,
-                                                                                              fontWeight: FontWeight.w600,
-                                                                                              fontStyle: FlutterFlowTheme.of(context).labelSmall.fontStyle,
-                                                                                            ),
-                                                                                      ),
-                                                                                    ),
-                                                                                  ),
-                                                                                );
-                                                                              }
-                                                                            },
+                                                                          _statusBadge(
+                                                                            context,
+                                                                            hubCardStatus(
+                                                                              driverOK: driverListItem.driverOK,
+                                                                              kartOK: driverListItem.kartOK,
+                                                                              started: hubData.detailsFor(driverListItem).started,
+                                                                            ),
                                                                           ),
                                                                           _sheetMenu(driverListItem),
                                                                         ],

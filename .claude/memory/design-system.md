@@ -44,6 +44,7 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
 
 ## Shared components (2026-11-28)
 - `AppEmptyState(icon, title, message)` — every empty list; text card with brand icon badge, no images.
+- `NetworkStatusBanner` (`lib/components/network_status_banner.dart`, 2026-12-19): app-wide "No internet" bar, mounted once in `main.dart` (MaterialApp.router `builder`); `warning` fill, `primaryText` icon + bodySmall w600 text, takes the status-bar space; never blocks. Don't add per-screen offline banners.
 - `StatusChip(type, icon, label, onTap?)` — status pills (success/error/info); tappable only with onTap.
 - `AppNavBar` — bottom bar for both roles (white, floating, gold pill + blue icon on the open tab).
 - `PullToRefresh` — pull-down reload in theme gold, mouse drag on web.

@@ -2,6 +2,33 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-19 — App-wide "No internet" bar
+- New `lib/components/network_status_banner.dart` (NetworkStatus + NetworkStatusBanner), started in `main.dart`
+  initState and mounted via MaterialApp.router `builder`. No network → bar at once; network back → bar hides only
+  after the Supabase server answers (HEAD to the REST URL, 8 s; web trusts the browser flag); offline rechecks
+  every 10 s. Screens keep their state (tree shape fixed).
+- Dependency `connectivity_plus: ^7.3.1` (+ connectivity_plus_platform_interface, nm). Checked: Android adds only
+  ACCESS_NETWORK_STATE; iOS PrivacyInfo empty, iOS min 12 (app 15). **Mac: run `pod install` before the next iOS build.**
+- 9 tests (`test/unit/components/network_status_banner_test.dart`); 986 pass.
+
+## 2026-12-19 — Supabase publishable key (uncommitted)
+- `lib/backend/supabase/supabase.dart`: legacy JWT `anon` key replaced by the project's publishable key
+  (`sb_publishable_...`, same key FlutterFlow now requires). Supabase deprecates legacy anon/service_role keys by end
+  of 2026. Same `anonKey:` param, supabase_flutter 2.12.2. No other app code holds a Supabase key.
+- User tested a local run 2026-12-19: data loads fine.
+- Follow-ups: keep legacy keys enabled in the dashboard until installed APKs and the organiser
+  web app are on the new key. `firebase/custom_cloud_functions/mint_supabase_token.js` (unused by the app) signs with
+  the legacy JWT secret — breaks if the project moves to asymmetric JWT signing keys.
+
+## 2026-12-19 — Scrutiny hub: In Progress status
+- Scrutineers asked to see half-done scrutinies. Hub (`with_a_drop_page`) status filter is now ALL / OK / In Progress /
+  Pending, card badge the same. In Progress = not OK and `scrutinised_at` set on the entry's kart_scrutiny_check or
+  driver_scrutiny row (only scrutineer saves write it, no column default; checked all 7 scrutiny forms 2026-12-19).
+  OK filter still `isScrutineerOK = true` on the server; In Progress / Pending = `false` then split in the app.
+- Files: `scrutiny_hub_helpers.dart` (HubScrutinyStatus, hubCardStatus, hubStatusKeeps, …), `scrutiny_hub_data.dart`
+  (one query per table now returns rows: remarks + save time), widget/model. 977 tests pass.
+- Unknown: whether the organiser web app writes `scrutinised_at` (would mark entries In Progress).
+
 ## 2026-12-19 — JK driver scrutiny review
 - `adult_driver_scrutinycheck`: Scrutineer Name read-only (Save already stores the logged-in scrutineer, as on the
   kart form). Protective Clothing serial: hint "Enter protective clothing serial number", error "Protective Clothing

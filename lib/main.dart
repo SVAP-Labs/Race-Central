@@ -8,6 +8,7 @@ import 'auth/firebase_auth/firebase_user_provider.dart';
 import 'auth/firebase_auth/auth_util.dart';
 
 import '/backend/supabase/supabase.dart';
+import '/components/network_status_banner.dart';
 import '/custom_code/app_update/app_update_flow.dart';
 import 'backend/firebase/firebase_config.dart';
 import 'flutter_flow/app_motion.dart';
@@ -88,6 +89,8 @@ class _MyAppState extends State<MyApp> {
     );
     // Re-check for app updates on return to the foreground (mobile only).
     AppUpdateWatcher.instance.start();
+    // App-wide "No internet" bar (2026-12-19).
+    NetworkStatus.instance.start();
   }
 
   @override
@@ -132,6 +135,9 @@ class _MyAppState extends State<MyApp> {
       ),
       themeMode: _themeMode,
       routerConfig: _router,
+      // "No internet" bar above every screen (2026-12-19).
+      builder: (context, child) =>
+          NetworkStatusBanner(child: child ?? const SizedBox.shrink()),
     );
   }
 }

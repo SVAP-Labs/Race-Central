@@ -144,6 +144,9 @@ Without this, iPhones receive nothing (Android works without it).
 
 ## Step 7: Xcode capabilities on the Mac (10 min, once)
 
+Detailed hand-off checklist for the Mac (also for Claude Code there):
+[mac-tasks-ios-push.md](mac-tasks-ios-push.md).
+
 ```bash
 git pull                      # branch migration_to_flutter
 flutter pub get

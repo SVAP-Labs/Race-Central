@@ -81,11 +81,14 @@ void main() {
     expect(kFirebaseTokenHeader, 'x-firebase-token');
   });
 
-  test('supported on Android and iOS only (web is a no-op)', () {
+  test('supported on Android; iOS only when kIosPushEnabled (web is a no-op)',
+      () {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    // iOS push off for the App Review resubmission (user 2026-12-21).
+    expect(kIosPushEnabled, isFalse);
     for (final (platform, supported) in [
       (TargetPlatform.android, true),
-      (TargetPlatform.iOS, true),
+      (TargetPlatform.iOS, kIosPushEnabled),
       (TargetPlatform.windows, false),
       (TargetPlatform.macOS, false),
     ]) {

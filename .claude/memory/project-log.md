@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-21 — iOS resubmission prep: iOS push off, Upcoming Events "Registration Closed", Mac doc
+- A "Registration Closed" chip on guest cards was tried and removed by the user: the guest page always shows
+  "Log in to register" (keep the open page simple).
+- Logged-in Upcoming Events card: when `registrationOpen(eventRegEndDate)` is false (Register button hidden),
+  a "Registration Closed" StatusChip now fills that spot (`kUpcomingRegistrationClosedLabel` in
+  event_registration_guard.dart). Display only; the register rule is unchanged.
+- User chose to resubmit iOS without push: `kIosPushEnabled = false` gates `pushSupported` on iOS (every push
+  entry point checks it). Test pins the flag. Expect a harmless ITMS-90078 warning email on upload.
+- New `docs/ios-resubmission-1.0.4.md` (Mac steps, test list, App Store Connect + Resolution Center text).
+- User: no Android release now; iPhone resubmission only.
+
 ## 2026-12-21 — Guest mode (G1) for App Review 5.1.1(v)
 - iOS 1.0.3 (13) rejected: login was required before any content. First version (0c1b49d) opened logged-out
   users straight on a guest events list; user changed it so Login stays the start screen with a **Skip**

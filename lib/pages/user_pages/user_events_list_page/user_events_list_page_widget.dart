@@ -801,6 +801,20 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
                                                                           FlutterFlowTheme.of(context)
                                                                               .success,
                                                                     ),
+                                                                  )
+                                                                else
+                                                                  // Registration over: say so instead of
+                                                                  // leaving an empty space (user 2026-12-21).
+                                                                  const Flexible(
+                                                                    child:
+                                                                        StatusChip(
+                                                                      type: AppMessageType
+                                                                          .error,
+                                                                      icon: Icons
+                                                                          .event_busy_rounded,
+                                                                      label:
+                                                                          kUpcomingRegistrationClosedLabel,
+                                                                    ),
                                                                   ),
                                                               ],
                                                             ),

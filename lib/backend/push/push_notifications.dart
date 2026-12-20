@@ -122,10 +122,16 @@ Map<String, Object?> registerDeviceBody({
     };
 
 /// Only phones/tablets get notifications for now.
+/// iOS push is OFF for the App Review resubmission (user 2026-12-21): the
+/// Xcode capabilities (go-live step 7) and the privacy-policy update (step 8)
+/// are not done yet. Turn it back on with [kIosPushEnabled] in the next
+/// version, after steps 7-10 of docs/push-notifications-setup.md.
+const bool kIosPushEnabled = false;
+
 bool get pushSupported =>
     !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS);
+        (kIosPushEnabled && defaultTargetPlatform == TargetPlatform.iOS));
 
 // ---------------------------------------------------------------------------
 // Service

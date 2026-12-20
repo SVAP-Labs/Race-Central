@@ -9,13 +9,18 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
   required login before showing events. Code DONE: Login stays the start screen; **Skip** (top-right,
   transparent, shared `lib/components/guest_skip_button.dart`) on Login and Create Account opens public route
   `/guest-events` (`guest_events_page_widget.dart`): Race Central banner, "List of events open", read-only
-  cards (cover, name, dates, place) with a metallic "Log in to register" (back to Login). No event type, no
-  Schedule/Track Info (user removed them 2026-12-21). Registration + everything else still need login.
-  User checked on Chrome. NEXT (Mac, see P4): build → test → in App Store Connect edit the rejected version
-  (change it to 1.0.4 to match pubspec `1.0.4+14`, or set pubspec to 1.0.3+14), attach the new build, reply
-  in Resolution Center ("tap Skip (top-right) on the login screen to browse events without an account"),
-  resubmit. Until resubmitted, Apple accepts no other items. User decides whether N1 push step 7 goes in
-  the same build (push code is already in the build either way).
+  cards (cover, name, dates, place) with a metallic "Log in to register" (back to Login) on EVERY card —
+  user 2026-12-21: no "Registration Closed" on the guest page (don't confuse guests).
+  Logged-in **Upcoming Events** card: "Registration Closed" chip in place of the hidden Register button
+  (`kUpcomingRegistrationClosedLabel`, user 2026-12-21). No event type, no
+  Schedule/Track Info (user removed them 2026-12-21). Registration + everything else still
+  need login. User checked on Chrome.
+  **User decisions 2026-12-21:** resubmit iOS WITHOUT push — `kIosPushEnabled = false` in
+  `lib/backend/push/push_notifications.dart` (no prompt, no token on iOS; Android unchanged); push follows in
+  the next iOS version (N1 steps 7–10, then flip the flag). **iPhone resubmission only — no Android release now.**
+  NEXT (Mac): follow `docs/ios-resubmission-1.0.4.md` — build 1.0.4 (14), test, upload, change the rejected
+  App Store Connect version to 1.0.4, attach build 14, reply in Resolution Center, resubmit. Until then Apple
+  accepts no other items.
 - **DOING (2026-12-20): N1 push notifications** — Supabase design (decisions.md 2026-12-20); ships in the next
   store release. Go-live follows `docs/push-notifications-setup.md`. **ON HOLD by user at step 7 (2026-12-20).**
   Steps 1–6 DONE and verified: secret; service account `race-central-push` (FCM API Admin only); Supabase

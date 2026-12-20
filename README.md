@@ -17,6 +17,7 @@ Organiser features live in a separate organiser web app that shares the same dat
 | [Push notifications: go-live setup](docs/push-notifications-setup.md) | Step-by-step: secrets, service account, Edge Function deploy, SQL, Apple key, Xcode, testing |
 | [Push notifications](docs/push-notifications.md) | Every notification the app sends: activity, recipients, wording, trigger point, status. Workflow diagram: [below](#push-notifications-workflow) |
 | [Claude Code agents](#claude-code-agents) (below) and [agent map](docs/agents-map.html) | The AI agents used to develop the app, what each owns, and the guardrails |
+| [iOS resubmission 1.0.4](docs/ios-resubmission-1.0.4.md) | Mac steps to build, test and resubmit the iPhone app after the 5.1.1(v) rejection (guest mode, no iOS push) |
 | [Store: app review notes](docs/store/app-review-notes.md) | Notes for Play Store / App Store review |
 | [Store: review demo setup](docs/store/review-demo-setup.md) | Demo account setup for store reviewers |
 | [Store: privacy policy](docs/store/privacy-policy.md) | Privacy policy text |

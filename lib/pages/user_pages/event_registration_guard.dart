@@ -32,6 +32,10 @@ bool registrationOpen(DateTime? regEndDate, {DateTime? now}) {
 /// Card chip for an unfinished entry once registration has closed.
 const kRegistrationClosedLabel = 'Registration Closed - Contact Organiser';
 
+/// Upcoming Events card, in place of the Register button once registration
+/// has closed (user 2026-12-21).
+const kUpcomingRegistrationClosedLabel = 'Registration Closed';
+
 /// Late entry fee applies from the late-fee date on. No late-fee date = the
 /// normal entry fee (same rule as `iameEntryFee`).
 bool lateFeeApplies(DateTime? lateFeeDate, DateTime now) =>

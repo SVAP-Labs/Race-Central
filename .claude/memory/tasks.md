@@ -252,6 +252,7 @@ Testing writes to production: use only the E5 test accounts/event, never real dr
 |---|---|---|---|
 | P2 | After the first `pod install` on the Mac, commit `ios/Podfile.lock` | user | TODO |
 | P3 | Set up web hosting | release-platform | DECIDE (D3) |
+| P4 | **iOS next submission plan (user 2026-12-20).** iOS 1.0.3 (13) waits for App Review since 2026-12-05 (expedite requested 2026-12-20). **If that review is REJECTED:** fix the rejection reason AND ship all newer work in the same new build — everything on `migration_to_flutter` after 20c0a08 (pulled 2026-12-20 up to 78df79e: scrutiny hub counts/search + In Progress status, driver scrutiny status on Race Day, 2W/JK/kart scrutiny fixes, "No internet" bar (`connectivity_plus`), Supabase publishable key, registration deadline fix, race history, NSLocationWhenInUseUsageDescription for ITMS-90683). Steps: `flutter pub get` → `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install` → build number above 13 → full app test (demo accounts) → upload → reply in Resolution Center → resubmit. **If APPROVED:** release 1.0.3, then ship the same changes as the next version. Never remove 1.0.3 from review just to add these | release-platform + user | WAITING (on App Review) |
 
 ## Deferred
 | ID | Task | Status |

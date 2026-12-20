@@ -80,16 +80,18 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
       debugLogDiagnostics: kDebugMode,
       refreshListenable: appStateNotifier,
       navigatorKey: appNavigatorKey,
+      // Logged-out users can browse public events without an account
+      // (App Review 5.1.1(v)); registering still requires logging in.
       errorBuilder: (context, state) => appStateNotifier.loggedIn
           ? LandingSplashScreenWidget()
-          : Auth2LoginWidget(),
+          : GuestEventsPageWidget(),
       routes: [
         FFRoute(
           name: '_initialize',
           path: '/',
           builder: (context, _) => appStateNotifier.loggedIn
               ? LandingSplashScreenWidget()
-              : Auth2LoginWidget(),
+              : GuestEventsPageWidget(),
         ),
         FFRoute(
           name: Auth2CreateWidget.routeName,

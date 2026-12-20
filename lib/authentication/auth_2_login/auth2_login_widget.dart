@@ -741,6 +741,33 @@ class _Auth2LoginWidgetState extends State<Auth2LoginWidget>
                                     ),
                                   ),
                                 ),
+                                // Guest mode (App Review 5.1.1(v)): events can be
+                                // browsed without an account.
+                                Align(
+                                  alignment: AlignmentDirectional(0.0, 0.0),
+                                  child: TextButton(
+                                    onPressed: () {
+                                      if (context.canPop()) {
+                                        context.pop();
+                                      } else {
+                                        context.go('/');
+                                      }
+                                    },
+                                    child: Text(
+                                      'Browse events without an account',
+                                      style: FlutterFlowTheme.of(context)
+                                          .bodyMedium
+                                          .override(
+                                            font: GoogleFonts.inter(),
+                                            color: FlutterFlowTheme.of(context)
+                                                .secondaryText,
+                                            letterSpacing: 0.0,
+                                            decoration:
+                                                TextDecoration.underline,
+                                          ),
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),

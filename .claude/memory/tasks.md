@@ -6,11 +6,15 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
 
 ## ▶ Resume here (2026-11-30)
 - **DOING (2026-12-20): N1 push notifications** — Supabase design (decisions.md 2026-12-20); ships in the next
-  store release. Code written (app + Edge Functions + SQL proposal), nothing deployed. Go-live (user): Google
-  service account (FCM role) → `supabase secrets set FCM_SERVICE_ACCOUNT / RACE_NOTIFY_SECRET` → deploy
-  `register-device` + `send-push` with `--no-verify-jwt` → Vault secret + forward SQL → APNs key in Firebase
-  console + Xcode Push Notifications / Background Modes → build → test on the test event. Later: results (5),
-  Profile on/off switch, web push.
+  store release. Go-live follows `docs/push-notifications-setup.md`. **ON HOLD by user at step 7 (2026-12-20).**
+  Steps 1–6 DONE and verified: secret; service account `race-central-push` (FCM API Admin only); Supabase
+  secrets; both Edge Functions ACTIVE (verify_jwt off, smoke tests OK); Vault secret + forward SQL applied
+  (4 triggers, `device_tokens` locked, 0 tokens); APNs key "Race Central Push" uploaded to Firebase.
+  NEXT: step 7 on the Mac, per `docs/mac-tasks-ios-push.md` (entitlements `aps-environment`, Info.plist
+  `UIBackgroundModes` remote-notification, Podfile.lock); then step 8 publish privacy policy (fill date,
+  retention, address), step 9 version bump + builds, step 10 test with test logins on the test event.
+  Optional, unanswered: clean up the old FlutterFlow service accounts/keys; open point 2 (does
+  `notice_severity` mean urgent?). Later: results (5), Profile on/off switch, web push.
 - **DONE 2026-12-20 (committed 78df79e):** hub status counts (OK / In Progress / Pending) +
   search by entry number or driver name; driver Race Day card shows Vehicle/Driver scrutiny status + scrutineer
   remarks. SKIPPED by user: "My next session" (timetable data not reliable yet).

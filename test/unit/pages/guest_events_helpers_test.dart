@@ -1,28 +1,10 @@
 // Guest mode (App Review 5.1.1(v), 2026-12-20): logged-out users browse public
-// events. These pin the event type labels and the date line on the guest card.
+// events. These pin the date line on the guest card.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:race_central/pages/guest_pages/guest_events_page/guest_events_helpers.dart';
 
 void main() {
-  group('guestEventTypeLabel', () {
-    test('known event types', () {
-      expect(guestEventTypeLabel('Karting'), 'Karting');
-      expect(guestEventTypeLabel('Karting_IAME'), 'Karting (IAME)');
-      expect(guestEventTypeLabel('Racing'), 'Racing');
-    });
-
-    test('unknown type shows underscores as spaces', () {
-      expect(guestEventTypeLabel('Two_Wheeler'), 'Two Wheeler');
-    });
-
-    test('empty or missing type is hidden', () {
-      expect(guestEventTypeLabel(null), isNull);
-      expect(guestEventTypeLabel(''), isNull);
-      expect(guestEventTypeLabel('   '), isNull);
-    });
-  });
-
   group('guestEventDateLine', () {
     String fmt(DateTime d) => '${d.year}-${d.month}-${d.day}';
 

@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-21 — Guest mode (G1) for App Review 5.1.1(v)
+- iOS 1.0.3 (13) rejected: login was required before any content. First version (0c1b49d) opened logged-out
+  users straight on a guest events list; user changed it so Login stays the start screen with a **Skip**
+  (top-right, transparent) on Login and Create Account → public `/guest-events`.
+- Guest page: same banner as the logged-in events list, heading "List of events open", cards without event
+  type, metallic "Log in to register" (silver gradient + gold edge from theme tokens). Schedule/Track Info
+  for guests tried and removed by the user (routes stay login-only).
+- Fix: the login button no longer awaits `pushNamed` (FFButtonWidget kept spinning until login closed).
+- Files: `lib/components/guest_skip_button.dart`, `lib/pages/guest_pages/`, `auth2_login_widget.dart`,
+  `auth2_create_widget.dart` (wrapped in a Stack → large whitespace diff), `nav.dart` (+ route, 45 routes),
+  route table test, CLAUDE.md routing note. 1008 unit tests pass.
+
 ## 2026-12-20 — Push notifications moved to Supabase (N1 phase 2) — written, nothing deployed/applied
 - User: the next store release ships WITH notifications; user chose the Supabase design (Firebase untouched).
 - Removed the Firebase Cloud Function version and the Firestore token rule/index. `firebase/firestore.rules`

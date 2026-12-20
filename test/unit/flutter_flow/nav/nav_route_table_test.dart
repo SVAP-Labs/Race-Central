@@ -51,6 +51,8 @@ const Map<String, (bool, Set<UserRole>?)> expectedTable = {
   '/Login': (false, null),
   '/forgot-password': (false, null),
   '/termsandconditions': (false, null),
+  // Guest mode (App Review 5.1.1(v), 2026-12-20): "Skip" on the login screen.
+  '/guest-events': (false, null),
   // Any logged-in user.
   '/landingSplashScreen': (true, null),
   '/create-profile': (true, null),
@@ -196,8 +198,8 @@ void main() {
     }
   });
 
-  test('44 routes (W1 removed weight check; TA1 added /tyreLots; HI1 added /race-history + /past-event)', () {
-    expect(routes.length, 44);
+  test('45 routes (W1 removed weight check; TA1 added /tyreLots; HI1 added /race-history + /past-event; guest mode added /guest-events)', () {
+    expect(routes.length, 45);
     expect(routes.any((r) => r.path == '/weightCheck'), isFalse);
   });
 

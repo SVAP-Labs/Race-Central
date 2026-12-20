@@ -2,28 +2,6 @@
 ///
 /// Kept free of Flutter/Supabase imports so they can be unit tested directly.
 
-/// Human-readable label for an event's `eventType` value.
-///
-/// Known values: `Karting`, `Karting_IAME`, `Racing`. Unknown values fall back
-/// to the raw value with underscores shown as spaces; empty values return null
-/// so the card can hide the label.
-String? guestEventTypeLabel(String? eventType) {
-  final type = (eventType ?? '').trim();
-  if (type.isEmpty) {
-    return null;
-  }
-  switch (type) {
-    case 'Karting':
-      return 'Karting';
-    case 'Karting_IAME':
-      return 'Karting (IAME)';
-    case 'Racing':
-      return 'Racing';
-    default:
-      return type.replaceAll('_', ' ');
-  }
-}
-
 /// Date line for a guest event card, e.g. "Jan 12, 2027 - Jan 14, 2027".
 ///
 /// [format] formats a single date (the app's `dateTimeFormat("yMMMd", …)`).

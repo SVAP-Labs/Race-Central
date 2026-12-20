@@ -80,18 +80,16 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
       debugLogDiagnostics: kDebugMode,
       refreshListenable: appStateNotifier,
       navigatorKey: appNavigatorKey,
-      // Logged-out users can browse public events without an account
-      // (App Review 5.1.1(v)); registering still requires logging in.
       errorBuilder: (context, state) => appStateNotifier.loggedIn
           ? LandingSplashScreenWidget()
-          : GuestEventsPageWidget(),
+          : Auth2LoginWidget(),
       routes: [
         FFRoute(
           name: '_initialize',
           path: '/',
           builder: (context, _) => appStateNotifier.loggedIn
               ? LandingSplashScreenWidget()
-              : GuestEventsPageWidget(),
+              : Auth2LoginWidget(),
         ),
         FFRoute(
           name: Auth2CreateWidget.routeName,
@@ -102,6 +100,15 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: Auth2LoginWidget.routeName,
           path: Auth2LoginWidget.routePath,
           builder: (context, params) => Auth2LoginWidget(),
+        ),
+        // Guest mode (App Review 5.1.1(v)): "Skip" on the login screen opens a
+        // read-only list of public events. Logged-in users go to their home.
+        FFRoute(
+          name: GuestEventsPageWidget.routeName,
+          path: GuestEventsPageWidget.routePath,
+          builder: (context, params) => appStateNotifier.loggedIn
+              ? LandingSplashScreenWidget()
+              : GuestEventsPageWidget(),
         ),
         FFRoute(
           name: Auth2ForgotPasswordWidget.routeName,

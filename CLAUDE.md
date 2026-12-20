@@ -44,7 +44,9 @@ role happens in `lib/pages/landing_splash_screen/landing_splash_screen_widget.da
 | `firebase/` | rules, indexes, cloud functions |
 
 ## Routing & access (R1, 2026-11-27)
-- Every route needs login except `/`, `/Login`, `/create-account`, `/forgot-password`, `/termsandconditions`.
+- Every route needs login except `/`, `/Login`, `/create-account`, `/forgot-password`, `/termsandconditions`,
+  `/guest-events` (guest mode, App Review 5.1.1(v), 2026-12-20: "Skip" on the login screen opens a read-only
+  list of public events; logged out, `/` still shows Login).
 - Per-route `allowedRoles` on `FFRoute` (null = any logged-in user), enforced by `RoleGate` in
   `lib/flutter_flow/nav/role_guard.dart` — it waits for the Firestore role (10 s timeout), denied → `/`
   (splash routes the user to their own home). Not done in go_router `redirect`: the role loads after login.

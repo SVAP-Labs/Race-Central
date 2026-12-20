@@ -5,6 +5,17 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
 `DONE (date)` · `DEFERRED`. Owner = agent that does the work; `qa-reviewer` reviews every code task.
 
 ## ▶ Resume here (2026-11-30)
+- **DOING (2026-12-21): G1 guest mode for App Review 5.1.1(v)** — iOS 1.0.3 (13) was REJECTED: the app
+  required login before showing events. Code DONE: Login stays the start screen; **Skip** (top-right,
+  transparent, shared `lib/components/guest_skip_button.dart`) on Login and Create Account opens public route
+  `/guest-events` (`guest_events_page_widget.dart`): Race Central banner, "List of events open", read-only
+  cards (cover, name, dates, place) with a metallic "Log in to register" (back to Login). No event type, no
+  Schedule/Track Info (user removed them 2026-12-21). Registration + everything else still need login.
+  User checked on Chrome. NEXT (Mac, see P4): build → test → in App Store Connect edit the rejected version
+  (change it to 1.0.4 to match pubspec `1.0.4+14`, or set pubspec to 1.0.3+14), attach the new build, reply
+  in Resolution Center ("tap Skip (top-right) on the login screen to browse events without an account"),
+  resubmit. Until resubmitted, Apple accepts no other items. User decides whether N1 push step 7 goes in
+  the same build (push code is already in the build either way).
 - **DOING (2026-12-20): N1 push notifications** — Supabase design (decisions.md 2026-12-20); ships in the next
   store release. Go-live follows `docs/push-notifications-setup.md`. **ON HOLD by user at step 7 (2026-12-20).**
   Steps 1–6 DONE and verified: secret; service account `race-central-push` (FCM API Admin only); Supabase
@@ -259,7 +270,7 @@ Testing writes to production: use only the E5 test accounts/event, never real dr
 |---|---|---|---|
 | P2 | After the first `pod install` on the Mac, commit `ios/Podfile.lock` | user | TODO |
 | P3 | Set up web hosting | release-platform | DECIDE (D3) |
-| P4 | **iOS next submission plan (user 2026-12-20).** iOS 1.0.3 (13) waits for App Review since 2026-12-05 (expedite requested 2026-12-20). **If that review is REJECTED:** fix the rejection reason AND ship all newer work in the same new build — everything on `migration_to_flutter` after 20c0a08 (pulled 2026-12-20 up to 78df79e: scrutiny hub counts/search + In Progress status, driver scrutiny status on Race Day, 2W/JK/kart scrutiny fixes, "No internet" bar (`connectivity_plus`), Supabase publishable key, registration deadline fix, race history, NSLocationWhenInUseUsageDescription for ITMS-90683). Steps: `flutter pub get` → `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install` → build number above 13 → full app test (demo accounts) → upload → reply in Resolution Center → resubmit. **If APPROVED:** release 1.0.3, then ship the same changes as the next version. Never remove 1.0.3 from review just to add these | release-platform + user | WAITING (on App Review) |
+| P4 | **iOS next submission plan (user 2026-12-20).** iOS 1.0.3 (13) waited for App Review since 2026-12-05 (expedite requested 2026-12-20). **REJECTED 2026-12-20: guideline 5.1.1(v), login required before content → fix = G1 guest mode (2026-12-21); the REJECTED branch below applies.** **If that review is REJECTED:** fix the rejection reason AND ship all newer work in the same new build — everything on `migration_to_flutter` after 20c0a08 (pulled 2026-12-20 up to 78df79e: scrutiny hub counts/search + In Progress status, driver scrutiny status on Race Day, 2W/JK/kart scrutiny fixes, "No internet" bar (`connectivity_plus`), Supabase publishable key, registration deadline fix, race history, NSLocationWhenInUseUsageDescription for ITMS-90683). Steps: `flutter pub get` → `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install` → build number above 13 → full app test (demo accounts) → upload → reply in Resolution Center → resubmit. **If APPROVED:** release 1.0.3, then ship the same changes as the next version. Never remove 1.0.3 from review just to add these | release-platform + user | DOING (resubmit with G1) |
 
 ## Deferred
 | ID | Task | Status |

@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-21 — iOS 1.0.4 (14) uploaded and submitted for App Review
+- Mac: pulled up to 4557033, `flutter pub get` + `pod install`, 1009 tests pass, `flutter build ios --release
+  --no-codesign` OK (1.0.4 / 14, no UIBackgroundModes, empty Runner.entitlements: push NOT in this build).
+- Uploaded with the CLI flow (archive CODE_SIGNING_ALLOWED=NO → strip framework signatures → exportArchive
+  upload); "Upload succeeded" 00:45. Usual dSYM "Upload Symbols Failed" warnings only.
+- App Store Connect (user): Age Rating "Age Assurance" (In-App Controls) = No (rejection 2.3.6); rejected
+  version renamed 1.0.3 → 1.0.4; build 14 attached; review notes mention Skip; submitted → "Waiting for Review".
+- Mac-local: iOS push capability edits (Info.plist UIBackgroundModes, Runner.entitlements aps-environment) are
+  parked in `git stash` "iOS push capabilities (for later)" for the push release (N1 step 7).
+
 ## 2026-12-21 — iOS resubmission prep: iOS push off, Upcoming Events "Registration Closed", Mac doc
 - A "Registration Closed" chip on guest cards was tried and removed by the user: the guest page always shows
   "Log in to register" (keep the open page simple).

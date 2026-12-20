@@ -98,3 +98,6 @@ ui-debug.log
 .env
 .env.*
 .claude/settings.local.json
+
+# Supabase CLI local state (created by functions deploy)
+supabase/.temp/

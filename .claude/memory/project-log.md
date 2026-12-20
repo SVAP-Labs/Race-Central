@@ -2,6 +2,35 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-20 — Push notifications moved to Supabase (N1 phase 2) — written, nothing deployed/applied
+- User: the next store release ships WITH notifications; user chose the Supabase design (Firebase untouched).
+- Removed the Firebase Cloud Function version and the Firestore token rule/index. `firebase/firestore.rules`
+  now mirrors the LIVE console rules (FlutterFlow catch-all + deny-all) — the old repo copy would have dropped
+  the FlutterFlow rule if deployed.
+- `supabase/functions/register-device` (verifies Firebase ID token via Google JWKS, `app_users.firebase_uid` →
+  upsert/delete `device_tokens`), `supabase/functions/send-push` (secret header, FCM HTTP v1 via service-account
+  OAuth, 20 parallel, deletes 404/UNREGISTERED tokens, logs counts), shared wording
+  `supabase/functions/_shared/push_core.ts` (9 `node --test` tests). Both deploy with `--no-verify-jwt`.
+- `supabase/proposed/2026-12-20_n1_push_notifications.sql` (+ rollback): pg_net, locked `device_tokens`,
+  `race_notify` trigger functions (N-01 notice insert, N-02 → approved, N-03/N-04 on scrutiny rows, UPDATE OF
+  scrutinised_at). Types measured read-only 2026-12-20 (no notice drafts; firebase_uid unique + indexed).
+- App: `PushNotifications` registers via `functions.invoke('register-device')` with header `x-firebase-token`;
+  `setUpForDriver(context)` no longer needs supaBaseUID. README: Mermaid workflow diagrams.
+
+## 2026-12-20 — Push notifications phase 1 (app side, N1)
+- `firebase_messaging` 16.7.1 (Android adds POST_NOTIFICATIONS). New `lib/backend/push/push_notifications.dart`:
+  drivers only, set-up from Race Day + Events pages once per app start; explanation dialog then system prompt,
+  asked once (`push_prompt_shown_v1`); token saved to Firestore `users/{uid}/fcm_tokens/{token}`
+  {fcm_token, device_type, supabase_uid, updated_at} (superseded same day: Supabase `device_tokens`); app open → styled info message; tap → Race Day
+  (`screen: race_day`) or Noticeboard (`screen: noticeboard`, `event_id`, `event_name`). Web = no-op.
+- Sign-out (`FirebaseAuthManager.signOut`) and account delete remove this device's token first (5 s max).
+- Android: status-bar icon `drawable/ic_notification` (flag) + brand-blue tint via manifest meta-data.
+- `firebase/firestore.rules`: owner-only rule for `fcm_tokens`; `firestore.indexes.json`: collection-group
+  field override on `fcm_tokens.supabase_uid` (for phase 2). **Not deployed** — user deploys after confirming.
+- iOS on the Mac: Xcode → Signing & Capabilities → + Push Notifications, + Background Modes (Remote
+  notifications); APNs key uploaded in Firebase console. Unverified until a TestFlight build.
+- 1004 tests pass; debug APK + web build OK.
+
 ## 2026-12-20 — Hub counts + search; driver sees scrutiny status on Race Day
 - Scrutiny hub (`with_a_drop_page`): counts line "OK n · In Progress n · Pending n" for the chosen team/category
   (counted before the status filter; status filter now applied in the app, OK included, so one query serves

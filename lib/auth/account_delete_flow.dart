@@ -6,6 +6,7 @@
 // password, re-authenticate, retry the delete once. Only a confirmed delete
 // signs out and goes to Login; every other outcome keeps the user logged in
 // on the page. The Supabase app_users row is kept on purpose (rule 4).
+import '/backend/push/push_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:webviewx_plus/webviewx_plus.dart';
 
@@ -33,6 +34,9 @@ Future<void> runAccountDeleteFlow(BuildContext context) async {
       // A successful delete signs the user out by itself; hold the router's
       // auth redirect so the message and our own navigation run first.
       router.prepareAuthEvent();
+      // Remove this device's notification token while still logged in (the
+      // later sign-out can't once the login is deleted).
+      await PushNotifications.unregister();
       final deleteResult = await authManager.deleteUser(context);
       // Not deleted: no auth event follows, so let the router react to auth
       // changes again.

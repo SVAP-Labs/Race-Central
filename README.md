@@ -14,7 +14,8 @@ Organiser features live in a separate organiser web app that shares the same dat
 
 | Document | What it covers |
 |---|---|
-| [Push notifications](docs/push-notifications.md) | Every notification the app sends: activity, recipients, wording, trigger point, status |
+| [Push notifications: go-live setup](docs/push-notifications-setup.md) | Step-by-step: secrets, service account, Edge Function deploy, SQL, Apple key, Xcode, testing |
+| [Push notifications](docs/push-notifications.md) | Every notification the app sends: activity, recipients, wording, trigger point, status. Workflow diagram: [below](#push-notifications-workflow) |
 | [Claude Code agents](#claude-code-agents) (below) and [agent map](docs/agents-map.html) | The AI agents used to develop the app, what each owns, and the guardrails |
 | [Store: app review notes](docs/store/app-review-notes.md) | Notes for Play Store / App Store review |
 | [Store: review demo setup](docs/store/review-demo-setup.md) | Demo account setup for store reviewers |
@@ -28,8 +29,9 @@ browser to see the diagram.
 
 - **Flutter** (stable, 3.47.x), Dart `>=3.0.0 <4.0.0`, `go_router`, `provider`.
 - **Firebase**: Auth (email/password + Google), Firestore (user profiles, roles, app version), Storage,
-  Cloud Functions, Performance, Cloud Messaging (push notifications, in progress).
-- **Supabase**: all event data (events, registrations, scrutiny, sealing, results, schedule, …).
+  Cloud Functions, Performance, Cloud Messaging (delivers push notifications to phones).
+- **Supabase**: all event data (events, registrations, scrutiny, sealing, results, schedule, …), plus the
+  push notification logic (device tokens, database triggers, Edge Functions).
 
 ## Getting started
 
@@ -75,8 +77,86 @@ Keep the same Flutter version on every machine.
 | `lib/backend/` | Supabase tables, Firestore schema, API calls |
 | `firebase/` | Firestore/Storage rules, indexes, Cloud Functions |
 | `supabase/proposed/` | Proposed database changes (forward + rollback SQL), applied manually |
+| `supabase/functions/` | Supabase Edge Functions (`register-device`, `send-push`) for push notifications |
 | `test/unit/` | Unit, widget and source-pin tests |
 | `docs/` | Documentation (see above) |
+
+## Push notifications workflow
+
+Drivers get push notifications on Android and iPhone (web later). **What** is sent and **when** is listed in
+[docs/push-notifications.md](docs/push-notifications.md). All logic lives in **Supabase**; Firebase only
+delivers the message to the phone.
+
+### 1. A driver's phone is registered
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor D as Driver
+    participant App as Race Central app
+    participant FB as Firebase Auth + Cloud Messaging
+    participant RD as Edge Function<br/>register-device
+    participant DB as Supabase table<br/>device_tokens (locked)
+
+    D->>App: Opens Race Day / Events (first time)
+    App->>D: "Get race updates" explanation → system permission prompt
+    D-->>App: Allow
+    App->>FB: Get this phone's device token
+    FB-->>App: token
+    App->>RD: token + driver's Firebase login token
+    RD->>RD: Verify Firebase login (Google keys)<br/>find app_users row by firebase_uid
+    RD->>DB: Save token for this driver
+    Note over App,DB: Logout / account delete → app calls register-device to remove the phone
+```
+
+### 2. Something happens → notification is sent
+
+```mermaid
+flowchart TD
+    subgraph WHO["Who does something"]
+        ORG["Organiser web app<br/>posts a notice · approves an entry"]
+        SCR["Scrutineer in this app<br/>saves vehicle / driver scrutiny"]
+    end
+
+    subgraph SB["Supabase"]
+        T1[("event_noticeboard<br/>new row")]
+        T2[("event_registrations<br/>status → approved")]
+        T3[("kart_scrutiny_check · driver_scrutiny<br/>scrutineer save")]
+        TRG{{"Database triggers<br/>(schema race_notify)<br/>decide N-01 … N-04"}}
+        NET["pg_net<br/>async HTTPS call<br/>(save never waits)"]
+        SP["Edge Function send-push<br/>checks secret · builds wording"]
+        DT[("device_tokens<br/>drivers' phones")]
+    end
+
+    subgraph G["Google / Apple"]
+        FCM["Firebase Cloud Messaging"]
+        APNS["Apple Push (APNs)"]
+    end
+
+    ORG --> T1 & T2
+    SCR --> T3
+    T1 & T2 & T3 --> TRG
+    TRG -->|"only on a real change"| NET
+    NET --> SP
+    SP -->|"look up phones"| DT
+    SP -->|"one message per phone"| FCM
+    FCM -->|Android| PHONE["📱 Driver's phone"]
+    FCM --> APNS -->|iPhone| PHONE
+    SP -.->|"dead phone → delete row"| DT
+    PHONE -->|"tap"| SCREEN["App opens Race Day<br/>or the Noticeboard"]
+```
+
+| Notification | Trigger | Opens |
+|---|---|---|
+| N-01 New notice | New row in `event_noticeboard` → drivers with an approved entry | Noticeboard |
+| N-02 Entry approved | `event_registrations.status` changes to `approved` | Race Day |
+| N-03 Scrutiny OK | Scrutineer save sets `passed` on the vehicle / driver check | Race Day |
+| N-04 Scrutineer remarks | Scrutineer save changes remarks while not OK | Race Day |
+
+**Setup pieces:** trigger + table SQL in `supabase/proposed/2026-12-20_n1_push_notifications.sql` (applied by
+hand), Edge Functions in `supabase/functions/`, app code in `lib/backend/push/push_notifications.dart`.
+Secrets (never in git): `RACE_NOTIFY_SECRET` (Edge Function + Supabase Vault) and `FCM_SERVICE_ACCOUNT`
+(Google service account with only the Firebase Cloud Messaging role).
 
 ## Claude Code agents
 

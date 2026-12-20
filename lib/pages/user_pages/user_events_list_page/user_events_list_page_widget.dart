@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import '/backend/push/push_notifications.dart';
+import '/backend/schema/enums/enums.dart';
 import '/components/app_empty_state.dart';
 import '/components/status_chip.dart';
 import '/backend/supabase/driver_entries.dart';
@@ -58,7 +62,13 @@ class _UserEventsListPageWidgetState extends State<UserEventsListPageWidget>
       initialIndex: 0,
     )..addListener(() => safeSetState(() {}));
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      safeSetState(() {});
+      if (currentUserDocument?.role == UserRole.Driver && mounted) {
+        // N1: notification permission + device token (once per app start).
+        unawaited(PushNotifications.setUpForDriver(context));
+      }
+    });
   }
 
   @override

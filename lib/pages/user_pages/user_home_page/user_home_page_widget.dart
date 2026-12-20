@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import '/backend/push/push_notifications.dart';
+import '/backend/schema/enums/enums.dart';
 import '/components/app_empty_state.dart';
 import '/backend/supabase/driver_entries.dart';
 import '/components/app_message.dart';
@@ -74,6 +78,10 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
       }
 
       _navigate();
+      if (currentUserDocument?.role == UserRole.Driver && mounted) {
+        // N1: notification permission + device token (once per app start).
+        unawaited(PushNotifications.setUpForDriver(context));
+      }
     });
 
     animationsMap.addAll({

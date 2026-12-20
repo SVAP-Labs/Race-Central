@@ -1,3 +1,4 @@
+import '/backend/push/push_notifications.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -58,7 +59,10 @@ class FirebaseAuthManager extends AuthManager
   FirebasePhoneAuthManager phoneAuthManager = FirebasePhoneAuthManager();
 
   @override
-  Future signOut() {
+  Future signOut() async {
+    // Stop this device getting the signed-out user's notifications (needs
+    // the login still active; never throws, max 5 s).
+    await PushNotifications.unregister();
     return FirebaseAuth.instance.signOut();
   }
 

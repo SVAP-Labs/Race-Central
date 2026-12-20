@@ -5,10 +5,13 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
 `DONE (date)` · `DEFERRED`. Owner = agent that does the work; `qa-reviewer` reviews every code task.
 
 ## ▶ Resume here (2026-11-30)
-- **NEXT (user 2026-12-20): N1 push notifications** — plan first (FCM on Android/iOS/web, what triggers a
-  notification — e.g. scrutiny status change, noticeboard, schedule — who sends it: Cloud Function vs organiser
-  app, iOS APNs key + Info.plist/entitlements on the Mac). Get user sign-off before code.
-- **DONE 2026-12-20 (code, uncommitted until user asks):** hub status counts (OK / In Progress / Pending) +
+- **DOING (2026-12-20): N1 push notifications** — Supabase design (decisions.md 2026-12-20); ships in the next
+  store release. Code written (app + Edge Functions + SQL proposal), nothing deployed. Go-live (user): Google
+  service account (FCM role) → `supabase secrets set FCM_SERVICE_ACCOUNT / RACE_NOTIFY_SECRET` → deploy
+  `register-device` + `send-push` with `--no-verify-jwt` → Vault secret + forward SQL → APNs key in Firebase
+  console + Xcode Push Notifications / Background Modes → build → test on the test event. Later: results (5),
+  Profile on/off switch, web push.
+- **DONE 2026-12-20 (committed 78df79e):** hub status counts (OK / In Progress / Pending) +
   search by entry number or driver name; driver Race Day card shows Vehicle/Driver scrutiny status + scrutineer
   remarks. SKIPPED by user: "My next session" (timetable data not reliable yet).
 - **DONE 2026-12-08 (code): M1 light motion system** (ui-designer; QA PASS with notes, 784 tests, analyze

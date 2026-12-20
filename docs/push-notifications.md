@@ -15,7 +15,7 @@ change to wording, recipients or trigger, is made **here first** and agreed befo
 | **N-02** | Driver's entry approved by the organiser | That driver | `Entry approved` | `Your entry for {event_name} is approved. See you on Race Day!` | Race Day | Planned (phase 2) |
 | **N-03a** | Vehicle scrutiny passed | That driver | `Vehicle scrutiny OK` | `#{entry_number} · {event_name}` | Race Day | Planned (phase 2) |
 | **N-03b** | Driver scrutiny passed | That driver | `Driver scrutiny OK` | `#{entry_number} · {event_name}` | Race Day | Planned (phase 2) |
-| **N-03c** | Vehicle and driver scrutiny passed in the same save | That driver | `Scrutiny complete` | `Vehicle and driver scrutiny OK · #{entry_number} · {event_name}` | Race Day | Planned (phase 2) |
+| **N-03c** | The second part passes while the other is already OK | That driver | `Scrutiny complete` | `Vehicle and driver scrutiny OK · #{entry_number} · {event_name}` | Race Day | Planned (phase 2) |
 | **N-04a** | Scrutineer added or changed remarks on the vehicle check | That driver | `Scrutineer remarks · Vehicle` | `{remarks}` (first 120 characters) | Race Day | Planned (phase 2) |
 | **N-04b** | Scrutineer added or changed remarks on the driver check | That driver | `Scrutineer remarks · Driver` | `{remarks}` (first 120 characters) | Race Day | Planned (phase 2) |
 
@@ -33,27 +33,40 @@ change to wording, recipients or trigger, is made **here first** and agreed befo
 Notifications are sent **by the server when the database changes**, not by the app screen. So a change made
 in the **organiser web app** sends the same notification as one made in this app.
 
-Flow: Supabase table change → Supabase Database Webhook → Firebase Cloud Function `sendRaceNotification` →
-the driver's registered devices (Firebase Cloud Messaging).
+Everything runs in **Supabase**; Firebase is only the delivery service (Cloud Messaging). Flow (diagram in the
+[README](../README.md#push-notifications-workflow)): Supabase table change → database trigger (schema
+`race_notify`, async HTTPS call via `pg_net`) → Supabase Edge Function `send-push` (protected by a shared
+secret) → reads the drivers' phones from `device_tokens` → Firebase Cloud Messaging → phone. Dead device
+tokens are deleted automatically.
+
+Code: triggers + table `supabase/proposed/2026-12-20_n1_push_notifications.sql` (+ rollback) · Edge Functions
+`supabase/functions/send-push/`, `supabase/functions/register-device/` · wording
+`supabase/functions/_shared/push_core.ts` · app `lib/backend/push/push_notifications.dart`.
 
 | ID | Table (Supabase) | Change | Condition: send only when… | Recipients found by |
 |---|---|---|---|---|
 | N-01 | `event_noticeboard` | INSERT | always (one per new notice) | `event_registrations` where `event_id` = notice's `event_id` and `status = 'approved'` → each `driver_id` |
 | N-02 | `event_registrations` | UPDATE | `status` changes **to** `'approved'` from any other value | the row's `driver_id` |
-| N-03a/b/c | `event_registrations` | UPDATE | `kartOK` changes to `true` (a) · `driverOK` changes to `true` (b) · both in the same update (c, sent instead of a + b) | the row's `driver_id` |
-| N-04a | `kart_scrutiny_check` | INSERT or UPDATE | `remarks` is not empty **and** differs from the previous value | `registration_id` → `event_registrations.driver_id` |
-| N-04b | `driver_scrutiny` | INSERT or UPDATE | same as N-04a | same as N-04a |
+| N-03a / N-04a | `kart_scrutiny_check` (vehicle) | UPDATE by a scrutineer save (`scrutinised_at` changes) | **N-03a:** `passed` changes to `true` (N-03c instead if the registration's `driverOK` is already `true`) · **else N-04a:** not passed, `remarks` not empty **and** changed | `registration_id` → `event_registrations.driver_id` |
+| N-03b / N-04b | `driver_scrutiny` (driver) | same | **N-03b:** `passed` changes to `true` (N-03c instead if `kartOK` is already `true`) · **else N-04b:** as N-04a | same |
+
+Why the scrutiny tables and not `event_registrations.kartOK/driverOK`: every scrutineer save writes `passed`,
+`remarks` and `scrutinised_at` in **one** update of the scrutiny row (the registration flags follow in separate
+updates), so one save gives exactly one decision. Driver submits never change `scrutinised_at`, so they never
+notify.
 
 **Rules that avoid spam:**
 - A notification fires only on a **change** of state, never on every save. Saving a form again without
   changing the status or remarks sends nothing.
 - When one save sets Scrutiny OK **and** writes remarks (the app requires comments for Scrutiny OK), only
-  N-03 is sent, not N-04 as well.
+  N-03 is sent, not N-04 as well. Remarks edited after the part is OK send nothing.
 - Changing a status **back** (e.g. OK → not OK, approved → pending) sends nothing.
 
-**Finding a driver's devices:** each phone a driver is logged in on is stored in Firestore
-`users/{firebase uid}/fcm_tokens/{token}`, with the driver's Supabase id in `supabase_uid`. The function looks
-devices up by `supabase_uid` = `driver_id`. Logging out or deleting the account removes that phone.
+**Finding a driver's devices:** each phone a driver is logged in on is one row in Supabase
+`public.device_tokens` (token, `app_user_id` = `event_registrations.driver_id`, platform). The table is locked
+(RLS on, no policies): the app registers its phone through the Edge Function `register-device`, which first
+verifies the driver's Firebase login and finds their `app_users` row by `firebase_uid`. Logging out or
+deleting the account removes that phone.
 
 **Message data sent with every notification** (used to open the right screen):
 
@@ -83,7 +96,7 @@ devices up by `supabase_uid` = `driver_id`. Logging out or deleting the account 
 |---|---|---|
 | 1 | Does the organiser app ever save a notice as a draft first (e.g. `published_at` empty)? If so, N-01 should fire when it is published, not when it is inserted. | Fire on insert |
 | 2 | `event_noticeboard.notice_severity` (true/false): does `true` mean urgent? If so, mark urgent notices `⚠ Urgent notice · {event_name}`. | Not used |
-| 3 | Are `remarks` on `kart_scrutiny_check` / `driver_scrutiny` written only by scrutineers? (N-04 assumes yes.) | Assume yes |
+| 3 | ~~Are remarks written only by scrutineers?~~ Settled: N-04 fires only on scrutineer saves (`scrutinised_at` changes). | — |
 | 4 | Privacy policy (`docs/store/privacy-policy.md`) should mention notifications and device tokens before the release that turns them on. | Update with phase 2 |
 
 ---
@@ -92,7 +105,7 @@ devices up by `supabase_uid` = `driver_id`. Logging out or deleting the account 
 
 1. Add or edit the row in sections 1 and 2 (new ID, never reuse an old one) and bump **Last updated**.
 2. Get the user's OK on wording, recipients and trigger.
-3. Then change the code: Cloud Function (`firebase/functions/`), Supabase webhook SQL
+3. Then change the code: wording in `supabase/functions/_shared/push_core.ts` (+ its tests), trigger SQL
    (`supabase/proposed/`, applied by the user), and the app's tap handling
    (`lib/backend/push/push_notifications.dart`) if a new screen is opened.
 4. Set the **Status** column: Planned → Live (with the date and app version).
@@ -102,3 +115,5 @@ devices up by `supabase_uid` = `driver_id`. Logging out or deleting the account 
 | Date | Change |
 |---|---|
 | 2026-12-20 | First version: N-01 to N-04 agreed (drivers only, notices to approved entries). |
+| 2026-12-20 | N-03/N-04 triggered from the scrutiny tables; N-03c = second part OK while the other is already OK. |
+| 2026-12-20 | Moved to the Supabase design: tokens in `device_tokens`, Edge Functions `register-device` + `send-push`; no Firebase rules, index or Cloud Function. |

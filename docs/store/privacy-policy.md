@@ -49,6 +49,9 @@ event organisers and championship promoters. There are two kinds of users:
 **Technical data**
 - App performance data (e.g. screen load times) collected by Firebase Performance Monitoring to
   keep the app working well.
+- If you allow notifications: a **device token** for your phone (a random identifier issued by
+  Google / Apple that lets us address notifications to that phone) and whether the phone is Android
+  or iPhone, linked to your account.
 
 We do **not** collect your location, contacts, or browsing history. We do **not** show
 advertising and we do **not** track you across other apps or websites.
@@ -56,6 +59,13 @@ advertising and we do **not** track you across other apps or websites.
 **Camera and photos:** the app asks for camera / photo library access only when you choose to take
 or pick a photo (profile photo, registration documents, scrutiny or engine seal photos). Nothing is
 taken or uploaded without your action.
+
+**Notifications (drivers / riders):** on iPhone and Android the app asks once whether you want
+notifications. If you allow them, we send you messages about the events you have entered: a new
+notice on the notice board of an event where your entry is approved, the approval of your entry,
+your scrutiny result (vehicle / driver scrutiny OK) and remarks from the scrutineer. We do not send
+advertising or marketing notifications. You can turn notifications off at any time in your phone's
+settings; the app keeps working without them.
 
 **Health information:** your blood group is collected only so that event medical staff have it in
 an emergency.
@@ -66,6 +76,7 @@ an emergency.
 - To register you for events and pass your entry to the event organiser.
 - To carry out safety scrutiny of competitors and vehicles, as required by the event regulations.
 - To contact you or your emergency contact about the event, including in an emergency.
+- To send you notifications about your events, entry and scrutiny, if you allowed them.
 - To publish entry lists and results of the events you take part in (name, competition number,
   team, category and results only).
 - To keep the app secure and working (performance monitoring, fixing errors).
@@ -79,7 +90,11 @@ an emergency.
 - **Service providers** that host and run the app for us:
   - Google Firebase (authentication, file storage, database, cloud functions, performance
     monitoring);
-  - Supabase (event database, hosted in India — Mumbai region).
+  - Supabase (event database and the service that sends notifications, hosted in India — Mumbai
+    region);
+  - Google Firebase Cloud Messaging and Apple Push Notification service, which deliver
+    notifications to your phone. They receive your device token and the text of the notification
+    (e.g. event name, competition number, notice title or scrutineer remarks).
   They process data only on our instructions.
 
 We do not sell your personal data.
@@ -87,6 +102,9 @@ We do not sell your personal data.
 ## 5. How long we keep it
 
 - **Your account** is kept until you delete it.
+- **Device tokens** are deleted when you log out of the app on that phone, when you delete your
+  account, or automatically when Google / Apple report that the token is no longer valid (e.g. the
+  app was removed).
 - **Event records** (registrations, scrutiny records, results and the profile details attached to
   them) are kept after the event, and also **after you delete your account**, because event
   organisers need them for the official records of the competition (results, safety and
@@ -95,8 +113,8 @@ We do not sell your personal data.
 
 ## 6. Deleting your account and your data
 
-- **In the app:** Profile → **Delete Account**. This permanently deletes your login. You may be
-  asked to enter your password again to confirm.
+- **In the app:** Profile → **Delete Account**. This permanently deletes your login and the device
+  token of that phone. You may be asked to enter your password again to confirm.
 - Your event records are kept as explained in section 5. To ask for these to be erased as well,
   e-mail **admin@ranbolt.com** from the e-mail address of your account. We will erase or anonymise
   them unless an event organiser has a legal or regulatory reason to keep them, and we will tell

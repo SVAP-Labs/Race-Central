@@ -165,9 +165,10 @@ With automatic signing, Xcode also switches push on for the App ID. If it shows 
 
 ## Step 8: Privacy policy (before submitting)
 
-`docs/store/privacy-policy.md` should say: the app can send notifications about notices, entry approval and
-scrutiny; it stores a device token linked to the account to do so; turning notifications off in phone
-settings stops them; logging out removes the token. Claude can draft this on request.
+`docs/store/privacy-policy.md` already covers notifications (updated 2026-12-20): what is sent, the device
+token, Google / Apple as delivery services, turning them off, and removal on logout / account delete.
+**Publish the updated text at the public privacy-policy URL** (the one entered in Play Console and App Store
+Connect) **before** submitting, and set its "Last updated" date.
 
 In **App Store Connect → App Privacy** and Play Console **Data safety**, push tokens used only for the app's own
 notifications usually need no new data type. Re-read both questionnaires once when submitting this version.

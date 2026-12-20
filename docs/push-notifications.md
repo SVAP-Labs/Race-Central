@@ -97,7 +97,7 @@ deleting the account removes that phone.
 | 1 | Does the organiser app ever save a notice as a draft first (e.g. `published_at` empty)? If so, N-01 should fire when it is published, not when it is inserted. | Fire on insert |
 | 2 | `event_noticeboard.notice_severity` (true/false): does `true` mean urgent? If so, mark urgent notices `⚠ Urgent notice · {event_name}`. | Not used |
 | 3 | ~~Are remarks written only by scrutineers?~~ Settled: N-04 fires only on scrutineer saves (`scrutinised_at` changes). | — |
-| 4 | Privacy policy (`docs/store/privacy-policy.md`) should mention notifications and device tokens before the release that turns them on. | Update with phase 2 |
+| 4 | ~~Privacy policy should mention notifications and device tokens.~~ Done 2026-12-20 (`docs/store/privacy-policy.md`); publish the updated page before the release. | — |
 
 ---
 

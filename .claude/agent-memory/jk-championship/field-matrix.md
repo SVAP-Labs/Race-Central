@@ -1,4 +1,11 @@
 # JK entry form — field matrix
+
+> **Changed 2026-12-22 (line numbers below for the events list and the Register sheet are the OLD code):** cards are in
+> `user_events_list_page/event_cards.dart`, button actions and form parameters in `user_pages/event_actions.dart`.
+> Register / Continue Registration show only from `eventRegStartDate` to `eventRegEndDate` (IST, both days included;
+> `eventRegistrationOpen`). The sheet is drawn by `lib/components/register_sheet.dart`; its Register handler is
+> `_register()`, unchanged: same fields, checks and insert.
+
 Status: draft for user sign-off · built 2026-11-27 from code at 0b4ee9a · championships covered: JK Tyre FMSCI
 Indian National Car Racing Championship (`CTRJKT`, 4 events) and JK Tyre Racing Festival (`JKTRF`, 1 event).
 RPPL / Indian Racing Festival is out of scope (on hold).

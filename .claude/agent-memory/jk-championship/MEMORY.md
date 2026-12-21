@@ -18,7 +18,7 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 
 ## App flow
 - Event type `Racing` → JK form. Branch in
-  `lib/pages/user_pages/user_events_list_page/user_events_list_page_widget.dart` (~L637).
+  `lib/pages/user_pages/event_actions.dart` (`openEventRegistration`, `entryFormRoute`).
 - Form: `lib/pages/user_pages/jk_pages/` — `j_k_registration_component` (pick category) →
   `j_k_registration` (full form, route `JKRegistrationWidget`). Sections depend on `category_type`
   (~L1363, e.g. `touring`).
@@ -103,3 +103,4 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
   (helmet, FHR, overalls, balaclava, undergarments, gloves, shoes, socks) but now one message.
 - 2W (RE): `twoWheelGearData` writes each field to its own column in Draft/Submit/Approvals; prefill reads the same columns. Old RE rows still
   hold swapped values (serial cols = standard text, gloves = shoes text), shown as-is in the form until re-saved.
+- 2026-12-22 Drivers see events only after entering the championship code (`race_championship.org_code`: `CTRJKT`, `JKTRF`) or when registered. Guest page shows all public events.

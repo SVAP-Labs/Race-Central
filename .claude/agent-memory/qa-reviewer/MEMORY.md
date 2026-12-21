@@ -23,3 +23,4 @@ Short, dated facts. Correct or delete wrong entries. Detail lives in the topic f
 - 2026-11-27 R7: create-profile saves `currentUserDocument?.role ?? Driver`; signup writes Driver.
 - 2026-11-27 Firestore user doc missing -> `currentUserDocument` stays null (error swallowed) -> "wait until loaded" logic times out.
 - 2026-11-27 `functions.weightStatus` unused since W1 but still pinned.
+- 2026-12-22 Registration dates: `eventRegistrationOpen(event,{now})` = opening date 00:00 IST to end date 23:59 IST (null start = open as before); `registrationOpen` is only the end-date half. Suite 1057, analyze 45. New: `driver_home_test.dart`, `register_sheet_test.dart`. Run ONE `flutter test` at a time (parallel processes clash in `build/test_cache`).

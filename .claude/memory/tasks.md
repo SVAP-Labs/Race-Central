@@ -5,8 +5,12 @@ added, started, finished or decided. Status: `DECIDE` (needs user decision) · `
 `DONE (date)` · `DEFERRED`. Owner = agent that does the work; `qa-reviewer` reviews every code task.
 
 ## ▶ Resume here (2026-11-30)
-- **DOING (2026-12-21): UI2 driver Home + Events redesign** — code DONE, not committed; next: user tests on
-  phone + web with the test Driver login (Home, swipe, Register sheets of all 3 forms, Registered tab buttons).
+- **DOING (2026-12-22): UI2 driver redesign + EV1 event codes** — code DONE, not committed: Home, Events, guest page,
+  View Event sheet, the 3 Register sheets, event codes (`org_code`), registration opening date. Next: user tests on
+  phone + web with the test Driver login (add/remove a code, Register in all 3 sheets, Registered tab, Skip page).
+  Android/iOS not built yet; web build OK before the opening-date and sheet changes: rebuild before release.
+  For the organisers (data, seen 2026-12-22): IAME Winter Cup R2 is `is_public = false`; JK Championship R4 has
+  registration start 2027-01-15 after its end 2026-12-23, so Register would never show.
   Goes into the version after 1.0.4. Scrutineer screens in the same style: only after the user is happy with
   the driver side. Better cover photos needed from organisers (≥1200 px wide, no logos; now 585×310).
 - **SUBMITTED 2026-12-21: iOS 1.0.4 (14) is "Waiting for Review"** (fixes 5.1.1(v) via G1 guest mode + 2.3.6 via

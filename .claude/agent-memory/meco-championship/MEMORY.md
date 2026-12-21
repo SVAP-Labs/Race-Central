@@ -13,7 +13,7 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 
 ## App flow
 - Event type `Karting` → MECO form. Branch in
-  `lib/pages/user_pages/user_events_list_page/user_events_list_page_widget.dart` (~L594).
+  `lib/pages/user_pages/event_actions.dart` (`openEventRegistration`, `entryFormRoute`).
 - Form: `lib/pages/user_pages/meco_pages/` — `event_registration_component` (bottom sheet: pick category)
   → `meco_registration` (full entry form, route `MecoRegistrationWidget`).
 - Category list: `event_categories` for the event, ordered by `category_order`. Duplicate check: "You have
@@ -52,3 +52,4 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 
 ## B2 item 2 racing-number check (2026-12-07, 8ecb7d2)
 - RPC `get_available_entry_numbers_string` locks per driver+category+championship (status pending/submitted/approved) and excludes other drivers' numbers in same category for same event OR championship; no range -> empty list -> M18 message (meco_form_helpers.dart:141-161). Option 2 = whole range, not reserved, no clear-to-none and no Opt1!=Opt2 check; stored "0" if unchosen (M11). No Option 3 in MECO.
+- 2026-12-22 Drivers see RMC events only after entering code `RMC` (`race_championship.org_code`) or when registered; MECO Meritus Cup has no org_code = shown to everyone. Guest page shows all public events.

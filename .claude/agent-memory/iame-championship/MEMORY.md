@@ -52,3 +52,4 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 
 ## PG/DS8 kart driver scrutiny verdict (2026-11-29, uncommitted)
 - Helmet U15 rule now from `app_users.age` only (null -> normal list). Winter Cup data: 8 regs, 0 NULL age, 0 missing app_users, 4 under 15 (Mini/Junior). Rule age<15 is fine for IAME (Mini U10/Mini always U15; Junior/Senior mixed by actual age).
+- 2026-12-22 Drivers see Winter Cup events only after entering code `IAMEWIN` (`race_championship.org_code`) or when registered; IAME SERIES has no org_code = shown to everyone. Guest page shows all public events.

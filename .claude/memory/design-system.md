@@ -54,9 +54,13 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
 - `lib/components/event_visuals.dart`: `brandNavy(context)` (dark surface behind white text, from `tertiary`),
   `EventPhoto(url, zoom)` (cover over a blue/gold racing backdrop = the no-photo look; zoom 1.3 only for
   decorative crops, 1 where the whole cover with sponsor logos must show), `EventPill(tone)` (status on a
-  photo), `EventButton(kind)` (52 dp, radius 16: gold / glass on navy / outline), `BrandLogo`.
+  photo), `EventButton(kind)` (52 dp, 44 in sheets, radius 16: gold / glass on navy / outline), `BrandLogo`,
+  `ShortcutGrid`/`ShortcutTile` (Home's Race Day only).
+- Text not too bold (user 2026-12-22): titles and main buttons w600, other text w500 or lighter.
+- Sheets (View Event, Register): `primaryBackground`, 28 top radius, as tall as the content and scrolling, slim
+  buttons and never tiles. Register sheets use `lib/components/register_sheet.dart`.
 - Radii: banner/header bottom 36/32, cards 22–24, tiles 18, buttons 16. Page margin 20. Page titles: Inter Tight
-  w800 italic, white on navy.
+  w600 italic, white on navy.
 - Banner photo drifts at 0.35 of the scroll; off when motion is reduced.
 
 ## Entry forms: event accent (2026-11-29)
@@ -73,12 +77,12 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
   Preview, Save) outlined with white fill, `primaryText` text; destructive text button in `error`.
 - Buttons 48dp high; no ad-hoc `font: GoogleFonts...` overrides, use `.override(color/weight)` only.
 - Never drop a `font: GoogleFonts...` override whose weight (or italic style/family) differs from the base style's: google_fonts bakes the weight into the family and `override()` keeps the base family when `font:` is null, so the weight would silently revert. Only remove it when it equals the base (title/headline/display = InterTight w600, body/label = Inter normal).
-- Dropdowns (`FlutterFlowDropDown`) in the entry form: `secondaryBackground` fill, `alternate` border 1dp, radius 8, margin 12 horizontal, `hidesUnderline: true`; no dark focus border. The Register sheet's dropdown gets its border from its wrapping Container (same `alternate`).
+- Dropdowns (`FlutterFlowDropDown`) in the entry form: `secondaryBackground` fill, `alternate` border 1dp, radius 8, margin 12 horizontal, `hidesUnderline: true`; no dark focus border.
 - Entry-form status (submitted / approved / rejected): never a big coloured button; use `StatusChip` inside `Flexible`
   (info hourglass, success verified, error block), as IAME and MECO. Locked-form "Next" is accent-filled like the
   rest (no grey `secondaryText` button). Page-6 Save = white fill + accent 1.5 border, Submit = filled accent.
   Label "Save & Next" on a Next button that writes. Back/Cancel stay accent-filled (JK/IAME/MECO convention).
-- Bottom sheet: 20dp top radius, 40x4 `alternate` drag handle, shadow from `tertiary` alpha 0.14.
+- Bottom sheet (other than the driver sheets above): 20dp top radius, 40x4 `alternate` drag handle, shadow from `tertiary` alpha 0.14.
 
 ## Motion (2026-12-08)
 Light, purposeful, never heavier: no new deps, no assets, nothing loops after loading, all < 300 ms.

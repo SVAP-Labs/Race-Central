@@ -137,7 +137,7 @@ entitlements) can be edited here but are only verified on the Mac — say so whe
 - Security advisor: `view_pdf_entry_lists` is SECURITY DEFINER; 7 SECURITY DEFINER RPCs executable by
   `anon`; 26 functions with mutable `search_path`; 4 tables with RLS but no policy (`cars`,
   `race_control`, `stewards_cases`, `event_registrations_registered_at_backup`).
-- Test suite: 182 code-level tests in `test/unit/` (no backend). DB-heavy screens untested until S2.
+- Test suite: 1,057 code-level tests (2026-12-22) in `test/unit/` (no backend). DB-heavy screens untested until S2.
 - UI inconsistency: ~510 hard-coded colours in ~50 UI files (see design-system.md).
 
 ## Open decisions

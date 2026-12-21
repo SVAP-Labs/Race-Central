@@ -1,4 +1,11 @@
 # IAME entry form — field matrix
+
+> **Changed 2026-12-22 (line numbers below for the events list and the Register sheet are the OLD code):** cards are in
+> `user_events_list_page/event_cards.dart`, button actions and form parameters in `user_pages/event_actions.dart`.
+> Register / Continue Registration show only from `eventRegStartDate` to `eventRegEndDate` (IST, both days included;
+> `eventRegistrationOpen`). The sheet is drawn by `lib/components/register_sheet.dart`; its Register handler is
+> `_register()`, unchanged: same fields, checks and insert.
+
 Status: draft for user sign-off · built 2026-11-27 from code at 0b4ee9a · championships covered: IAME Series India
 (`race_championship` "IAME SERIES"; categories IAME X30 MINI U10 / MINI / JUNIOR / SENIOR) and IAME Winter Cup
 ("IAME SERIES - WINTER 2026", org_code IAMEWIN; categories Mini U10 / Mini / Junior / Senior). Both use event type

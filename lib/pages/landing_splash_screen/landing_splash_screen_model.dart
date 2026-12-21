@@ -6,8 +6,7 @@ import 'package:flutter/material.dart';
 
 /// Where the splash screen sends a signed-in user.
 enum SplashDestination {
-  driverEventHome,
-  driverEventsList,
+  driverHome,
   scrutineerHome,
   sportingHome,
   createAccount,
@@ -16,18 +15,16 @@ enum SplashDestination {
 }
 
 /// Pure routing decision of the splash screen, in the original order:
-/// Driver with a date of birth → last chosen event (or the events list);
+/// Driver with a date of birth → driver Home (2026-12-21; it was the last
+/// chosen event or the events list);
 /// Scrutineer / Sporting → their home; no role → create account;
 /// no date of birth → create profile; anything else → sign out.
 SplashDestination splashDestination({
   required UserRole? role,
   required bool hasDateOfBirth,
-  required bool hasChosenEvent,
 }) {
   if (role == UserRole.Driver && hasDateOfBirth) {
-    return hasChosenEvent
-        ? SplashDestination.driverEventHome
-        : SplashDestination.driverEventsList;
+    return SplashDestination.driverHome;
   }
   if (role == UserRole.Scruitneer) {
     return SplashDestination.scrutineerHome;

@@ -38,6 +38,10 @@ class FFAppState extends ChangeNotifier {
           await secureStorage.getString('ff_userChoosenEvent') ??
               _userChoosenEvent;
     });
+    await _safeInitAsync(() async {
+      _eventCodes =
+          await secureStorage.getStringList('ff_eventCodes') ?? _eventCodes;
+    });
   }
 
   void update(VoidCallback callback) {
@@ -101,6 +105,14 @@ class FFAppState extends ChangeNotifier {
       _userChoosenEvent = '';
     }
     secureStorage.delete(key: 'ff_userChoosenEvent');
+  }
+
+  /// Event codes this driver entered on this device (EV1), normalized.
+  List<String> _eventCodes = [];
+  List<String> get eventCodes => List.unmodifiable(_eventCodes);
+  set eventCodes(List<String> value) {
+    _eventCodes = List.of(value);
+    secureStorage.setStringList('ff_eventCodes', _eventCodes);
   }
 
   List<SessionTimeTableStruct> _sessionTimeTable = [];

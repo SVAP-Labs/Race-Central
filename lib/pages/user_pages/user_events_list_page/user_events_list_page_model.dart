@@ -1,5 +1,5 @@
 import '/backend/supabase/driver_entries.dart';
-import '/backend/supabase/supabase.dart';
+import '/backend/supabase/driver_events.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/components/driver_nav_bar/driver_nav_bar_widget.dart';
 import '/index.dart';
@@ -13,18 +13,13 @@ class UserEventsListPageModel
   // Registered tab: entries + their events (2 queries), pull-to-refresh.
   final entries = DriverEntriesLoader();
 
-  Stream<List<EventsRow>>? userEventsListPageSupabaseStream;
+  Stream<DriverEvents>? userEventsListPageSupabaseStream;
   // State field(s) for TabBar widget.
   TabController? tabBarController;
   int get tabBarCurrentIndex =>
       tabBarController != null ? tabBarController!.index : 0;
   int get tabBarPreviousIndex =>
       tabBarController != null ? tabBarController!.previousIndex : 0;
-
-  // Stores action output result for [Backend Call - Query Rows] action in Button widget.
-  List<EventsRow>? selectedEventReg;
-  // Stores action output result for [Backend Call - Query Rows] action in Button widget.
-  List<EventsRow>? selectedEvent;
   // Model for driverNavBar component.
   late DriverNavBarModel driverNavBarModel;
 

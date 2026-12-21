@@ -11,18 +11,16 @@ import 'package:race_central/pages/landing_splash_screen/landing_splash_screen_m
 void main() {
   group('splashDestination (same order as before the refactor)', () {
     SplashDestination dest(UserRole? role,
-            {bool dob = true, bool event = false}) =>
-        splashDestination(
-            role: role, hasDateOfBirth: dob, hasChosenEvent: event);
+            {bool dob = true}) =>
+        splashDestination(role: role, hasDateOfBirth: dob);
 
-    test('Driver with DOB → last chosen event, else events list', () {
-      expect(dest(UserRole.Driver, event: true),
-          SplashDestination.driverEventHome);
-      expect(dest(UserRole.Driver), SplashDestination.driverEventsList);
+    // User decision 2026-12-21 (was: last chosen event, else events list).
+    test('Driver with DOB → driver Home', () {
+      expect(dest(UserRole.Driver), SplashDestination.driverHome);
     });
 
     test('Driver without DOB → create profile', () {
-      expect(dest(UserRole.Driver, dob: false, event: true),
+      expect(dest(UserRole.Driver, dob: false),
           SplashDestination.createProfile);
     });
 

@@ -6,6 +6,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:race_central/backend/supabase/supabase.dart';
+import 'package:race_central/index.dart';
+import 'package:race_central/pages/user_pages/event_actions.dart';
 import 'package:race_central/pages/user_pages/meco_pages/meco_form_helpers.dart'
     show MecoTextField, kMecoTextFieldCase;
 
@@ -13,8 +16,7 @@ const _form =
     'lib/pages/user_pages/meco_pages/meco_registration/meco_registration_widget.dart';
 const _sheet =
     'lib/pages/user_pages/meco_pages/event_registration_component/event_registration_component_widget.dart';
-const _list =
-    'lib/pages/user_pages/user_events_list_page/user_events_list_page_widget.dart';
+const _list = 'lib/pages/user_pages/event_actions.dart';
 
 String _read(String p) => File(p).readAsStringSync().replaceAll('\r\n', '\n');
 
@@ -240,25 +242,21 @@ void main() {
   });
 
   group('events list (M14)', () {
+    // The form choice moved to entryFormRoute (event_actions.dart,
+    // 2026-12-21); the exact form data is pinned in driver_home_test.dart.
     test('MECO form only for Karting; unknown types get a message', () {
-      final cont = list.indexOf("text: 'Continue Registration'");
-      final start = list.lastIndexOf('onPressed: () async {', cont);
-      final handler = list.substring(start, cont);
-      expect(handler.contains("eventType == 'Karting_IAME'"), isTrue);
-      expect(handler.contains("eventType == 'Racing'"), isTrue);
-      expect(handler.contains("eventType == 'Karting'"), isTrue);
-      expect(handler.contains('kEntryFormUnknownMessage'), isTrue);
-      // No catch-all else that opens the MECO form; the MECO push sits under
-      // the Karting branch (whitespace-independent, qa-reviewer 2026-12-05).
-      expect(
-          RegExp(r'\}\s*else\s*\{\s*context\.pushNamed\(\s*MecoRegistrationWidget')
-              .hasMatch(handler),
-          isFalse);
-      expect(
-          RegExp(r"eventType == 'Karting'\)\s*\{\s*context\.pushNamed\(\s*"
-                  r'MecoRegistrationWidget')
-              .hasMatch(handler),
-          isTrue);
+      String? routeFor(String? type) => entryFormRoute(
+            EventRegistrationsRow({'event_id': 'e', 'driver_id': 'd'}),
+            EventsRow({'eventType': type}),
+            readOnly: false,
+          )?.route;
+      expect(routeFor('Karting_IAME'), IameRegistrationWidget.routeName);
+      expect(routeFor('Racing'), JKRegistrationWidget.routeName);
+      expect(routeFor('Karting'), MecoRegistrationWidget.routeName);
+      expect(routeFor('Something else'), isNull);
+      expect(routeFor(null), isNull);
+      final open = list.substring(list.indexOf('void openEntryForm('));
+      expect(open.contains('kEntryFormUnknownMessage'), isTrue);
     });
   });
 }

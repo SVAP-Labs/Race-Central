@@ -2,6 +2,48 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-22 — Register sheets in the new look + lighter text (uncommitted)
+- IAME, JK and MECO Register sheets use shared `lib/components/register_sheet.dart` (surface, field, dropdown,
+  gold Register / outlined Cancel, 44 dp). Each keeps its own fields, checks and saving: the Register handlers
+  were moved unchanged into `_register()` (compared with the old code). Event colour no longer tints Register here.
+- New driver screens: titles/buttons w600, other text w500 (were w700–w800).
+
+## 2026-12-22 — "View Event" sheet in the new look (uncommitted)
+- `event_details_widget.dart` restyled (825 → ~230 lines): cover, name, dates, then two columns of slim buttons
+  (user rejected tiles here); same six links and data; as tall as its content, Close button added. Never-shown Championship button removed.
+- `ShortcutGrid` / `ShortcutTile` moved to `event_visuals.dart` (Home's Race Day tiles only).
+
+## 2026-12-22 — Registration opening date + code button on Home (uncommitted)
+- Register / Continue Registration only from `eventRegStartDate` (00:00 IST) to `eventRegEndDate`
+  (`eventRegistrationOpen`); before it the label is "Registration Opens <date>". No opening date = as before.
+- Home: gold "Event Code" button beside the logo opens the code box as a sheet; without events the banner is
+  shorter and the box is right below it.
+
+## 2026-12-22 — EV1 event codes + Events tab order + guest page look (uncommitted)
+- Home "Have an Event Code?" box. Code = existing `race_championship.org_code` (case-insensitive); **no Supabase
+  change**. Codes kept on the device (`FFAppState.eventCodes`), several allowed. Drivers see events of championships
+  without an org_code, with an entered code, or they are registered for. Tester demo events need no code.
+- Events page: Registered is the first tab; Home "See All" opens Upcoming (`?upcoming=true`). Race Day empty text:
+  "Your approved races will be listed here …".
+- Guest page ("Skip"): new look only; still lists ALL public events, no code, only "Log in" / "Log in to Register".
+  `guest_events_helpers.dart` + its test removed (replaced by `eventDateRange` in `event_display.dart`).
+- A lost live connection no longer replaces a loaded events list with an error.
+- Checks (before the entry above): 1,040 tests pass, analyze 45 issues (unchanged). Not yet tried on a phone or against live data.
+
+## 2026-12-21 — UI2: new driver Home, Events page redesign (uncommitted)
+- New route `/driver-home` (`driver_home_page/`, Driver only): swipeable banner of current events, sideways row
+  of all events, Race Day shortcuts (only with an approved entry). Splash sends every Driver with a DOB there.
+  Bottom bar: Home / Events / Race / Profile.
+- Events page rewritten (1,685 → ~290 lines + `event_cards.dart`): header with sliding Upcoming / Registered switch.
+- Shared: `event_actions.dart` (sheets, entry forms, Race Day links; same data as before, pinned in
+  `driver_home_test.dart`), `event_display.dart` (dates, status, order), `driver_events.dart` (events stream),
+  `components/event_visuals.dart`.
+- Small behaviour changes: finished events are listed last and say "Completed"; an unknown event type now
+  shows a message on Register / View Registration (did nothing); a failed first load shows Retry (was an
+  endless spinner). "View Registration" no longer re-reads the event (same row).
+- Tests: source pins of the old page moved to the new files. Run ONE `flutter test` at a time: parallel
+  processes clash in `build/test_cache` and hang.
+
 ## 2026-12-21 — iOS 1.0.4 (14) uploaded and submitted for App Review
 - Mac: pulled up to 4557033, `flutter pub get` + `pod install`, 1009 tests pass, `flutter build ios --release
   --no-codesign` OK (1.0.4 / 14, no UIBackgroundModes, empty Runner.entitlements: push NOT in this build).

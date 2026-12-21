@@ -158,11 +158,21 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => UserProfilePageWidget(),
         ),
         FFRoute(
+          name: DriverHomePageWidget.routeName,
+          path: DriverHomePageWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Driver},
+          builder: (context, params) => DriverHomePageWidget(),
+        ),
+        FFRoute(
           name: UserEventsListPageWidget.routeName,
           path: UserEventsListPageWidget.routePath,
           requireAuth: true,
           allowedRoles: const {UserRole.Driver},
-          builder: (context, params) => UserEventsListPageWidget(),
+          builder: (context, params) => UserEventsListPageWidget(
+            showUpcoming:
+                params.getParam<bool>('upcoming', ParamType.bool) ?? false,
+          ),
         ),
         FFRoute(
           name: KartingSealingWidget.routeName,

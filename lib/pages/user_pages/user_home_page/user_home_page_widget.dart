@@ -240,9 +240,9 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
                                     children: [
                                       AppEmptyState(
                                         icon: Icons.sports_score_rounded,
-                                        title: 'No race yet',
+                                        title: 'No approved race yet',
                                         message:
-                                            'Once an organiser approves your registration, your race appears here. Pull down to refresh.',
+                                            'Your approved races will be listed here once the organiser approves your registration. Pull down to refresh.',
                                       ),
                                       // HI1: past races from the empty state.
                                       SeePastRacesButton(),

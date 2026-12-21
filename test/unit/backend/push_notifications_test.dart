@@ -114,10 +114,11 @@ void main() {
       );
     });
 
-    test('set-up runs from both driver homes, drivers only', () {
+    test('set-up runs from every driver start page, drivers only', () {
       for (final path in [
         'lib/pages/user_pages/user_home_page/user_home_page_widget.dart',
         'lib/pages/user_pages/user_events_list_page/user_events_list_page_widget.dart',
+        'lib/pages/user_pages/driver_home_page/driver_home_page_widget.dart',
       ]) {
         final src = _read(path);
         expect(src, contains('PushNotifications.setUpForDriver('),

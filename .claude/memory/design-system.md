@@ -50,6 +50,15 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
 - `AppNavBar` — bottom bar for both roles (white, floating, gold pill + blue icon on the open tab).
 - `PullToRefresh` — pull-down reload in theme gold, mouse drag on web.
 
+## Driver Home + Events look (user approved, 2026-12-21)
+- `lib/components/event_visuals.dart`: `brandNavy(context)` (dark surface behind white text, from `tertiary`),
+  `EventPhoto(url, zoom)` (cover over a blue/gold racing backdrop = the no-photo look; zoom 1.3 only for
+  decorative crops, 1 where the whole cover with sponsor logos must show), `EventPill(tone)` (status on a
+  photo), `EventButton(kind)` (52 dp, radius 16: gold / glass on navy / outline), `BrandLogo`.
+- Radii: banner/header bottom 36/32, cards 22–24, tiles 18, buttons 16. Page margin 20. Page titles: Inter Tight
+  w800 italic, white on navy.
+- Banner photo drifts at 0.35 of the scroll; off when motion is reduced.
+
 ## Entry forms: event accent (2026-11-29)
 - Fills follow the organiser's event colour (`events.event_pColour`, `widget.eventpColour`): buttons, progress
   bar, filled Submit, outlined borders. Use `eventAccent(context, css)` (fallback theme `primary`) and

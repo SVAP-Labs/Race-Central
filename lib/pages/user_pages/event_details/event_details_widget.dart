@@ -1,24 +1,18 @@
 import '/backend/supabase/supabase.dart';
 import '/components/app_empty_state.dart';
-import '/components/event_cover_image.dart';
+import '/components/event_visuals.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
-import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import '/index.dart';
+import '/pages/user_pages/event_display.dart';
+import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'event_details_model.dart';
 export 'event_details_model.dart';
 
-/// The Championship button has no page behind it yet (it only logged a
-/// message), so it is hidden. Set to true once a championship page exists.
-const bool kShowChampionshipButton = false;
-
-/// Create a component which gets the data from user like Entry Category
-/// dropDown , Entry Competition Number .
-///
-/// with a Button called cancel and Register for scruitny .
+/// "View Event" sheet: the event's name, cover and dates, with links to its
+/// info pages. As tall as its content; scrolls when the window is too short.
 class EventDetailsWidget extends StatefulWidget {
   const EventDetailsWidget({
     super.key,
@@ -61,8 +55,6 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
     if (hasEventInfoId(widget.pEventUD)) {
       _eventFuture = _loadEvent();
     }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
 
   @override
@@ -72,684 +64,256 @@ class _EventDetailsWidgetState extends State<EventDetailsWidget> {
     super.dispose();
   }
 
-  Widget _messageCard(Widget child) => Container(
-        decoration: BoxDecoration(
-          color: FlutterFlowTheme.of(context).secondaryBackground,
-          borderRadius: BorderRadius.circular(14.0),
-        ),
-        child: EventInfoMessageBody(child: child),
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: FlutterFlowTheme.of(context).primaryBackground,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28.0)),
+      ),
+      // E1: no event id -> no query (a null id would drop the filter).
+      child: _eventFuture == null
+          ? const EventInfoMessageBody(child: EventInfoMissingState())
+          : FutureBuilder<List<EventsRow>>(
+              future: _eventFuture,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return EventInfoMessageBody(
+                    child: EventInfoErrorState(
+                      onRetry: () =>
+                          safeSetState(() => _eventFuture = _loadEvent()),
+                    ),
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const SizedBox(
+                    height: 320.0,
+                    child: EventInfoLoading(skeleton: false),
+                  );
+                }
+                // Event not found (deleted, or the lookup failed): a message
+                // instead of a null crash further down.
+                if (snapshot.data!.isEmpty) {
+                  return const EventInfoMessageBody(
+                    child: AppEmptyState(
+                      icon: Icons.event_busy_rounded,
+                      title: 'Event not available',
+                      message:
+                          'This event could not be loaded. Please try again later.',
+                    ),
+                  );
+                }
+                return EventDetailsContent(event: snapshot.data!.first);
+              },
+            ),
+    );
+  }
+}
+
+/// The loaded sheet: whole cover, name, dates, then two columns of slim
+/// buttons (user 2026-12-22: no tiles here).
+class EventDetailsContent extends StatelessWidget {
+  const EventDetailsContent({super.key, required this.event});
+
+  final EventsRow event;
+
+  void _open(BuildContext context, String route, Map<String, String?> params) =>
+      context.pushNamed(
+        route,
+        queryParameters: {
+          for (final MapEntry(:key, :value) in params.entries)
+            key: serializeParam(value, ParamType.String),
+        }.withoutNulls,
       );
 
   @override
   Widget build(BuildContext context) {
-    // E1: no event id -> no query (a null id would drop the filter).
-    if (_eventFuture == null) {
-      return Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(10.0, 10.0, 10.0, 10.0),
-        child: _messageCard(const EventInfoMissingState()),
-      );
-    }
-    return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(10.0, 10.0, 10.0, 10.0),
-      child: FutureBuilder<List<EventsRow>>(
-        future: _eventFuture,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return _messageCard(EventInfoErrorState(
-              onRetry: () => safeSetState(() => _eventFuture = _loadEvent()),
-            ));
-          }
-          // Customize what your widget looks like when it's loading.
-          if (!snapshot.hasData) {
-            return const EventInfoLoading(skeleton: false);
-          }
-          List<EventsRow> containerEventsRowList = snapshot.data!;
-
-          final containerEventsRow = containerEventsRowList.isNotEmpty
-              ? containerEventsRowList.first
-              : null;
-          // Event not found (deleted, or the lookup failed): a message instead
-          // of a null crash further down.
-          if (containerEventsRow == null) {
-            return Container(
-              color: FlutterFlowTheme.of(context).secondaryBackground,
-              padding: const EdgeInsets.all(24.0),
-              child: const AppEmptyState(
-                icon: Icons.event_busy_rounded,
-                title: 'Event not available',
-                message: 'This event could not be loaded. Please try again later.',
+    final theme = FlutterFlowTheme.of(context);
+    final eventId = {'eventID': event.eventUid};
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+          20.0, 20.0, 20.0, 24.0 + MediaQuery.viewPaddingOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(24.0),
+            // The covers' own shape, so sponsor logos are never cut off.
+            child: AspectRatio(
+              aspectRatio: 585 / 310,
+              child: EventPhoto(url: event.eventCoverImage),
+            ),
+          ),
+          const SizedBox(height: 10.0),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 9.0),
+                  child: SelectionArea(
+                    child: Text(
+                      valueOrDash(event.eventName),
+                      style: theme.headlineSmall.override(
+                        font:
+                            GoogleFonts.interTight(fontWeight: FontWeight.w600),
+                        color: theme.tertiary,
+                        fontSize: 22.0,
+                        letterSpacing: 0.0,
+                        fontWeight: FontWeight.w600,
+                        lineHeight: 1.2,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            );
-          }
+              const SizedBox(width: 12.0),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                tooltip: 'Close',
+                style: IconButton.styleFrom(
+                  backgroundColor: theme.secondaryBackground,
+                  side: BorderSide(color: theme.alternate),
+                  minimumSize: const Size.square(44.0),
+                ),
+                icon: Icon(Icons.close_rounded, color: theme.primaryText),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6.0),
+          Row(
+            children: [
+              Icon(Icons.calendar_today_rounded,
+                  size: 20.0, color: theme.tertiary),
+              const SizedBox(width: 10.0),
+              Expanded(
+                child: Text(
+                  eventDateRange(event.eventStartDate, event.eventEndDate) ??
+                      kMissingValue,
+                  style: theme.bodyLarge.override(
+                    font: GoogleFonts.inter(fontWeight: FontWeight.w500),
+                    letterSpacing: 0.0,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18.0),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    _LinkButton(
+                      icon: Icons.event_rounded,
+                      label: 'Schedule',
+                      onTap: () => _open(context, SchedulePageWidget.routeName,
+                          {'eventName': event.eventName, ...eventId}),
+                    ),
+                    _LinkButton(
+                      icon: Icons.emoji_events,
+                      label: 'Race Results',
+                      onTap: () =>
+                          _open(context, RaceResultsWidget.routeName, eventId),
+                    ),
+                    _LinkButton(
+                      icon: Icons.live_tv,
+                      label: 'Live Stream',
+                      onTap: () => _open(
+                          context, StreamingPageWidget.routeName, eventId),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12.0),
+              Expanded(
+                child: Column(
+                  children: [
+                    _LinkButton(
+                      icon: Icons.map_rounded,
+                      label: 'Track Info',
+                      onTap: () => _open(context, TrackdetailsWidget.routeName,
+                          {'trackID': event.trackDetails}),
+                    ),
+                    _LinkButton(
+                      icon: Icons.description_rounded,
+                      label: 'Regulations',
+                      onTap: () => _open(
+                          context,
+                          RegulationsPageWidget.routeName,
+                          {'championshipId': event.eventChampionship}),
+                    ),
+                    if ((event.eventLiveTimingLink ?? '').isNotEmpty)
+                      _LinkButton(
+                        icon: Icons.timer_sharp,
+                        label: 'Live Timing',
+                        onTap: () => _open(
+                            context, LiveTimingViewWidget.routeName, eventId),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-          return Container(
-            decoration: BoxDecoration(
-              color: FlutterFlowTheme.of(context).secondaryBackground,
-              borderRadius: BorderRadius.circular(14.0),
+/// Slim white button with the icon beside the text.
+class _LinkButton extends StatelessWidget {
+  const _LinkButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5.0),
+      child: ElevatedButton.icon(
+        onPressed: onTap,
+        icon: Icon(icon, size: 18.0, color: theme.tertiary),
+        // Shrinks instead of breaking a word on a narrow phone.
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: theme.titleSmall.override(
+              font: GoogleFonts.interTight(fontWeight: FontWeight.w500),
+              color: theme.primaryText,
+              fontSize: 14.0,
+              letterSpacing: 0.0,
+              fontWeight: FontWeight.w500,
             ),
-            // E12: scrolls on short windows / landscape instead of overflowing.
-            child: SingleChildScrollView(
-              child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 5.0),
-                  child: Material(
-                    color: Colors.transparent,
-                    elevation: 10.0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16.0),
-                    ),
-                    child: Container(
-                      width: MediaQuery.sizeOf(context).width * 1.0,
-                      // Same size as before on tall screens; grows with its
-                      // content on short ones (was a fixed height).
-                      constraints: BoxConstraints(
-                        minHeight: MediaQuery.sizeOf(context).height * 0.37,
-                      ),
-                      decoration: BoxDecoration(
-                        color: FlutterFlowTheme.of(context).secondaryBackground,
-                        borderRadius: BorderRadius.circular(16.0),
-                      ),
-                      child: Padding(
-                        padding:
-                            EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.max,
-                          children: [
-                            Padding(
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  0.0, 10.0, 0.0, 0.0),
-                              child: SelectionArea(
-                                  child: Text(
-                                valueOrDefault<String>(
-                                  containerEventsRow.eventName,
-                                  kMissingValue,
-                                ),
-                                textAlign: TextAlign.center,
-                                style: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .override(
-                                      font: GoogleFonts.inter(
-                                        fontWeight: FontWeight.w600,
-                                        fontStyle: FlutterFlowTheme.of(context)
-                                            .bodyMedium
-                                            .fontStyle,
-                                      ),
-                                      color: FlutterFlowTheme.of(context)
-                                          .primaryText,
-                                      letterSpacing: 0.0,
-                                      fontWeight: FontWeight.w600,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                              )),
-                            ),
-                            Divider(
-                              thickness: 2.0,
-                              color: FlutterFlowTheme.of(context).alternate,
-                            ),
-                            Padding(
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  5.0, 0.0, 5.0, 0.0),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(8.0),
-                                child: EventCoverImage(
-                                  url: containerEventsRow.eventCoverImage,
-                                  width: MediaQuery.sizeOf(context).width * 1.0,
-                                  height: 180.0,
-                                  fit: BoxFit.fill,
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  0.0, 10.0, 0.0, 0.0),
-                              child: Text(
-                                '${dateTimeFormat("yMMMd", containerEventsRow.eventStartDate)} - ${dateTimeFormat("yMMMd", containerEventsRow.eventEndDate)}',
-                                textAlign: TextAlign.center,
-                                style: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .override(
-                                      font: GoogleFonts.inter(
-                                        fontWeight: FontWeight.w600,
-                                        fontStyle: FlutterFlowTheme.of(context)
-                                            .bodyMedium
-                                            .fontStyle,
-                                      ),
-                                      letterSpacing: 0.0,
-                                      fontWeight: FontWeight.w600,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Divider(
-                  thickness: 1.0,
-                  color: FlutterFlowTheme.of(context).accent2,
-                ),
-                Container(
-                  width: MediaQuery.sizeOf(context).width * 1.0,
-                  decoration: BoxDecoration(
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
-                  ),
-                  child: Padding(
-                    padding:
-                        EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.max,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: MediaQuery.sizeOf(context).width * 0.4,
-                          decoration: BoxDecoration(
-                            color: FlutterFlowTheme.of(context)
-                                .secondaryBackground,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.max,
-                            children: [
-                              Padding(
-                                padding: EdgeInsets.all(4.0),
-                                child: FFButtonWidget(
-                                  onPressed: () async {
-                                    context.pushNamed(
-                                      SchedulePageWidget.routeName,
-                                      queryParameters: {
-                                        'eventName': serializeParam(
-                                          containerEventsRow.eventName,
-                                          ParamType.String,
-                                        ),
-                                        'eventID': serializeParam(
-                                          containerEventsRow.eventUid,
-                                          ParamType.String,
-                                        ),
-                                      }.withoutNulls,
-                                    );
-                                  },
-                                  text: 'Schedule',
-                                  icon: Icon(
-                                    Icons.event_rounded,
-                                    size: 18.0,
-                                  ),
-                                  options: FFButtonOptions(
-                                    width:
-                                        MediaQuery.sizeOf(context).width * 1.0,
-                                    height: 30.0,
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        16.0, 0.0, 16.0, 0.0),
-                                    iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                        0.0, 0.0, 0.0, 0.0),
-                                    iconColor: FlutterFlowTheme.of(context)
-                                        .primaryText,
-                                    color: FlutterFlowTheme.of(context)
-                                        .secondaryBackground,
-                                    textStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .override(
-                                          font: GoogleFonts.interTight(
-                                            fontWeight: FontWeight.normal,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
-                                          color: FlutterFlowTheme.of(context)
-                                              .primaryText,
-                                          fontSize: 14.0,
-                                          letterSpacing: 0.0,
-                                          fontWeight: FontWeight.normal,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontStyle,
-                                        ),
-                                    elevation: 10.0,
-                                    borderSide: BorderSide(
-                                      color: FlutterFlowTheme.of(context)
-                                          .alternate,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8.0),
-                                    hoverColor:
-                                        FlutterFlowTheme.of(context).alternate,
-                                    hoverBorderSide: BorderSide(
-                                      color:
-                                          FlutterFlowTheme.of(context).success,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: EdgeInsets.all(4.0),
-                                child: FFButtonWidget(
-                                  onPressed: () async {
-                                    context.pushNamed(
-                                      RaceResultsWidget.routeName,
-                                      queryParameters: {
-                                        'eventID': serializeParam(
-                                          containerEventsRow.eventUid,
-                                          ParamType.String,
-                                        ),
-                                      }.withoutNulls,
-                                    );
-                                  },
-                                  text: 'Race Results',
-                                  icon: Icon(
-                                    Icons.emoji_events,
-                                    size: 18.0,
-                                  ),
-                                  options: FFButtonOptions(
-                                    width:
-                                        MediaQuery.sizeOf(context).width * 1.0,
-                                    height: 30.0,
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        16.0, 0.0, 16.0, 0.0),
-                                    iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                        0.0, 0.0, 0.0, 0.0),
-                                    iconColor: FlutterFlowTheme.of(context)
-                                        .primaryText,
-                                    color: FlutterFlowTheme.of(context)
-                                        .secondaryBackground,
-                                    textStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .override(
-                                          font: GoogleFonts.interTight(
-                                            fontWeight: FontWeight.normal,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
-                                          color: FlutterFlowTheme.of(context)
-                                              .primaryText,
-                                          fontSize: 14.0,
-                                          letterSpacing: 0.0,
-                                          fontWeight: FontWeight.normal,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontStyle,
-                                        ),
-                                    elevation: 10.0,
-                                    borderSide: BorderSide(
-                                      color: FlutterFlowTheme.of(context)
-                                          .alternate,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8.0),
-                                    hoverColor:
-                                        FlutterFlowTheme.of(context).alternate,
-                                    hoverBorderSide: BorderSide(
-                                      color:
-                                          FlutterFlowTheme.of(context).success,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: EdgeInsets.all(4.0),
-                                child: FFButtonWidget(
-                                  onPressed: () async {
-                                    context.pushNamed(
-                                      StreamingPageWidget.routeName,
-                                      queryParameters: {
-                                        'eventID': serializeParam(
-                                          containerEventsRow.eventUid,
-                                          ParamType.String,
-                                        ),
-                                      }.withoutNulls,
-                                    );
-                                  },
-                                  text: 'Live Stream',
-                                  icon: Icon(
-                                    Icons.live_tv,
-                                    size: 18.0,
-                                  ),
-                                  options: FFButtonOptions(
-                                    width:
-                                        MediaQuery.sizeOf(context).width * 1.0,
-                                    height: 30.0,
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        16.0, 0.0, 16.0, 0.0),
-                                    iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                        0.0, 0.0, 0.0, 0.0),
-                                    iconColor: FlutterFlowTheme.of(context)
-                                        .primaryText,
-                                    color: FlutterFlowTheme.of(context)
-                                        .secondaryBackground,
-                                    textStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .override(
-                                          font: GoogleFonts.interTight(
-                                            fontWeight: FontWeight.normal,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
-                                          color: FlutterFlowTheme.of(context)
-                                              .primaryText,
-                                          fontSize: 14.0,
-                                          letterSpacing: 0.0,
-                                          fontWeight: FontWeight.normal,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontStyle,
-                                        ),
-                                    elevation: 10.0,
-                                    borderSide: BorderSide(
-                                      color: FlutterFlowTheme.of(context)
-                                          .alternate,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8.0),
-                                    hoverColor:
-                                        FlutterFlowTheme.of(context).alternate,
-                                    hoverBorderSide: BorderSide(
-                                      color:
-                                          FlutterFlowTheme.of(context).success,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (valueOrDefault<bool>(
-                                containerEventsRow.eventLiveTimingLink !=
-                                        null &&
-                                    containerEventsRow.eventLiveTimingLink !=
-                                        '',
-                                false,
-                              ))
-                                Padding(
-                                  padding: EdgeInsets.all(4.0),
-                                  child: FFButtonWidget(
-                                    onPressed: () async {
-                                      context.pushNamed(
-                                        LiveTimingViewWidget.routeName,
-                                        queryParameters: {
-                                          'eventID': serializeParam(
-                                            containerEventsRow.eventUid,
-                                            ParamType.String,
-                                          ),
-                                        }.withoutNulls,
-                                      );
-                                    },
-                                    text: 'Live Timing',
-                                    icon: Icon(
-                                      Icons.timer_sharp,
-                                      size: 18.0,
-                                    ),
-                                    options: FFButtonOptions(
-                                      width: MediaQuery.sizeOf(context).width *
-                                          1.0,
-                                      height: 30.0,
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          16.0, 0.0, 16.0, 0.0),
-                                      iconPadding:
-                                          EdgeInsetsDirectional.fromSTEB(
-                                              0.0, 0.0, 0.0, 0.0),
-                                      iconColor: FlutterFlowTheme.of(context)
-                                          .primaryText,
-                                      color: FlutterFlowTheme.of(context)
-                                          .secondaryBackground,
-                                      textStyle: FlutterFlowTheme.of(context)
-                                          .titleSmall
-                                          .override(
-                                            font: GoogleFonts.interTight(
-                                              fontWeight: FontWeight.normal,
-                                              fontStyle:
-                                                  FlutterFlowTheme.of(context)
-                                                      .titleSmall
-                                                      .fontStyle,
-                                            ),
-                                            color: FlutterFlowTheme.of(context)
-                                                .primaryText,
-                                            fontSize: 14.0,
-                                            letterSpacing: 0.0,
-                                            fontWeight: FontWeight.normal,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
-                                      elevation: 10.0,
-                                      borderSide: BorderSide(
-                                        color: FlutterFlowTheme.of(context)
-                                            .alternate,
-                                      ),
-                                      borderRadius: BorderRadius.circular(8.0),
-                                      hoverColor: FlutterFlowTheme.of(context)
-                                          .alternate,
-                                      hoverBorderSide: BorderSide(
-                                        color: FlutterFlowTheme.of(context)
-                                            .success,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ].divide(SizedBox(height: 2.0)),
-                          ),
-                        ),
-                        Container(
-                          width: MediaQuery.sizeOf(context).width * 0.4,
-                          decoration: BoxDecoration(
-                            color: FlutterFlowTheme.of(context)
-                                .secondaryBackground,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (kShowChampionshipButton)
-                                Padding(
-                                  padding: EdgeInsets.all(4.0),
-                                  child: FFButtonWidget(
-                                    onPressed: () {
-                                      print('championship pressed ...');
-                                    },
-                                    text: 'Championship',
-                                    icon: Icon(
-                                      Icons.leaderboard_rounded,
-                                      size: 18.0,
-                                    ),
-                                    options: FFButtonOptions(
-                                      width: MediaQuery.sizeOf(context).width *
-                                          1.0,
-                                      height: 30.0,
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          16.0, 0.0, 16.0, 0.0),
-                                      iconPadding:
-                                          EdgeInsetsDirectional.fromSTEB(
-                                              0.0, 0.0, 0.0, 0.0),
-                                      iconColor: FlutterFlowTheme.of(context)
-                                          .primaryText,
-                                      color: FlutterFlowTheme.of(context)
-                                          .secondaryBackground,
-                                      textStyle: FlutterFlowTheme.of(context)
-                                          .titleSmall
-                                          .override(
-                                            font: GoogleFonts.interTight(
-                                              fontWeight: FontWeight.normal,
-                                              fontStyle:
-                                                  FlutterFlowTheme.of(context)
-                                                      .titleSmall
-                                                      .fontStyle,
-                                            ),
-                                            color: FlutterFlowTheme.of(context)
-                                                .primaryText,
-                                            fontSize: 14.0,
-                                            letterSpacing: 0.0,
-                                            fontWeight: FontWeight.normal,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
-                                      elevation: 10.0,
-                                      borderSide: BorderSide(
-                                        color: FlutterFlowTheme.of(context)
-                                            .alternate,
-                                      ),
-                                      borderRadius: BorderRadius.circular(8.0),
-                                      hoverColor: FlutterFlowTheme.of(context)
-                                          .alternate,
-                                      hoverBorderSide: BorderSide(
-                                        color: FlutterFlowTheme.of(context)
-                                            .success,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              Padding(
-                                padding: EdgeInsets.all(4.0),
-                                child: FFButtonWidget(
-                                  onPressed: () async {
-                                    context.pushNamed(
-                                      TrackdetailsWidget.routeName,
-                                      queryParameters: {
-                                        'trackID': serializeParam(
-                                          containerEventsRow.trackDetails,
-                                          ParamType.String,
-                                        ),
-                                      }.withoutNulls,
-                                    );
-                                  },
-                                  text: 'Track Info',
-                                  icon: Icon(
-                                    Icons.map_rounded,
-                                    size: 18.0,
-                                  ),
-                                  options: FFButtonOptions(
-                                    width:
-                                        MediaQuery.sizeOf(context).width * 1.0,
-                                    height: 30.0,
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        16.0, 0.0, 16.0, 0.0),
-                                    iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                        0.0, 0.0, 0.0, 0.0),
-                                    iconColor: FlutterFlowTheme.of(context)
-                                        .primaryText,
-                                    color: FlutterFlowTheme.of(context)
-                                        .secondaryBackground,
-                                    textStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .override(
-                                          font: GoogleFonts.interTight(
-                                            fontWeight: FontWeight.normal,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
-                                          color: FlutterFlowTheme.of(context)
-                                              .primaryText,
-                                          fontSize: 14.0,
-                                          letterSpacing: 0.0,
-                                          fontWeight: FontWeight.normal,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontStyle,
-                                        ),
-                                    elevation: 10.0,
-                                    borderSide: BorderSide(
-                                      color: FlutterFlowTheme.of(context)
-                                          .alternate,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8.0),
-                                    hoverColor:
-                                        FlutterFlowTheme.of(context).alternate,
-                                    hoverBorderSide: BorderSide(
-                                      color:
-                                          FlutterFlowTheme.of(context).success,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: EdgeInsets.all(4.0),
-                                child: FFButtonWidget(
-                                  onPressed: () async {
-                                    context.pushNamed(
-                                      RegulationsPageWidget.routeName,
-                                      queryParameters: {
-                                        'championshipId': serializeParam(
-                                          containerEventsRow.eventChampionship,
-                                          ParamType.String,
-                                        ),
-                                      }.withoutNulls,
-                                    );
-                                  },
-                                  text: 'Regulations',
-                                  icon: Icon(
-                                    Icons.description_rounded,
-                                    size: 18.0,
-                                  ),
-                                  options: FFButtonOptions(
-                                    width:
-                                        MediaQuery.sizeOf(context).width * 1.0,
-                                    height: 30.0,
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        16.0, 0.0, 16.0, 0.0),
-                                    iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                        0.0, 0.0, 0.0, 0.0),
-                                    iconColor: FlutterFlowTheme.of(context)
-                                        .primaryText,
-                                    color: FlutterFlowTheme.of(context)
-                                        .secondaryBackground,
-                                    textStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .override(
-                                          font: GoogleFonts.interTight(
-                                            fontWeight: FontWeight.normal,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
-                                          color: FlutterFlowTheme.of(context)
-                                              .primaryText,
-                                          fontSize: 14.0,
-                                          letterSpacing: 0.0,
-                                          fontWeight: FontWeight.normal,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontStyle,
-                                        ),
-                                    elevation: 10.0,
-                                    borderSide: BorderSide(
-                                      color: FlutterFlowTheme.of(context)
-                                          .alternate,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8.0),
-                                    hoverColor:
-                                        FlutterFlowTheme.of(context).alternate,
-                                    hoverBorderSide: BorderSide(
-                                      color:
-                                          FlutterFlowTheme.of(context).success,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ].divide(SizedBox(height: 2.0)),
-                          ),
-                        ),
-                      ].divide(SizedBox(width: 5.0)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            ),
-          );
-        },
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: theme.secondaryBackground,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: theme.tertiary.withValues(alpha: 0.35),
+          elevation: 3.0,
+          minimumSize: const Size(double.infinity, 40.0),
+          padding: const EdgeInsets.symmetric(horizontal: 12.0),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+          side: BorderSide(color: theme.alternate),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10.0),
+          ),
+        ),
       ),
     );
   }

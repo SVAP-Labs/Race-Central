@@ -6,7 +6,7 @@ import 'driver_nav_bar_model.dart';
 export 'driver_nav_bar_model.dart';
 
 /// Driver tabs that are pages of their own (Profile is pushed, not a tab).
-enum DriverTab { events, race }
+enum DriverTab { home, events, race }
 
 class DriverNavBarWidget extends StatefulWidget {
   const DriverNavBarWidget({super.key, this.current});
@@ -48,6 +48,12 @@ class _DriverNavBarWidgetState extends State<DriverNavBarWidget> {
       currentIndex: widget.current?.index,
       tabs: [
         // Main tabs switch pages (go) instead of stacking them.
+        AppNavTab(
+          icon: Icons.home_rounded,
+          label: 'Home',
+          onSelect: (context) =>
+              context.goNamed(DriverHomePageWidget.routeName),
+        ),
         AppNavTab(
           icon: Icons.event_note_sharp,
           label: 'Events',

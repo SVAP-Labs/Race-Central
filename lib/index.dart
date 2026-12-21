@@ -21,6 +21,8 @@ export '/pages/user_pages/user_profile_page/user_profile_page_widget.dart'
     show UserProfilePageWidget;
 export '/pages/user_pages/user_events_list_page/user_events_list_page_widget.dart'
     show UserEventsListPageWidget;
+export '/pages/user_pages/driver_home_page/driver_home_page_widget.dart'
+    show DriverHomePageWidget;
 export '/pages/scruitneer_pages/sealing_pages/karting_sealing/karting_sealing_widget.dart'
     show KartingSealingWidget;
 export '/pages/scruitneer_pages/sealing_search/sealing_search_widget.dart'

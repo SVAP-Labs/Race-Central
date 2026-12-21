@@ -68,23 +68,10 @@ class _LandingSplashScreenWidgetState extends State<LandingSplashScreenWidget> {
       final destination = splashDestination(
         role: currentUserDocument?.role,
         hasDateOfBirth: currentUserDocument?.dateOfBirth != null,
-        hasChosenEvent: FFAppState().userChoosenEvent != '',
       );
       switch (destination) {
-        case SplashDestination.driverEventHome:
-          context.goNamedAuth(
-            UserHomePageWidget.routeName,
-            context.mounted,
-            queryParameters: {
-              'eventUID': serializeParam(
-                FFAppState().userChoosenEvent,
-                ParamType.String,
-              ),
-            }.withoutNulls,
-          );
-        case SplashDestination.driverEventsList:
-          context.goNamedAuth(
-              UserEventsListPageWidget.routeName, context.mounted);
+        case SplashDestination.driverHome:
+          context.goNamedAuth(DriverHomePageWidget.routeName, context.mounted);
         case SplashDestination.scrutineerHome:
           context.goNamedAuth(
               ScruitneerLandingWidget.routeName, context.mounted);

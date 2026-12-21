@@ -79,6 +79,8 @@ const Map<String, (bool, Set<UserRole>?)> expectedTable = {
   '/trackdetails': (true, null),
   // Driver only.
   '/home-page': (true, _driver),
+  // New driver Home (2026-12-21).
+  '/driver-home': (true, _driver),
   '/iameRegistration': (true, _driver),
   '/jKRegistration': (true, _driver),
   '/mecoRegistration': (true, _driver),
@@ -198,8 +200,8 @@ void main() {
     }
   });
 
-  test('45 routes (W1 removed weight check; TA1 added /tyreLots; HI1 added /race-history + /past-event; guest mode added /guest-events)', () {
-    expect(routes.length, 45);
+  test('46 routes (driver Home added /driver-home; W1 removed weight check; TA1 added /tyreLots; HI1 added /race-history + /past-event; guest mode added /guest-events)', () {
+    expect(routes.length, 46);
     expect(routes.any((r) => r.path == '/weightCheck'), isFalse);
   });
 

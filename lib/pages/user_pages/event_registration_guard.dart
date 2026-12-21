@@ -29,6 +29,19 @@ bool registrationOpen(DateTime? regEndDate, {DateTime? now}) {
   return !istToday(now: now).isAfter(lastDay);
 }
 
+/// True before the registration opening date (user 2026-12-22); it opens at
+/// 00:00 IST on that day. No opening date = nothing to wait for.
+bool registrationNotStarted(DateTime? regStartDate, {DateTime? now}) =>
+    regStartDate != null &&
+    istToday(now: now).isBefore(
+        DateTime(regStartDate.year, regStartDate.month, regStartDate.day));
+
+/// Whether drivers can register for [event] now: from the opening date up to
+/// and including the end date. Applies to new and unfinished entries.
+bool eventRegistrationOpen(EventsRow event, {DateTime? now}) =>
+    !registrationNotStarted(event.eventRegStartDate, now: now) &&
+    registrationOpen(event.eventRegEndDate, now: now);
+
 /// Card chip for an unfinished entry once registration has closed.
 const kRegistrationClosedLabel = 'Registration Closed - Contact Organiser';
 

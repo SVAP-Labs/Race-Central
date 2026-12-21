@@ -77,18 +77,18 @@ void main() {
   });
 
   test('event list passes event fields without forcing them', () {
-    final s =
-        File('${d}user_events_list_page/user_events_list_page_widget.dart')
-            .readAsStringSync();
+    // Moved to event_actions.dart (2026-12-21), shared by Home and Events.
+    final s = File('${d}event_actions.dart').readAsStringSync();
     expect(
-        RegExp(r'upComingEventsItem\s*\.(eventUid|eventChampionship|'
+        RegExp(r'event\s*\.(eventUid|eventChampionship|'
                 r'eventBanner|evenLateFeeDate|eventPColour|eventPText|'
                 r'paymentQR)!')
             .hasMatch(s),
         isFalse);
     // Event details + Register both check the event first.
-    expect('eventReadyForRegistration(upComingEventsItem)'.allMatches(s),
+    expect('if (!_checkEventReady(context, event))'.allMatches(s),
         hasLength(2));
+    expect('eventReadyForRegistration(event)'.allMatches(s), hasLength(1));
   });
 
   test('entry forms survive missing banner, colours and late-fee date', () {
@@ -145,11 +145,25 @@ void main() {
       expect(registrationOpen(null, now: ist(1, 0, 0)), isFalse);
     });
 
+    test('opens at 00:00 IST on the opening date (user 2026-12-22)', () {
+      EventsRow event(String? start, String? end) =>
+          EventsRow({'eventRegStartDate': start, 'eventRegEndDate': end});
+      final e = event('2026-12-19', '2026-12-20');
+      expect(eventRegistrationOpen(e, now: ist(18, 23, 59)), isFalse);
+      expect(eventRegistrationOpen(e, now: ist(19, 0, 0)), isTrue);
+      expect(eventRegistrationOpen(e, now: ist(20, 23, 59)), isTrue);
+      expect(eventRegistrationOpen(e, now: ist(21, 0, 0)), isFalse);
+      // No opening date: open until the end date, as before.
+      expect(eventRegistrationOpen(event(null, '2026-12-20'),
+          now: ist(1, 0, 0)), isTrue);
+      expect(eventRegistrationOpen(event('2026-12-19', null),
+          now: ist(19, 0, 0)), isFalse);
+    });
+
     test('events list uses the rule for Register and the closed chip', () {
-      final s = File(
-              '${d}user_events_list_page/user_events_list_page_widget.dart')
+      final s = File('${d}user_events_list_page/event_cards.dart')
           .readAsStringSync();
-      expect('registrationOpen('.allMatches(s).length, 2);
+      expect('eventRegistrationOpen(event)'.allMatches(s).length, 2);
       expect(s, contains('kRegistrationClosedLabel'));
       expect(s, isNot(contains('eventRegEndDate! >=')));
     });
@@ -173,12 +187,11 @@ void main() {
     });
 
     test('QA: closed chip sits after approved/submitted/rejected branches', () {
-      final s = File(
-              '${d}user_events_list_page/user_events_list_page_widget.dart')
+      final s = File('${d}user_events_list_page/event_cards.dart')
           .readAsStringSync();
       final approved = s.indexOf("'approved'");
       final rejected = s.indexOf("'rejected'");
-      final chip = s.indexOf('!registrationOpen(');
+      final chip = s.indexOf('!eventRegistrationOpen(');
       expect(approved, greaterThan(0));
       expect(rejected, greaterThan(approved));
       expect(chip, greaterThan(rejected));

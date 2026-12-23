@@ -57,6 +57,11 @@ metadata:
 - Animate replays only when its element is new (didUpdateWidget replays only on controller/duration/target change). Eager lists (shrinkWrap ListView in a SingleChildScrollView) never recycle -> no replay on scroll; lazy lists would replay.
 - Listener pointer-up still reaches a Listener removed mid-press (hit-test path recorded at down) -> FFButton `_pressed` can't get stuck (verified with a temp test).
 
+## Uploads (UP1, 2026-12-23)
+- `AppFileUpload` seams: `picker:` (`AppFilePicker` fake returning SelectedFile/null), `UploadTarget` fake with a Completer (inline progress observable), `debugAppUploadNetworkImageBuilder` (no CachedNetworkImage in tests; reset in tearDown). Styled messages are 5 s SnackBars: pump 6 s at test end. `DeviceFilePicker` itself is not unit-testable (plugins): review its arg mapping by reading.
+- Preset source pins in `app_file_upload_presets_test.dart` (squashed-source `_callArgs`); replace a spot's pin when it switches.
+
 ## Nested scroll (2026-12-22)
 - Verified with a replica: vertical `PageView` (pdfx `PdfView`) inside the AppPage `SingleChildScrollView`: a drag inside the PDF pages the PDF (outer stays), a drag elsewhere scrolls the page; at the PDF's last page the drag is NOT passed to the outer scroll (no chaining; same as the FF original).
 - Event info pages on AppPage (schedule, race results, regulations, streaming, track info) are pumpable with a null/blank id (no query built): `event_info_pages_restyle_qa_test.dart`.
+- Late-upload probes (2026-12-23): host State with `_showBlock` toggle = block disposed while form alive; `pumpWidget(SizedBox)` = whole form gone. `completer.completeError` exercises the `threw` path (no parent call). Remove during upload: tap is a no-op via block `_working`.

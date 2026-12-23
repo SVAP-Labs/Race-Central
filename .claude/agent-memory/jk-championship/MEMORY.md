@@ -104,3 +104,10 @@ Short, dated facts. No personal data. Correct or delete wrong entries.
 - 2W (RE): `twoWheelGearData` writes each field to its own column in Draft/Submit/Approvals; prefill reads the same columns. Old RE rows still
   hold swapped values (serial cols = standard text, gloves = shoes text), shown as-is in the form until re-saved.
 - 2026-12-22 Drivers see events only after entering the championship code (`race_championship.org_code`: `CTRJKT`, `JKTRF`) or when registered. Guest page shows all public events.
+- 2026-12-23 UP1 J2 quirk (corrected by main session, same day): `psPdfUrl` is preloaded from `attachmentLink` by page 0 (VEHICLE)
+  Next / Save & Next (W:2459, 2622), which EVERY category passes, one-make included — the earlier note "team page / one-make never
+  preloads" was wrong. Quirk that remains for all categories: Remove PDF on page 4, then Back to page 0 and Next again restores the
+  saved PDF.
+  J1 page-2 writes are gated on a non-empty URL (empty box can't wipe the profile).
+- 2026-12-23 UP1 J1/J2 now use `AppFileUpload` (uncommitted): paths/writes/gates unchanged. Component Remove ignores the page's
+  `_runBusy`, so J1 Remove during page-2 Save & Next can write '' to `app_users.idproof_imageurl` (reported; verify if fixed).

@@ -64,8 +64,16 @@ Recurring problems seen in reviews; check for them on every similar change.
 - Cached row future + `_refresh` after save: a failed re-read (`querySingleRow` -> []) makes `status` null -> form locked (`registrationFormLocked(null)` true) with no message, and no Save to retry (MECO 2026-12-05).
 - Known leftover (2026-11-29): JK vehicle forms keep `scrutinyOKValue ??= row!.passed!` (crash if passed NULL; kart form fixed).
 
+## URLs / file names
+- `Uri.pathSegments` are ALREADY decoded: a second `Uri.decodeComponent` throws `Invalid URL encoding` on a literal '%' (`%25` in the URL) -> build crash if done in build(). Seen in `appUploadFileName` (UP1 step 0, 2026-12-23; verified by probe).
+
+## Shared-component extraction ("no functional change")
+- Compare per spot: picker args (incl. defaults like isVideo/includeBlurHash), storageFolderPath (null = Firebase users/{uid}/uploads), format check, exception path (caught vs escaping), messages, lock, Remove-while-busy. Busy guards added by the component can change edge outcomes (J2 Remove during upload, 2026-12-23).
+
 ## Wrap-only / feedback passes (2026-12-09)
 - Prove "wrap-only": `git diff -w -U0 A B -- lib | grep '^-'` then filter out bare `)`/wrapped-widget openers and old SnackBar styling lines; anything left is a real change.
 - GlobalKey dupes: `grep -oE "AppShakeTarget\(\s*key: [_a-zA-Z.()]+"` per file | `uniq -d`; per-item keys (tyre lots) use an Expando keyed by the row object.
 - Check AppShakeTarget's direct child is never Expanded/Flexible/Positioned/Spacer (`grep -A2 "AppShakeTarget("`).
 - Reveal after `await showDialog` without mounted guard is OK: revealFirstProblem checks `ctx.mounted`, helpers read only model fields.
+- New UI actions that mutate a field (e.g. a Remove button) while a page save is awaiting: check whether the save handler re-reads that field after an `await` (JK page-2 Save & Next re-reads `psIdProofUrl` for app_users after the Firestore write). Guard with the page busy flag (`_model.isBusy`). Found by JK rep in UP1 step 3+4, 2026-12-23.
+- Late fixes landing mid-review often leave squashed-source pins stale (`app_file_upload_presets_test.dart` `_callArgs` pins): always rerun the full suite after the coordinator reports a change.

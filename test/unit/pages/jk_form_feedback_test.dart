@@ -187,7 +187,13 @@ void main() {
           .toList();
       expect(keys.length, 27);
       for (final k in keys) {
-        expect('AppShakeTarget(key: $k,'.allMatches(src).length, 1, reason: k);
+        // AppFileUpload(shakeKey:) wraps its block in the same AppShakeTarget
+        // (J1 ID proof, J2 insurance PDF since UP1, 2026-12-23).
+        expect(
+            'AppShakeTarget(key: $k,'.allMatches(src).length +
+                'shakeKey: $k,'.allMatches(src).length,
+            1,
+            reason: k);
       }
     });
   });

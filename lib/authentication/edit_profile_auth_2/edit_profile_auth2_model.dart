@@ -12,7 +12,6 @@ class EditProfileAuth2Model extends FlutterFlowModel<EditProfileAuth2Widget> {
   ///  State fields for stateful widgets in this component.
 
   final formKey = GlobalKey<FormState>();
-  bool isDataUploading_uploadData8edit = false;
   FFUploadedFile uploadedLocalFile_uploadData8edit =
       FFUploadedFile(bytes: Uint8List.fromList([]), originalFilename: '');
   String uploadedFileUrl_uploadData8edit = '';

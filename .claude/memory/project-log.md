@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-23 — UP1 shared upload component; profile photos switched (uncommitted)
+- Inventory `.claude/memory/up1-upload-inventory.md`: 6 live upload spots (P1/P2 profile, J1 JK ID proof, J2 JK insurance PDF, I1 IAME payment proof, S1 engine seal photo).
+- Built `lib/backend/app_upload.dart`, `lib/components/app_file_upload.dart`, `app_file_upload_presets.dart` (per-spot presets = today's exact rules; user: no functional / no Supabase changes). QA PASS with notes; double-decode crash in `appUploadFileName` fixed. Dead IAME `upload_document/` deleted.
+- P1 Edit Profile + P2 Create Profile switched (look only; Save/role/required check unchanged). QA PASS. Tests 1,199; analyze 41.
+- JK J1 ID proof + J2 insurance switched (jk OK; J1 Remove ignored while page busy, else '' could reach app_users.idproof_imageurl). IAME I1 payment proof switched (iame OK, QA PASS). Component: source sheet slim buttons; opt-in replace notice; a finished upload reaches the parent even if the block was disposed (PageView page closed on Back). Tests 1,275; analyze 41.
+- Approved for later switches: IAME one picture, replace warning (replace only, no storage delete), Remove until Submit on registration forms; JK ID proof Remove clears only the form.
+
 ## 2026-12-23 — Live Timing button hidden on View Details
 - User: no permission to show the timing site there. `kShowLiveTimingInEventDetails = false` in
   `event_info_helpers.dart`; `event_details_widget.dart` checks it. Race Day button unchanged (user asked to keep it).

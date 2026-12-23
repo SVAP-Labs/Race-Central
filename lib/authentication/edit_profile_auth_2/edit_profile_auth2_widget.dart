@@ -1,11 +1,12 @@
 import '/auth/firebase_auth/auth_util.dart';
 import '/authentication/profile_form_helpers.dart';
 import '/backend/backend.dart';
-import '/backend/firebase_storage/storage.dart';
 import '/backend/schema/enums/enums.dart';
 import '/backend/supabase/supabase.dart';
 import '/backend/user_setup.dart';
 import '/components/app_empty_state.dart';
+import '/components/app_file_upload.dart';
+import '/components/app_file_upload_presets.dart';
 import '/components/app_message.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
@@ -16,11 +17,8 @@ import '/flutter_flow/flutter_flow_widgets.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/flutter_flow/nav/role_guard.dart'
     show UserRoleSource, waitForUserLoaded;
-import '/flutter_flow/upload_data.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
-import '/flutter_flow/permissions_util.dart';
 import '/index.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -250,171 +248,21 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
             Align(
               alignment: AlignmentDirectional(0.0, -1.0),
               child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(0.0, 12.0, 0.0, 0.0),
-                child: Container(
-                  width: 100.0,
-                  height: 100.0,
-                  decoration: BoxDecoration(
-                    color: FlutterFlowTheme.of(context).accent2,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: FlutterFlowTheme.of(context).secondary,
-                      width: 2.0,
-                    ),
-                  ),
-                  child: Align(
-                    alignment: AlignmentDirectional(0.0, 0.0),
-                    child: Stack(
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.all(4.0),
-                          child: AuthUserStreamWidget(
-                            builder: (context) => ClipRRect(
-                              borderRadius: BorderRadius.circular(60.0),
-                              child: currentUserPhoto.isEmpty
-                                    // No photo: a person icon (was a stock photo from the web).
-                                    ? SizedBox(
-                                        width: 92.0,
-                                        height: 92.0,
-                                        child: Icon(
-                                          Icons.person_rounded,
-                                          size: 56.0,
-                                          color: FlutterFlowTheme.of(context).secondaryBackground,
-                                        ),
-                                      )
-                                    : CachedNetworkImage(
-                                    fadeInDuration: Duration(milliseconds: 200),
-                                    fadeOutDuration: Duration(milliseconds: 200),
-                                    imageUrl: getCORSProxyUrl(
-                                      currentUserPhoto,
-                                    ),
-                                    width: 300.0,
-                                    height: 200.0,
-                                    fit: BoxFit.cover,
-                                  ),
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.all(4.0),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(60.0),
-                            child: CachedNetworkImage(
-                              fadeInDuration: Duration(milliseconds: 200),
-                              fadeOutDuration: Duration(milliseconds: 200),
-                              imageUrl: getCORSProxyUrl(
-                                _model.uploadedFileUrl_uploadData8edit,
-                              ),
-                              width: 300.0,
-                              height: 200.0,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Align(
-              alignment: AlignmentDirectional(0.0, -1.0),
-              child: Padding(
                 padding: EdgeInsetsDirectional.fromSTEB(0.0, 12.0, 0.0, 32.0),
-                child: FFButtonWidget(
-                  onPressed: () async {
-                    if (isiOS) {
-                      await requestPermission(photoLibraryPermission);
-                    }
-                    final selectedMedia = await selectMedia(
-                      mediaSource: MediaSource.photoGallery,
-                      multiImage: false,
-                    );
-                    if (selectedMedia != null &&
-                        selectedMedia.every((m) =>
-                            validateFileFormat(m.storagePath, context))) {
-                      safeSetState(
-                          () => _model.isDataUploading_uploadData8edit = true);
-                      var selectedUploadedFiles = <FFUploadedFile>[];
-
-                      var downloadUrls = <String>[];
-                      try {
-                        showUploadMessage(
-                          context,
-                          'Uploading file...',
-                          showLoading: true,
-                        );
-                        selectedUploadedFiles = selectedMedia
-                            .map((m) => FFUploadedFile(
-                                  name: m.storagePath.split('/').last,
-                                  bytes: m.bytes,
-                                  height: m.dimensions?.height,
-                                  width: m.dimensions?.width,
-                                  blurHash: m.blurHash,
-                                  originalFilename: m.originalFilename,
-                                ))
-                            .toList();
-
-                        downloadUrls = (await Future.wait(
-                          selectedMedia.map(
-                            (m) async =>
-                                await uploadData(m.storagePath, m.bytes),
-                          ),
-                        ))
-                            .where((u) => u != null)
-                            .map((u) => u!)
-                            .toList();
-                      } finally {
-                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                        _model.isDataUploading_uploadData8edit = false;
-                      }
-                      if (selectedUploadedFiles.length ==
-                              selectedMedia.length &&
-                          downloadUrls.length == selectedMedia.length) {
-                        safeSetState(() {
-                          _model.uploadedLocalFile_uploadData8edit =
-                              selectedUploadedFiles.first;
-                          _model.uploadedFileUrl_uploadData8edit =
-                              downloadUrls.first;
-                        });
-                        showUploadMessage(context, 'Success!');
-                      } else {
-                        safeSetState(() {});
-                        showUploadMessage(context, 'Failed to upload data');
-                        return;
-                      }
-                    }
-                  },
-                  text: 'Choose Photo',
-                  options: FFButtonOptions(
-                    width: 130.0,
-                    height: 40.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
-                    iconPadding:
-                        EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
-                    color: FlutterFlowTheme.of(context).primaryBackground,
-                    textStyle: FlutterFlowTheme.of(context).bodyMedium.override(
-                          font: GoogleFonts.inter(
-                            fontWeight: FlutterFlowTheme.of(context)
-                                .bodyMedium
-                                .fontWeight,
-                            fontStyle: FlutterFlowTheme.of(context)
-                                .bodyMedium
-                                .fontStyle,
-                          ),
-                          letterSpacing: 0.0,
-                          fontWeight: FlutterFlowTheme.of(context)
-                              .bodyMedium
-                              .fontWeight,
-                          fontStyle:
-                              FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                        ),
-                    elevation: 1.0,
-                    borderSide: BorderSide(
-                      color: FlutterFlowTheme.of(context).alternate,
-                      width: 1.0,
-                    ),
-                    borderRadius: BorderRadius.circular(8.0),
+                // UP1: shared upload block; pick/upload rules in the preset.
+                child: AuthUserStreamWidget(
+                  builder: (context) => AppFileUpload(
+                    spec: kCreateProfilePhotoUpload,
+                    // New upload, else the stored photo (same rule as Save).
+                    url: _model.uploadedFileUrl_uploadData8edit != ''
+                        ? _model.uploadedFileUrl_uploadData8edit
+                        : currentUserPhoto,
+                    onUploaded: (url, file) {
+                      safeSetState(() {
+                        _model.uploadedLocalFile_uploadData8edit = file;
+                        _model.uploadedFileUrl_uploadData8edit = url;
+                      });
+                    },
                   ),
                 ),
               ),

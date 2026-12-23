@@ -1,3 +1,5 @@
+import '/components/app_file_upload.dart';
+import '/components/app_file_upload_presets.dart';
 import '/components/step_progress_header.dart';
 import '/components/app_message.dart';
 import '/components/status_chip.dart';
@@ -16,7 +18,6 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/flutter_flow/form_field_controller.dart';
-import '/flutter_flow/upload_data.dart';
 import '/index.dart';
 import 'package:styled_divider/styled_divider.dart';
 import 'package:easy_debounce/easy_debounce.dart';
@@ -9337,252 +9338,40 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                             )),
                                                           ),
                                                         ),
+                                                        // Payment screenshot (UP1 I1): shared upload block with the same picker (gallery,
+                                                        // quality 53), storage path (iame_bucket, iame_bucket/entry_documents), texts and
+                                                        // upload-on-pick as before; the URL stays on the form until Save/Submit. ONE
+                                                        // picture: the new upload, else the saved link (none after Remove). Select and
+                                                        // Remove are hidden while the entry is locked (IA1). Remove clears the form only:
+                                                        // the file stays in storage and Save/Submit still fall back to the saved link.
                                                         AppShakeTarget(key: _model.paymentProofShakeKey, child: Container(
-                                                          width:
-                                                              MediaQuery.sizeOf(
-                                                                          context)
-                                                                      .width *
-                                                                  1.0,
-                                                          decoration:
-                                                              BoxDecoration(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .secondaryBackground,
+                                                          width: MediaQuery.sizeOf(context).width * 1.0,
+                                                          decoration: BoxDecoration(
+                                                            color: FlutterFlowTheme.of(context).secondaryBackground,
                                                           ),
-                                                          child: Column(
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .max,
-                                                            children: [
-                                                              if (valueOrDefault<
-                                                                  bool>(
-                                                                iameRegistrationEventRegistrationsRow
-                                                                            ?.attachmentLink !=
-                                                                        null &&
-                                                                    iameRegistrationEventRegistrationsRow
-                                                                            ?.attachmentLink !=
-                                                                        '',
-                                                                false,
-                                                              ))
-                                                                Text(
-                                                                  'Uploaded Transcation Image',
-                                                                  style: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .override(
-                                                                        font: GoogleFonts
-                                                                            .inter(
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .bodyMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .bodyMedium
-                                                                              .fontStyle,
-                                                                        ),
-                                                                        letterSpacing:
-                                                                            0.0,
-                                                                        fontWeight: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontWeight,
-                                                                        fontStyle: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .fontStyle,
-                                                                      ),
-                                                                ),
-                                                              if (valueOrDefault<
-                                                                  bool>(
-                                                                iameRegistrationEventRegistrationsRow
-                                                                            ?.attachmentLink !=
-                                                                        null &&
-                                                                    iameRegistrationEventRegistrationsRow
-                                                                            ?.attachmentLink !=
-                                                                        '',
-                                                                false,
-                                                              ))
-                                                                ClipRRect(
-                                                                  borderRadius:
-                                                                      BorderRadius
-                                                                          .circular(
-                                                                              8.0),
-                                                                  child: Image
-                                                                      .network(
-                                                                    getCORSProxyUrl(
-                                                                      iameRegistrationEventRegistrationsRow!
-                                                                          .attachmentLink!,
-                                                                    ),
-                                                                    width:
-                                                                        200.0,
-                                                                    height:
-                                                                        200.0,
-                                                                    fit: BoxFit
-                                                                        .cover,
-                                                                  ),
-                                                                ),
-                                                              if (!locked)
-                                                                Padding(
-                                                                  padding: EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          10.0,
-                                                                          0.0,
-                                                                          0.0,
-                                                                          0.0),
-                                                                  child: Row(
-                                                                    mainAxisSize:
-                                                                        MainAxisSize
-                                                                            .max,
-                                                                    mainAxisAlignment:
-                                                                        (FFMainAxisAlignment.spaceBetween)
-                                                                            .flutterValue,
-                                                                    children: [
-                                                                      Text(
-                                                                        'Upload the Transcation ',
-                                                                        style: FlutterFlowTheme.of(context)
-                                                                            .bodyMedium
-                                                                            .override(
-                                                                              font: GoogleFonts.inter(
-                                                                                fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                                fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                              ),
-                                                                              letterSpacing: 0.0,
-                                                                              fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                              fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                            ),
-                                                                      ),
-                                                                      FFButtonWidget(
-                                                                        onPressed:
-                                                                            () async {
-                                                                          final selectedMedia =
-                                                                              await selectMedia(
-                                                                            storageFolderPath:
-                                                                                'iame_bucket/entry_documents',
-                                                                            imageQuality:
-                                                                                53,
-                                                                            mediaSource:
-                                                                                MediaSource.photoGallery,
-                                                                            multiImage:
-                                                                                false,
-                                                                          );
-                                                                          if (selectedMedia != null &&
-                                                                              selectedMedia.every((m) => validateFileFormat(m.storagePath, context))) {
-                                                                            safeSetState(() =>
-                                                                                _model.isDataUploading_uploadDataTrans = true);
-                                                                            var selectedUploadedFiles =
-                                                                                <FFUploadedFile>[];
-
-                                                                            var downloadUrls =
-                                                                                <String>[];
-                                                                            try {
-                                                                              showUploadMessage(
-                                                                                context,
-                                                                                'Uploading file...',
-                                                                                showLoading: true,
-                                                                              );
-                                                                              selectedUploadedFiles = selectedMedia
-                                                                                  .map((m) => FFUploadedFile(
-                                                                                        name: m.storagePath.split('/').last,
-                                                                                        bytes: m.bytes,
-                                                                                        height: m.dimensions?.height,
-                                                                                        width: m.dimensions?.width,
-                                                                                        blurHash: m.blurHash,
-                                                                                        originalFilename: m.originalFilename,
-                                                                                      ))
-                                                                                  .toList();
-
-                                                                              downloadUrls = await uploadSupabaseStorageFiles(
-                                                                                bucketName: 'iame_bucket',
-                                                                                selectedFiles: selectedMedia,
-                                                                              );
-                                                                            } finally {
-                                                                              ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                                                                              _model.isDataUploading_uploadDataTrans = false;
-                                                                            }
-                                                                            if (selectedUploadedFiles.length == selectedMedia.length &&
-                                                                                downloadUrls.length == selectedMedia.length) {
-                                                                              safeSetState(() {
-                                                                                _model.uploadedLocalFile_uploadDataTrans = selectedUploadedFiles.first;
-                                                                                _model.uploadedFileUrl_uploadDataTrans = downloadUrls.first;
-                                                                              });
-                                                                              showUploadMessage(context, 'Success!');
-                                                                            } else {
-                                                                              safeSetState(() {});
-                                                                              showUploadMessage(context, 'Failed to upload data');
-                                                                              return;
-                                                                            }
-                                                                          }
-                                                                        },
-                                                                        text:
-                                                                            'Select',
-                                                                        options:
-                                                                            FFButtonOptions(
-                                                                          height:
-                                                                              40.0,
-                                                                          padding: EdgeInsetsDirectional.fromSTEB(
-                                                                              16.0,
-                                                                              0.0,
-                                                                              16.0,
-                                                                              0.0),
-                                                                          iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                                                              0.0,
-                                                                              0.0,
-                                                                              0.0,
-                                                                              0.0),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).tertiary,
-                                                                          textStyle: FlutterFlowTheme.of(context)
-                                                                              .titleSmall
-                                                                              .override(
-                                                                                font: GoogleFonts.interTight(
-                                                                                  fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
-                                                                                  fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                                ),
-                                                                                color: Colors.white,
-                                                                                letterSpacing: 0.0,
-                                                                                fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
-                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                              ),
-                                                                          elevation:
-                                                                              0.0,
-                                                                          borderRadius:
-                                                                              BorderRadius.circular(8.0),
-                                                                        ),
-                                                                      ),
-                                                                    ],
-                                                                  ),
-                                                                ),
-                                                              if (valueOrDefault<
-                                                                  bool>(
-                                                                _model.uploadedFileUrl_uploadDataTrans !=
-                                                                    '',
-                                                                false,
-                                                              ))
-                                                                Padding(
-                                                                  padding: EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          0.0,
-                                                                          0.0,
-                                                                          0.0,
-                                                                          10.0),
-                                                                  child:
-                                                                      ClipRRect(
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            8.0),
-                                                                    child: Image
-                                                                        .network(
-                                                                      getCORSProxyUrl(
-                                                                        _model
-                                                                            .uploadedFileUrl_uploadDataTrans,
-                                                                      ),
-                                                                      width:
-                                                                          200.0,
-                                                                      height:
-                                                                          200.0,
-                                                                      fit: BoxFit
-                                                                          .cover,
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                            ],
+                                                          child: AppFileUpload(
+                                                            spec: kIamePaymentProofUpload,
+                                                            label: locked ? 'Uploaded Transcation Image' : 'Upload the Transcation',
+                                                            url: _model.paymentProofShownUrl(
+                                                                iameRegistrationEventRegistrationsRow?.attachmentLink),
+                                                            locked: locked,
+                                                            accentColor: FlutterFlowTheme.of(context).tertiary,
+                                                            onUploaded: (url, file) {
+                                                              // Only a successful upload replaces the screenshot; a cancelled
+                                                              // picker keeps the previous one (B5).
+                                                              safeSetState(() {
+                                                                _model.uploadedLocalFile_uploadDataTrans = file;
+                                                                _model.uploadedFileUrl_uploadDataTrans = url;
+                                                                _model.paymentProofRemoved = false;
+                                                              });
+                                                            },
+                                                            onRemove: () {
+                                                              // No busy guard needed: Save builds its write before its await and
+                                                              // Submit builds it after the modal confirm, so Remove cannot change
+                                                              // a write in progress.
+                                                              _model.removePaymentProof();
+                                                              safeSetState(() {});
+                                                            },
                                                           ),
                                                         )),
                                                       ].divide(SizedBox(
@@ -10070,9 +9859,10 @@ class _IameRegistrationWidgetState extends State<IameRegistrationWidget> {
                                                             if (_model
                                                                     .uploadedFileUrl_uploadDataTrans
                                                                     .isEmpty &&
-                                                                (iameRegistrationEventRegistrationsRow
-                                                                            ?.attachmentLink ??
-                                                                        '')
+                                                                _model
+                                                                    .paymentProofStoredLink(
+                                                                        iameRegistrationEventRegistrationsRow
+                                                                            ?.attachmentLink)
                                                                     .isEmpty) {
                                                               // Payment proof is mandatory (user 2026-11-29).
                                                               showAppMessage(

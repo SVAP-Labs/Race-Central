@@ -116,7 +116,7 @@ Light, purposeful, never heavier: no new deps, no assets, nothing loops after lo
 - Page transition: one default for all routes, set centrally via `ThemeData.pageTransitionsTheme`
   (`appPageTransitionsTheme` in `main.dart`): fade + 3% upward slide, 200 ms in / 120 ms out. iOS keeps the
   Cupertino slide (native swipe-back). Routes that pass their own `TransitionInfo` (login/create-account fade,
-  engine seal, karting sealing bottom-to-top, IAME upload_document inline fade) keep it.
+  engine seal, karting sealing bottom-to-top) keep it. (IAME `upload_document` deleted 2026-12-23, dead code.)
 - Buttons: `FFButtonWidget` scales to 0.97 while pressed (Listener, so `onPressed` is never delayed); loading
   spinner unchanged. The Listener + AnimatedScale wrapper is always present (scale stays 1.0 when disabled or
   reduced) so the tree shape never changes and web hover state survives enable/disable.
@@ -163,6 +163,24 @@ Light, purposeful, never heavier: no new deps, no assets, nothing loops after lo
 - `PastRacesLink` (Race Day AppBar action): icon+label (tertiary, 48dp) normally; icon-only IconButton with
   tooltip when width < 400 or text scale > ~1.18, so it never crowds the 26pt title.
 - Pages cap content at 720dp, 16 margin, 12 between cards.
+
+## File upload (AppFileUpload, UP1, 2026-12-23)
+- Every image/PDF upload uses `AppFileUpload(spec:, url:, localFile:, locked:, onUploaded:/onPicked:, onRemove:,
+  runAction:, shakeKey:, accentColor:)` (`lib/components/app_file_upload.dart`) with its spot preset from
+  `app_file_upload_presets.dart` (P1/P2 profile photo, J1/J2 JK, I1 IAME, S1 engine seal). Service:
+  `lib/backend/app_upload.dart`. Don't write a new picker/upload block on a screen.
+- Look: optional label (titleSmall w600) + helper (bodySmall `secondaryText`); preview = image thumb radius 12
+  (circle with `alternate` ring for the profile photo; tap = full-screen view) or PDF tile (`primaryBackground`,
+  `alternate` border, radius 12, `tertiary` PDF icon, file name, "View" in `tertiary` w600 → dialog radius 22,
+  optional inline viewer); empty = `primaryBackground` box with `tertiary` icon + "No file yet · Image file";
+  locked + empty = '-'. Uploading = 4 dp `primary` LinearProgressIndicator on `alternate` + bodySmall text.
+  Failure = inline `error` line + `showAppMessage`. Buttons 48 dp radius 12: Choose = white fill, 1.5 border
+  (`accentColor`, default `primary`), `primaryText` w600; Remove = white fill, `alternate` border, `error` text.
+- Source sheet `showAppMediaSourceSheet`: 20 top radius, 40x4 `alternate` handle, "Choose Source" (mobile only),
+  Gallery / Camera as slim 48 dp outline buttons side by side (white fill, `tertiary` border/icon/text w600,
+  radius 16; 2026-12-23 per "Sheets use slim buttons, not tiles"); web shows Gallery only.
+- `AppUploadSpec.replaceNotice` (opt-in, JK only): info `showAppMessage` when Choose is tapped over an existing file.
+- Messages: texts per spot kept from today, shown with `showAppMessage` (no bare SnackBars).
 
 ## Spacing, radii, components, screen patterns
 To be defined by `ui-designer` on its first design-system task (with user approval).

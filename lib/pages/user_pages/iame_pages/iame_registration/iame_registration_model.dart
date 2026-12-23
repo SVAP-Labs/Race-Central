@@ -510,6 +510,32 @@ class IameRegistrationModel extends FlutterFlowModel<IameRegistrationWidget> {
       FFUploadedFile(bytes: Uint8List.fromList([]), originalFilename: '');
   String uploadedFileUrl_uploadDataTrans = '';
 
+  /// Payment screenshot Remove (UP1 I1, user 2026-12-23): true after the
+  /// driver removed it on this form, until a new upload. Only the screen and
+  /// the Submit gate use it: Save/Submit still write the saved link when there
+  /// is no new upload, and the file stays in storage (replace only).
+  bool paymentProofRemoved = false;
+
+  /// Remove button of the payment screenshot: clears the new upload and hides
+  /// the saved one. Never touches storage or the database.
+  void removePaymentProof() {
+    uploadedFileUrl_uploadDataTrans = '';
+    uploadedLocalFile_uploadDataTrans =
+        FFUploadedFile(bytes: Uint8List.fromList([]), originalFilename: '');
+    paymentProofRemoved = true;
+  }
+
+  /// Saved link as the Submit gate sees it ('' after Remove).
+  String paymentProofStoredLink(String? storedLink) =>
+      paymentProofRemoved ? '' : (storedLink ?? '');
+
+  /// The ONE picture shown: the new upload, else the saved link (none after
+  /// Remove).
+  String paymentProofShownUrl(String? storedLink) =>
+      uploadedFileUrl_uploadDataTrans != ''
+          ? uploadedFileUrl_uploadDataTrans
+          : paymentProofStoredLink(storedLink);
+
   // State field(s) for Checkbox widget.
   bool? checkboxValue;
 

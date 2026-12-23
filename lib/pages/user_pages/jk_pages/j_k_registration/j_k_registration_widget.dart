@@ -1,26 +1,24 @@
+import '/components/app_file_upload.dart';
+import '/components/app_file_upload_presets.dart';
 import '/components/app_message.dart';
 import '/components/step_progress_header.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
-import '/backend/firebase_storage/storage.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/app_form_feedback.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
-import '/flutter_flow/flutter_flow_pdf_viewer.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/flutter_flow/form_field_controller.dart';
-import '/flutter_flow/upload_data.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/index.dart';
 import '/pages/user_pages/jk_pages/jk_form_helpers.dart';
 import '/pages/user_pages/jk_pages/jk_form_feedback.dart';
 import '/pages/user_pages/registration_form_helpers.dart';
 import 'package:styled_divider/styled_divider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -5155,163 +5153,33 @@ borderWidth: 1.0,
                                                               .fontStyle,
                                                     ),
                                               ),
-                                              if (!(_model.psIdProofUrl == ''))
-                                                ClipRRect(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          8.0),
-                                                  child: CachedNetworkImage(
-                                                    fadeInDuration: Duration(
-                                                        milliseconds: 0),
-                                                    fadeOutDuration: Duration(
-                                                        milliseconds: 0),
-                                                    imageUrl: getCORSProxyUrl(
-                                                      _model.psIdProofUrl!,
-                                                    ),
-                                                    height: 180.0,
-                                                    fit: BoxFit.contain,
-                                                  ),
-                                                ),
-                                              // Hidden while the form is locked (J6).
-                                              if (!locked)
-                                                AppShakeTarget(key: _idProofShakeKey, child: FFButtonWidget(
-                                                  onPressed: () => _runBusy(() async {
-                                                    final selectedMedia =
-                                                        await selectMediaWithSourceBottomSheet(
-                                                      context: context,
-                                                      imageQuality: 70,
-                                                      allowPhoto: true,
-                                                      includeDimensions: true,
-                                                    );
-                                                    if (selectedMedia != null &&
-                                                        selectedMedia.every((m) =>
-                                                            validateFileFormat(
-                                                                m.storagePath,
-                                                                context))) {
-                                                      safeSetState(() => _model
-                                                              .isDataUploading_idProofUpload =
-                                                          true);
-                                                      var selectedUploadedFiles =
-                                                          <FFUploadedFile>[];
-
-                                                      var downloadUrls =
-                                                          <String>[];
-                                                      try {
-                                                        showUploadMessage(
-                                                          context,
-                                                          'Uploading file...',
-                                                          showLoading: true,
-                                                        );
-                                                        selectedUploadedFiles =
-                                                            selectedMedia
-                                                                .map((m) =>
-                                                                    FFUploadedFile(
-                                                                      name: m
-                                                                          .storagePath
-                                                                          .split(
-                                                                              '/')
-                                                                          .last,
-                                                                      bytes: m
-                                                                          .bytes,
-                                                                      height: m
-                                                                          .dimensions
-                                                                          ?.height,
-                                                                      width: m
-                                                                          .dimensions
-                                                                          ?.width,
-                                                                      blurHash:
-                                                                          m.blurHash,
-                                                                      originalFilename:
-                                                                          m.originalFilename,
-                                                                    ))
-                                                                .toList();
-
-                                                        downloadUrls =
-                                                            (await Future.wait(
-                                                          selectedMedia.map(
-                                                            (m) async =>
-                                                                await uploadData(
-                                                                    m.storagePath,
-                                                                    m.bytes),
-                                                          ),
-                                                        ))
-                                                                .where((u) =>
-                                                                    u != null)
-                                                                .map((u) => u!)
-                                                                .toList();
-                                                      } catch (_) {
-                                                        // Reported as a failed upload below (J4).
-                                                        downloadUrls = <String>[];
-                                                      } finally {
-                                                        // Hides the 'Uploading file...' progress message.
-                                                        ScaffoldMessenger.of(
-                                                                context)
-                                                            .hideCurrentSnackBar();
-                                                        _model.isDataUploading_idProofUpload =
-                                                            false;
-                                                      }
-                                                      if (selectedUploadedFiles
-                                                                  .length ==
-                                                              selectedMedia
-                                                                  .length &&
-                                                          downloadUrls.length ==
-                                                              selectedMedia
-                                                                  .length) {
-                                                        // Only a successful upload replaces the ID proof;
-                                                        // a cancelled picker keeps the previous one (J8).
-                                                        safeSetState(() {
-                                                          _model.uploadedLocalFile_idProofUpload =
-                                                              selectedUploadedFiles
-                                                                  .first;
-                                                          _model.uploadedFileUrl_idProofUpload =
-                                                              downloadUrls
-                                                                  .first;
-                                                          _model.psIdProofUrl = _model
-                                                              .uploadedFileUrl_idProofUpload;
-                                                        });
-                                                        showAppMessage(
-                                                            context, 'ID proof uploaded.',
-                                                            type: AppMessageType.success);
-                                                      } else {
-                                                        safeSetState(() {});
-                                                        showAppMessage(context,
-                                                            'Upload failed. Please try again.');
-                                                        return;
-                                                      }
-                                                    }
-                                                  }),
-                                                  text:
-                                                      'Upload ID Proof (Only Image)',
-                                                  icon: Icon(
-                                                    Icons.upload_file,
-                                                    size: 20.0,
-                                                  ),
-                                                  options: FFButtonOptions(
-                                                    height: 48.0,
-                                                    padding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(0.0, 0.0,
-                                                                0.0, 0.0),
-                                                    iconPadding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(0.0, 0.0,
-                                                                0.0, 0.0),
-                                                    iconColor: FlutterFlowTheme.of(context).primaryText,
-color: FlutterFlowTheme.of(context).secondaryBackground,
-textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-color: FlutterFlowTheme.of(context).primaryText,
-letterSpacing: 0.0,
-),
-elevation: 0.0,
-borderSide: BorderSide(
-color: kJkTitleMustard,
-width: 1.5,
-),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            8.0),
-                                                  ),
-                                                )),
+                                              // Shared upload block (UP1): same picker, Firebase path, messages and
+                                              // busy guard as before. Choose/Remove hidden while locked (J6); Remove
+                                              // clears this form only (no profile or storage change).
+                                              AppFileUpload(
+                                                spec: kJkIdProofUpload,
+                                                url: _model.psIdProofUrl,
+                                                locked: locked,
+                                                accentColor: kJkTitleMustard,
+                                                shakeKey: _idProofShakeKey,
+                                                runAction: _runBusy,
+                                                onUploaded: (url, file) {
+                                                  // Only a successful upload replaces the ID proof; a
+                                                  // cancelled picker keeps the previous one (J8).
+                                                  safeSetState(() {
+                                                    _model.uploadedLocalFile_idProofUpload = file;
+                                                    _model.uploadedFileUrl_idProofUpload = url;
+                                                    _model.psIdProofUrl = _model.uploadedFileUrl_idProofUpload;
+                                                  });
+                                                },
+                                                onRemove: () {
+                                                  // Not while Save & Next runs: it reads psIdProofUrl again after
+                                                  // an await, so '' could reach app_users.idproof_imageurl.
+                                                  if (_model.isBusy) return;
+                                                  _model.psIdProofUrl = '';
+                                                  safeSetState(() {});
+                                                },
+                                              ),
                                             ].divide(SizedBox(height: 8.0)),
                                           ),
                                           Column(
@@ -11533,170 +11401,30 @@ borderWidth: 1.0,
                                                         .fontStyle,
                                               ),
                                         ),
-                                        // Hidden while the form is locked (J6).
-                                        if (!locked)
-                                          AppShakeTarget(key: _insurancePdfShakeKey, child: FFButtonWidget(
-                                            onPressed: () => _runBusy(() async {
-                                              final selectedFiles =
-                                                  await selectFiles(
-                                                storageFolderPath:
-                                                    '05_insurance_pdfs',
-                                                allowedExtensions: ['pdf'],
-                                                multiFile: false,
-                                              );
-                                              if (selectedFiles != null) {
-                                                safeSetState(() => _model
-                                                        .isDataUploading_pdfUpload =
-                                                    true);
-                                                var selectedUploadedFiles =
-                                                    <FFUploadedFile>[];
-
-                                                var downloadUrls = <String>[];
-                                                try {
-                                                  showUploadMessage(
-                                                    context,
-                                                    'Uploading file...',
-                                                    showLoading: true,
-                                                  );
-                                                  selectedUploadedFiles =
-                                                      selectedFiles
-                                                          .map((m) =>
-                                                              FFUploadedFile(
-                                                                name: m
-                                                                    .storagePath
-                                                                    .split('/')
-                                                                    .last,
-                                                                bytes: m.bytes,
-                                                                originalFilename:
-                                                                    m.originalFilename,
-                                                              ))
-                                                          .toList();
-
-                                                  downloadUrls =
-                                                      await uploadSupabaseStorageFiles(
-                                                    bucketName: 'jk_bucket',
-                                                    selectedFiles:
-                                                        selectedFiles,
-                                                  );
-                                                } catch (_) {
-                                                  // Reported as a failed upload below (J4).
-                                                  downloadUrls = <String>[];
-                                                } finally {
-                                                  // Hides the 'Uploading file...' progress message.
-                                                  ScaffoldMessenger.of(context)
-                                                      .hideCurrentSnackBar();
-                                                  _model.isDataUploading_pdfUpload =
-                                                      false;
-                                                }
-                                                if (selectedUploadedFiles
-                                                            .length ==
-                                                        selectedFiles.length &&
-                                                    downloadUrls.length ==
-                                                        selectedFiles.length) {
-                                                  // Only a successful upload replaces the PDF; a
-                                                  // cancelled picker keeps the previous one (J8).
-                                                  safeSetState(() {
-                                                    _model.uploadedLocalFile_pdfUpload =
-                                                        selectedUploadedFiles
-                                                            .first;
-                                                    _model.uploadedFileUrl_pdfUpload =
-                                                        downloadUrls.first;
-                                                    _model.psPdfUrl = _model
-                                                        .uploadedFileUrl_pdfUpload;
-                                                  });
-                                                  showAppMessage(
-                                                    context,
-                                                    'Insurance PDF uploaded.',
-                                                    type: AppMessageType.success,
-                                                  );
-                                                } else {
-                                                  safeSetState(() {});
-                                                  showAppMessage(
-                                                    context,
-                                                    'Upload failed. Please try again.',
-                                                  );
-                                                  return;
-                                                }
-                                              }
-                                            }),
-                                            text: 'Choose PDF',
-                                            icon: Icon(
-                                              Icons.upload_file,
-                                              size: 20.0,
-                                            ),
-                                            options: FFButtonOptions(
-                                              height: 48.0,
-                                              padding: EdgeInsetsDirectional
-                                                  .fromSTEB(0.0, 0.0, 0.0, 0.0),
-                                              iconPadding: EdgeInsetsDirectional
-                                                  .fromSTEB(0.0, 0.0, 0.0, 0.0),
-                                              iconColor: FlutterFlowTheme.of(context).primaryText,
-color: FlutterFlowTheme.of(context).secondaryBackground,
-textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-color: FlutterFlowTheme.of(context).primaryText,
-letterSpacing: 0.0,
-),
-elevation: 0.0,
-borderSide: BorderSide(
-color: kJkTitleMustard,
-width: 1.5,
-),
-                                              borderRadius:
-                                                  BorderRadius.circular(8.0),
-                                            ),
-                                          )),
-                                        // '' (removed / never set) and 'NA' both mean no PDF (C6).
-                                        if (_hasPdf)
-                                          FlutterFlowPdfViewer(
-                                            networkPath: _model.psPdfUrl!,
-                                            width: MediaQuery.sizeOf(context)
-                                                    .width *
-                                                1.0,
-                                            height: 320.0,
-                                            horizontalScroll: false,
-                                          ),
-                                        if (!locked)
-                                          Container(
-                                            decoration: BoxDecoration(),
-                                            child: Visibility(
-                                              visible: _hasPdf,
-                                              child: FFButtonWidget(
-                                                onPressed: () async {
-                                                  _model.psPdfUrl = '';
-                                                  safeSetState(() {});
-                                                },
-                                                text: 'Remove PDF',
-                                                icon: Icon(
-                                                  Icons.delete,
-                                                  size: 20.0,
-                                                ),
-                                                options: FFButtonOptions(
-                                                  height: 48.0,
-                                                  padding: EdgeInsetsDirectional
-                                                      .fromSTEB(
-                                                          0.0, 0.0, 0.0, 0.0),
-                                                  iconPadding:
-                                                      EdgeInsetsDirectional
-                                                          .fromSTEB(0.0, 0.0,
-                                                              0.0, 0.0),
-                                                  iconColor: FlutterFlowTheme.of(context).primaryText,
-color: FlutterFlowTheme.of(context).secondaryBackground,
-textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-color: FlutterFlowTheme.of(context).primaryText,
-letterSpacing: 0.0,
-),
-elevation: 0.0,
-borderSide: BorderSide(
-color: kJkTitleMustard,
-width: 1.5,
-),
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          8.0),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
+                                        // Shared upload block (UP1): same picker, jk_bucket/05_insurance_pdfs,
+                                        // messages and busy guard as before. '' and 'NA' mean no PDF (C6).
+                                        // Choose/Remove hidden while locked (J6); Remove clears the screen only.
+                                        AppFileUpload(
+                                          spec: kJkInsurancePdfUpload,
+                                          url: _model.psPdfUrl,
+                                          locked: locked,
+                                          accentColor: kJkTitleMustard,
+                                          shakeKey: _insurancePdfShakeKey,
+                                          runAction: _runBusy,
+                                          onUploaded: (url, file) {
+                                            // Only a successful upload replaces the PDF; a
+                                            // cancelled picker keeps the previous one (J8).
+                                            safeSetState(() {
+                                              _model.uploadedLocalFile_pdfUpload = file;
+                                              _model.uploadedFileUrl_pdfUpload = url;
+                                              _model.psPdfUrl = _model.uploadedFileUrl_pdfUpload;
+                                            });
+                                          },
+                                          onRemove: () {
+                                            _model.psPdfUrl = '';
+                                            safeSetState(() {});
+                                          },
+                                        ),
                                       ].divide(SizedBox(height: 8.0)),
                                     ),
                                   ),

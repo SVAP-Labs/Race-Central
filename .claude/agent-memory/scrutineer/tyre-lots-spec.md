@@ -1,7 +1,7 @@
-# TA1 tyre lots on the scrutineer side - SPEC (2026-12-06, draft for user sign-off)
+# TA1 tyre lots on the scrutineer side - SPEC (2026-12-06, built; section 9 = current status)
 Sources: decisions.md TA1 (user answers 2026-12-06), organiser bundle `.claude/reference/organiser_tyre_lots_bundle.md`
 (store L187-512, widget `_tryAdd` L675, camera L760-, lookup L1285-, assign picker L2630-), live DB read-only.
-No app code written. Keep logic, drop Riverpod: one plain `ChangeNotifier`/repository + pure helpers (testable).
+Built 2026-12-06 (section 9). Keep logic, drop Riverpod: one plain `ChangeNotifier`/repository + pure helpers (testable).
 
 ## 1. Entry point
 - Landing card (`scruitneer_landing_widget.dart` ~L400-560) has "Weighment" and "Scrutiny Check" buttons per event.
@@ -9,7 +9,7 @@ No app code written. Keep logic, drop Riverpod: one plain `ChangeNotifier`/repos
   Karting / Karting_IAME / Racing / Rally) is in ONE constant `kTyreLotEventTypes = {'Karting','Karting_IAME'}`.
 - Opens ONE new route `TyreLotsPage(eventID)`, `allowedRoles: [Scruitneer]` (update nav_route_table_test). Page has 4 tabs:
   Register | Assign | Check | Lots (list+search). Sealing/hub untouched. Phone width OK (unlike sealing): scanning is phone-first.
-- Dependency `mobile_scanner: 7.5.0` (exact pin) NOT yet in pubspec: release-platform checked it 2026-12-06 = GO (web + apk build OK, +~10 MB universal APK, iOS min 12 vs our 15, web loads zxing from unpkg.com, needs https); add it when building; CAMERA permission + iOS usage text already exist
+- Dependency `mobile_scanner: 7.5.0` (exact pin) added to pubspec (built, section 9): release-platform checked it 2026-12-06 = GO (web + apk build OK, +~10 MB universal APK, iOS min 12 vs our 15, web loads zxing from unpkg.com, needs https); add it when building; CAMERA permission + iOS usage text already exist
   (iOS text mentions photos only: reword to include barcode scanning, user approval, Mac-only check).
 
 ## 2. Register lots (port of `TyreLotsStore.createLot`)

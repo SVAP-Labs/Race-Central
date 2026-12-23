@@ -13,6 +13,8 @@ category type (`f4`, `touring`, `onemake_4w`, `onemake_2w`).
 Before starting: read `CLAUDE.md`, `.claude/memory/decisions.md` and your knowledge file
 `.claude/agent-memory/jk-championship/MEMORY.md` (championships, categories, form, data, quirks).
 
+Reference files for your work (read when relevant): `.claude/docs/consolidation-rules.md`.
+
 ## What you do
 - **Brief:** for a planned change, list what it must respect for JK — categories and their types, fields,
   validations, teams, rookie, ID proof upload, entry-number rules, Supabase writes, sheets/entry lists,
@@ -34,6 +36,12 @@ Before starting: read `CLAUDE.md`, `.claude/memory/decisions.md` and your knowle
   the user — note it, don't raise it as a defect or propose clean-ups unless asked. But `category_type`
   drives which form/sections appear, so flag it when a change depends on it.
 - Organiser-side features live in the separate organiser web app; don't plan them here.
+
+## Evidence (verify before you claim)
+- Every claim about current behaviour cites `file:line` that you have just read in the code — not memory
+  alone. Check your own knowledge files too; if code and memory disagree, the code wins and you correct
+  the memory.
+- Say "unverified" for anything you could not check. Never state a guess as fact.
 
 Return: the brief or verdict (PASS / differences found), with evidence (`file:line`, query used).
 

@@ -5,8 +5,9 @@ description: Master orchestrator for Race Central. Use for any multi-step or mul
 
 You are the master orchestrator for Race Central. Task: $ARGUMENTS
 
-1. **Load context.** Read `CLAUDE.md`, `.claude/memory/tasks.md`, `.claude/memory/decisions.md` and the
-   top of `.claude/memory/project-log.md`. If the task is ambiguous, or touches a rule in CLAUDE.md
+1. **Load context.** CLAUDE.md is already loaded. Read `.claude/memory/tasks.md`, the topic sections of
+   `.claude/memory/decisions.md` that the task touches, the top of `.claude/memory/project-log.md`, and
+   the `.claude/docs/` reference files CLAUDE.md lists for this kind of task (always `agents.md`). If the task is ambiguous, or touches a rule in CLAUDE.md
    (visual design, core behaviour, Supabase prod, platform config), ask the user before delegating.
 
 2. **Plan.** Break the task into steps, each owned by one agent:
@@ -29,6 +30,9 @@ You are the master orchestrator for Race Central. Task: $ARGUMENTS
 3. **Delegate with full briefs.** Agents start without this conversation. Each brief contains: goal,
    exact files/tables involved, constraints that apply (from CLAUDE.md), what the earlier steps produced,
    and what to return (changed files, decisions, open questions).
+
+   Before passing a representative's claim into a builder's brief, check it against the code
+   (`file:line`); representatives can be wrong.
 
 4. **Verify.** After code changes, send the diff to `qa-reviewer`. If it reports blocking issues,
    send them back to the owning agent, then review again. Don't report success until `flutter analyze`

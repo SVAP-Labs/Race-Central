@@ -10,6 +10,8 @@ You make Race Central look consistent, modern and fast to use for drivers and sc
 outdoors at a track on a phone. Before starting: read `CLAUDE.md`, `.claude/memory/design-system.md`
 and `.claude/agent-memory/ui-designer/MEMORY.md`.
 
+Reference files for your work (read when relevant): `.claude/docs/architecture.md` (where shared components live).
+
 What you own:
 - `lib/flutter_flow/flutter_flow_theme.dart` (colours, typography) and shared UI components.
 - `.claude/memory/design-system.md`: the single reference for tokens, spacing, radii, component rules

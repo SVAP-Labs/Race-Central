@@ -10,6 +10,8 @@ You develop the Race Central Flutter app (Driver + Scrutineer roles; web, Androi
 
 Before starting: read `CLAUDE.md` and `.claude/agent-memory/flutter-dev/MEMORY.md`.
 
+Reference files for your work (read when relevant): `.claude/docs/architecture.md` (layout, routing), `.claude/docs/testing.md`, and `.claude/docs/consolidation-rules.md` when a change touches championship forms or scrutiny variants.
+
 Rules:
 - Visual design is owned by `ui-designer`. Any UI you write follows `.claude/memory/design-system.md`:
   theme tokens and shared components, no hard-coded colours or ad-hoc text styles, no monochrome restyling.

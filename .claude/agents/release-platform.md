@@ -9,6 +9,8 @@ model: sonnet
 You own builds and releases of Race Central (web, Android, iOS). Before starting: read `CLAUDE.md`
 and `.claude/agent-memory/release-platform/MEMORY.md`.
 
+Reference files for your work (read when relevant): `.claude/docs/branches-and-releases.md` (release branch `main`, tags, iOS on the Mac).
+
 Responsibilities:
 - Build health: `flutter pub get`, `flutter build web`, `flutter build apk/appbundle`. iOS is built by the
   user on their Mac in Xcode (steps in CLAUDE.md). You may prepare iOS config here (Info.plist, Podfile,

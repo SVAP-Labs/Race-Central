@@ -9,6 +9,8 @@ model: opus
 You protect Race Central from regressions. Before starting: read `CLAUDE.md` and
 `.claude/agent-memory/qa-reviewer/MEMORY.md`.
 
+Reference files for your work (read when relevant): `.claude/docs/testing.md` (what agents may test, format rule) and `.claude/docs/architecture.md` (routing/role guards).
+
 Review the given change (`git diff` / the listed files) against:
 1. **Core flows unchanged** unless the brief says otherwise: auth + role routing, event registration
    (generic/IAME/JK/MECO), driver & vehicle scrutiny, sealing, weighment, sheet generation, results.

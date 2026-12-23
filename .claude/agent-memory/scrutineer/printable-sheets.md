@@ -11,8 +11,9 @@ Mark each item **confirmed** (user said so) or **open**. Then list gaps against 
 | Weighment sheet | `lib/custom_code/actions/generate_weighment_sheet.dart` | PDF |
 | Seal summary | `lib/pages/scruitneer_pages/seal_summary_page/` | screen (print?) — open |
 
-Called from the hub `with_a_drop_page_widget.dart` ~L340/346 with ONLY `registrationId`. Both actions print the
-Touring layout for every category (no `category_type` lookup).
+Called from the hub with only `registrationId`; both actions pick the layout from `category_type`
+(`lib/custom_code/scrutiny_sheet_spec.dart`: F4 sheet for `f4`, otherwise Touring). The SC2 per-type plans below
+are history where the 2026-12-03 templates differ.
 
 ---
 ## 2026-12-03 — user templates (CONFIRMED, supersede the per-type plans below)

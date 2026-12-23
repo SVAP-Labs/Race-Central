@@ -101,8 +101,14 @@ role happens in `lib/pages/landing_splash_screen/landing_splash_screen_widget.da
 - Light theme only — no dark mode (user decision 2026-11-27).
 
 ## Branches & FlutterFlow exports
-- `migration_to_flutter` — **the working branch**; all Claude Code development happens here.
+- `main` — **release branch** (GitHub default, created 2026-12-23 from f19fcc5): only what goes to the
+  stores/web. Every store build (Play, App Store, web) is made from `main`; tag each build
+  (e.g. `android-1.0.4-14`). Work reaches `main` by merging a tested point of `migration_to_flutter`;
+  cherry-pick only single fixes (then bring the fix back to `migration_to_flutter`).
+- `migration_to_flutter` — **the working branch**; all Claude Code development happens here (bigger
+  features may use side branches off it, e.g. `ios-push-ready`).
 - `flutterflow` — FlutterFlow export branch (user exports here occasionally). Being retired; never develop on it.
+  No longer the GitHub default branch (2026-12-23).
 - The user reviews and commits changes themselves — don't commit unless asked.
 - The user may ask to bring specific commits from `flutterflow` into the working branch. Cherry-pick only
   the commits named, resolve conflicts in favour of hand-written work unless told otherwise, and report

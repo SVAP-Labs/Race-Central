@@ -248,7 +248,8 @@ class EventDetailsContent extends StatelessWidget {
                           RegulationsPageWidget.routeName,
                           {'championshipId': event.eventChampionship}),
                     ),
-                    if ((event.eventLiveTimingLink ?? '').isNotEmpty)
+                    if (kShowLiveTimingInEventDetails &&
+                        (event.eventLiveTimingLink ?? '').isNotEmpty)
                       _LinkButton(
                         icon: Icons.timer_sharp,
                         label: 'Live Timing',

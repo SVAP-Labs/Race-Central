@@ -2,6 +2,8 @@
 // each button passes on, and the layouts on small phones, large text and web.
 // No Supabase/Firebase: rows are built from maps.
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -20,6 +22,7 @@ import 'package:race_central/pages/user_pages/driver_home_page/event_code_card.d
 import 'package:race_central/pages/user_pages/event_actions.dart';
 import 'package:race_central/pages/user_pages/event_details/event_details_widget.dart';
 import 'package:race_central/pages/user_pages/event_display.dart';
+import 'package:race_central/pages/user_pages/function_pages/event_info_helpers.dart';
 import 'package:race_central/pages/user_pages/event_registration_guard.dart';
 import 'package:race_central/pages/user_pages/user_events_list_page/event_cards.dart';
 import 'package:race_central/pages/user_pages/user_events_list_page/user_events_list_page_widget.dart';
@@ -446,7 +449,7 @@ void main() {
           {'championshipId': 'c1'}
         ),
         'Live Stream': (StreamingPageWidget.routeName, {'eventID': 'e1'}),
-        'Live Timing': (LiveTimingViewWidget.routeName, {'eventID': 'e1'}),
+        // Live Timing hidden on View Details (user 2026-12-23), see below.
       };
       Map<String, String>? got;
       final router = GoRouter(routes: [
@@ -479,6 +482,23 @@ void main() {
         router.pop();
         await tester.pumpAndSettle();
       }
+    });
+
+    testWidgets(
+        'Live Timing hidden on View Details even with a link (user 2026-12-23)',
+        (tester) async {
+      expect(kShowLiveTimingInEventDetails, isFalse);
+      await _pump(tester, EventDetailsContent(event: event()));
+      expect(find.text('Live Timing'), findsNothing);
+      expect(find.byType(ElevatedButton), findsNWidgets(5));
+    });
+
+    test('Race Day keeps its Live Timing button (user 2026-12-23)', () {
+      final src = File(
+              'lib/pages/user_pages/user_home_page/user_home_page_widget.dart')
+          .readAsStringSync();
+      expect(src, contains('LiveTimingViewWidget.routeName'));
+      expect(src, isNot(contains('kShowLiveTimingInEventDetails')));
     });
 
     testWidgets('no live timing link: no button; missing texts show -',

@@ -2,6 +2,57 @@
 
 Newest first. Each entry: date, what changed, why, files, follow-ups.
 
+## 2026-12-23 — Live Timing button hidden on View Details
+- User: no permission to show the timing site there. `kShowLiveTimingInEventDetails = false` in
+  `event_info_helpers.dart`; `event_details_widget.dart` checks it. Race Day button unchanged (user asked to keep it).
+- Tests: `driver_home_test.dart` (button gone with a link; Race Day still has it); 1,130 passing.
+
+## 2026-12-23 — Live Timing on the page template (U3)
+- `AppPage.fill(title, child)` added to `lib/components/app_page.dart`: header + child filling the remaining height, no scroll, no entrance fade, no width cap — for pages that hold a self-scrolling web view.
+- Live Timing (`livetiming/live_timing_view/live_timing_view_widget.dart`) rebuilt on it: web view in a rounded card (no ClipRRect over the platform view); message/loading/error/missing states via AppPage.message/loading. Query, guard, Retry and web view args unchanged.
+- Tests: 2 in `app_page_test.dart`, 10 QA in `live_timing_restyle_qa_test.dart`; 1,128 passing; analyze 41 (baseline).
+- QA notes (not blocking, pre-existing or cosmetic): web view reloads on resize/rotation (key includes size); no left/right SafeArea in landscape; extra bottom gap with keyboard open.
+- Deleted unused `schedule/race_card/` (FlutterFlow component from e0938d9, never referenced in lib/test or history).
+- Follow-up: user checks in app.
+
+## 2026-12-23 — Notice Board + Entry List on AppPage; screen-reader taps; stream preview (uncommitted)
+- Notice Board: navy header, event name as subtitle, notice cards (`_NoticeTile`, tokens instead of orange
+  `0xFFE57F15`); same `event_noticeboard` query, date format, PDF sheet. Entry List: event-name subtitle,
+  category info card, one card of entry rows (EntryCard restyled); same approved-only query and order; dead
+  `if (false)` dropdown removed. QA: Entry List PASS, Notice Board PASS after the fix below. +19 QA tests.
+- Fix: `Semantics(excludeSemantics: true)` hid the tap action from TalkBack/VoiceOver. Added `onTap` on
+  `AppBackButton` (every AppPage), notice tile, regulation tile, schedule missing-doc tile; test in `app_page_test`.
+- Live Streaming: user saw no YouTube preview. Removed the ClipRRect around the player and the entrance fade
+  (`AppPage(animateEntrance: false)`); the old page had neither. Waiting for the user to retest.
+- Mistake fixed: a `dart format lib test` run reformatted ~90 untouched files (format only) and broke their
+  source-pin tests; the user approved restoring 89 of them to HEAD. `lib/flutter_flow/permissions_util.dart`
+  still has a one-line format-only change (harmless). Only format the files you changed.
+- Checks: 1,116 tests pass; analyze 41 issues (0 in changed files).
+
+## 2026-12-23 — Schedule, Race Results, Regulations, Live Streaming on AppPage (uncommitted)
+- All four driver pages moved onto `lib/components/app_page.dart` (navy header + back, cards, styled loading /
+  empty / error). Same queries, filters, ordering, messages, PDF sheet, player settings, routes (QA pinned each
+  against HEAD).
+- Schedule: event name card; each published row a card with date badge + PDF (card width, 60% height).
+- Race Results: stacked full-width dropdowns, gold "View Results" button (same `_searchResults`), results card.
+  **Pending user approval:** only positions 1–3 are gold (`isPodiumPosition`); before, every row was gold.
+- Regulations: document cards open the same PDF sheet. Live Streaming: 16:9 player card; channel button `theme.error`.
+- Removed dead `if (false)` blocks (Schedule Share/Print, Stream LIVE badge). `schedule/race_card/` is unused (delete later).
+- Checks: QA PASS with notes; analyze 42 issues (was 44), changed files clean; 1,095 tests
+  (+23 `event_info_pages_restyle_qa_test`, +1 podium rule). Not yet seen on a device.
+
+## 2026-12-22 — Page template (reference UI) + Track Info redesign (uncommitted)
+- New `lib/components/app_page.dart`: `AppPage` (+ `.message` / `.loading`), `AppPageHeader` (navy, italic title,
+  optional banner), `AppBackButton`, `AppSectionHeading`, `AppCard`, `AppInfoCard`, `AppStatTile`, `AppStatGrid`;
+  720 max width, light status bar. User decision: every restyled page uses it (design-system.md "Page template").
+- Track Info (`trackdetails_widget.dart`) rebuilt on it: name/location card, track image below it (only when set,
+  uncropped), stat tiles (Total Length, Start Pole, Corners). Same query, id guard, retry, route; skeleton loading.
+  `track_info/track_stat/` deleted (only used here). Home/Events untouched.
+- Checks: QA PASS with notes; analyze 44 issues (was 45), changed files clean; 1,070 tests (+4 `app_page_test`,
+  +9 `track_info_qa_test`). Not yet seen on a device.
+- User 2026-12-22: title stays "Track Info"; track image is a photo but stays its own card below the name
+  (never the header banner); no image or broken link -> "No track image" card. 1,071 tests pass.
+
 ## 2026-12-22 — Register sheets in the new look + lighter text (uncommitted)
 - IAME, JK and MECO Register sheets use shared `lib/components/register_sheet.dart` (surface, field, dropdown,
   gold Register / outlined Cancel, 44 dp). Each keeps its own fields, checks and saving: the Register handlers

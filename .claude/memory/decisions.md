@@ -2,6 +2,7 @@
 
 Only things the user has confirmed. Newest first. Format: date — decision — why.
 
+- 2026-12-23 — Live Timing (user): hidden on View Details (event details) because there is no permission to show the timing providers' websites there; Race Day keeps its Live Timing button. Switch `kShowLiveTimingInEventDetails` (event_info_helpers.dart).
 - 2026-12-22 — Text must not be too bold (user): titles and buttons at most w600, other text w500 or lighter. Sheets use slim buttons, not tiles.
 - 2026-12-22 — Registration opening date (user): Register is hidden until `eventRegStartDate`. Same rule applied to unfinished entries.
 - 2026-12-22 — Event codes (user): use the existing `race_championship.org_code`, no Supabase change. Hiding events is only to satisfy organisers, not data protection. The guest ("Skip") page shows every public event without a code. Events page opens on Registered.
@@ -323,3 +324,6 @@ Only things the user has confirmed. Newest first. Format: date — decision — 
   scrolls to the first problem (user approved the scroll). Validation rules, messages, saved data and
   navigation unchanged; reduce-motion respected. Rolled out per group: driver scrutiny, vehicle scrutiny,
   sealing, registration (MECO, IAME, JK).
+- **2026-12-22 — Reference UI = shared page template.** `AppPage` (`lib/components/app_page.dart`), built from the approved driver Home/Events look, is the standard for every page restyled from now on (not a separate showcase screen). Track Info: new look + better layout allowed, same data.
+- **2026-12-22 — Track Info:** page title stays "Track Info"; the track photo is a separate card below the name/location card, never mixed into the header/banner; missing or broken photo shows a "No track image" card.
+- **2026-12-23 — Race Results podium:** only finishing positions 1–3 get the gold badge/tint (`isPodiumPosition`); other rows neutral (was every row gold).

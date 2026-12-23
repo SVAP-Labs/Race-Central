@@ -43,6 +43,9 @@ Recurring problems seen in reviews; check for them on every similar change.
 - Font removal is safe only if inner GoogleFonts family+weight AND outer fontWeight equal the base style: GoogleFonts registers one family per weight, so `font.copyWith(fontWeight: other)` keeps the inner weight's glyphs (`override` in flutter_flow_theme.dart).
 - Accent restyles: text gets `onAccent`, but `iconColor:` set to a theme colour (white) is often missed -> invisible on light event colours (MECO page-4 locked Next, 2026-12-06).
 - Row(max, spaceBetween) -> Wrap(alignment: spaceBetween): a Wrap under LOOSE width (parent Column crossAxisAlignment.start) shrinks to its content, so spaceBetween does nothing and the right button moves left (TA1 landing card 2026-12-06: Scrutiny Check x 224 -> 144 in a 380 replica). Fix: `SizedBox(width: double.infinity, child: Wrap(...))`.
+- InkWell placed inside an opaque `AppCard`/Container fill (no Material between) paints its ripple on the Scaffold Material UNDER the fill -> no tap feedback. Use `Material(color) > InkWell > Ink(decoration)` like `_RegulationTile` (schedule `_DocMissingTile`, 2026-12-22).
+- `Semantics(button: true, excludeSemantics: true)` around an InkWell DROPS the InkWell's tap action (verified with a replica: `hasAction(tap)` false, performAction tap does nothing) -> screen readers hear "button" but can't activate it. Needs `onTap:` on the Semantics. Seen in AppBackButton, `_RegulationTile`, schedule `_DocMissingTile`, `_NoticeTile` (2026-12-23).
+- Podium/highlight rules rewritten during restyles: compare who gets the highlight before vs after (Race Results: HEAD passed `isPodium: true` for every row; restyle made it top-3 only, 2026-12-22, needs user OK).
 - Adding a fixed-width child to an FF row with `0.4*MediaQuery.width` boxes: sum the fixed widths vs width minus paddings; a `Spacer` doesn't help (gets 0). 2026-11-30 hub card header + 40px menu overflowed below ~397px. Verify with a throwaway replica test (SizedBox placeholders) in test/tmp_*, then delete it.
 
 ## Null-safety of organiser-filled data (2026-12-03)
@@ -56,6 +59,7 @@ Recurring problems seen in reviews; check for them on every similar change.
 - Lock-a-form inventory: grep `TextFormField\(|FlutterFlowDropDown|RadioButton\(|Checkbox\(|IconButton\(|selectMedia|showDatePicker|onTap:|onPressed:|onChanged:`.
 - Lock reviews: a guard `if (locked) return;` in onChanged/onTap keeps the control looking enabled (checkbox, Switch, clear 'x'); acceptable but note it. JK forms gate with `_beginSave` then a manual `_saving = false` on early return before `try` (2026-11-30).
 - Check-all reviews: compare fields set to true vs Checkbox `value: _model.X` vs keys in the scrutineer save map; JK `ballastValue` is a driver field, not a check item (2026-11-30).
+- Whitespace-free source pins must also strip `//` comments (regex `(?<![:/])//[^\n]*`): a comment between statements breaks a contiguous pin (2026-12-22).
 - Source-check tests: a NEGATIVE `contains('...exact indentation...')` passes whatever the formatting (vacuous). Use whitespace-tolerant RegExp and prove it matches `git show HEAD:<file>` (MECO M14, 2026-12-05).
 - Cached row future + `_refresh` after save: a failed re-read (`querySingleRow` -> []) makes `status` null -> form locked (`registrationFormLocked(null)` true) with no message, and no Save to retry (MECO 2026-12-05).
 - Known leftover (2026-11-29): JK vehicle forms keep `scrutinyOKValue ??= row!.passed!` (crash if passed NULL; kart form fixed).

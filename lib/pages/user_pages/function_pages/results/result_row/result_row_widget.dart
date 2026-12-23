@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'result_row_model.dart';
 export 'result_row_model.dart';
 
+/// One line of the race classification: position badge, driver, competition
+/// number. A podium row gets the gold badge and a soft gold tint.
 class ResultRowWidget extends StatefulWidget {
   const ResultRowWidget({
     super.key,
@@ -55,140 +57,74 @@ class _ResultRowWidgetState extends State<ResultRowWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Color(0x14FFD700),
-        borderRadius: BorderRadius.circular(16.0),
-        shape: BoxShape.rectangle,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: EdgeInsets.all(12.0),
-            child: Container(
-              child: Row(
-                mainAxisSize: MainAxisSize.max,
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 32.0,
-                    height: 32.0,
-                    decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).primary,
-                      borderRadius: BorderRadius.circular(9999.0),
-                      shape: BoxShape.rectangle,
-                    ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
-                    child: Text(
-                      valueOrDefault<String>(
-                        '${valueOrDefault<String>(
-                          widget.rank?.toString(),
-                          kMissingValue,
-                        )}',
-                        kMissingValue,
-                      ),
-                      style: FlutterFlowTheme.of(context).labelLarge.override(
-                            font: GoogleFonts.inter(
-                              fontWeight: FontWeight.bold,
-                              fontStyle: FlutterFlowTheme.of(context)
-                                  .labelLarge
-                                  .fontStyle,
-                            ),
-                            color: valueOrDefault<Color>(
-                              valueOrDefault<bool>(
-                                widget.isPodium,
-                                true,
-                              )
-                                  ? Colors.black
-                                  : FlutterFlowTheme.of(context).secondaryText,
-                              Colors.black,
-                            ),
-                            letterSpacing: 0.0,
-                            fontWeight: FontWeight.bold,
-                            fontStyle: FlutterFlowTheme.of(context)
-                                .labelLarge
-                                .fontStyle,
-                            lineHeight: 1.4,
-                          ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 1,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Text(
-                          valueOrDefault<String>(
-                            widget.driver,
-                            kMissingValue,
-                          ),
-                          maxLines: 1,
-                          style: FlutterFlowTheme.of(context)
-                              .titleMedium
-                              .override(
-                                font: GoogleFonts.interTight(
-                                  fontWeight: FontWeight.w500,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .titleMedium
-                                      .fontStyle,
-                                ),
-                                color: FlutterFlowTheme.of(context).primaryText,
-                                fontSize: 16.0,
-                                letterSpacing: 0.0,
-                                fontWeight: FontWeight.w500,
-                                fontStyle: FlutterFlowTheme.of(context)
-                                    .titleMedium
-                                    .fontStyle,
-                                lineHeight: 1.4,
-                              ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ].divide(SizedBox(height: 4.0)),
-                    ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        valueOrDash(widget.compNo),
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(
-                              font: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600,
-                                fontStyle: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .fontStyle,
-                              ),
-                              color: FlutterFlowTheme.of(context).primaryText,
-                              fontSize: 18.0,
-                              letterSpacing: 0.0,
-                              fontWeight: FontWeight.w600,
-                              fontStyle: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .fontStyle,
-                              lineHeight: 1.4,
-                            ),
-                      ),
-                    ].divide(SizedBox(height: 4.0)),
-                  ),
-                ].divide(SizedBox(width: 16.0)),
+    final theme = FlutterFlowTheme.of(context);
+    final podium = widget.isPodium;
+    final rank = valueOrDefault<String>(widget.rank?.toString(), kMissingValue);
+    final driver = valueOrDefault<String>(widget.driver, kMissingValue);
+    final compNo = valueOrDash(widget.compNo);
+
+    return Semantics(
+      container: true,
+      label: 'Position $rank, $driver, competition number $compNo',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
+        decoration: BoxDecoration(
+          color: podium
+              ? theme.primary.withValues(alpha: 0.14)
+              : theme.primaryBackground,
+          borderRadius: BorderRadius.circular(14.0),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 36.0,
+              height: 36.0,
+              decoration: BoxDecoration(
+                color: podium ? theme.primary : theme.alternate,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                rank,
+                style: theme.labelLarge.override(
+                  font: GoogleFonts.inter(fontWeight: FontWeight.w600),
+                  color: theme.primaryText,
+                  letterSpacing: 0.0,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-          Container(
-            height: 1.0,
-            decoration: BoxDecoration(
-              color: FlutterFlowTheme.of(context).alternate,
-              shape: BoxShape.rectangle,
+            const SizedBox(width: 12.0),
+            Expanded(
+              child: Text(
+                driver,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.titleMedium.override(
+                  font: GoogleFonts.interTight(fontWeight: FontWeight.w500),
+                  color: theme.primaryText,
+                  fontSize: 16.0,
+                  letterSpacing: 0.0,
+                  fontWeight: FontWeight.w500,
+                  lineHeight: 1.3,
+                ),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12.0),
+            Text(
+              compNo,
+              style: theme.titleMedium.override(
+                font: GoogleFonts.interTight(fontWeight: FontWeight.w600),
+                color: theme.primaryText,
+                fontSize: 18.0,
+                letterSpacing: 0.0,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

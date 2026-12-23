@@ -1,21 +1,19 @@
 import '/backend/supabase/supabase.dart';
 import '/components/app_empty_state.dart';
-import '/components/app_skeleton.dart';
-import '/flutter_flow/app_motion.dart';
+import '/components/app_page.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import '/pages/user_pages/function_pages/as_a_pdf/as_a_pdf_widget.dart';
-import '/pages/user_pages/function_pages/session_tile/session_tile_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:webviewx_plus/webviewx_plus.dart';
 import 'notice_board_page_model.dart';
 export 'notice_board_page_model.dart';
 
-/// Create a Page with list of tiles .
-///
-/// In the top it shall pass argument and dis play the name .
+/// Notice Board: the event's notices as tappable cards (each opens in the PDF
+/// sheet). Built on the shared [AppPage] template; the event name is the
+/// header subtitle.
 class NoticeBoardPageWidget extends StatefulWidget {
   const NoticeBoardPageWidget({
     super.key,
@@ -35,8 +33,6 @@ class NoticeBoardPageWidget extends StatefulWidget {
 
 class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
   late NoticeBoardPageModel _model;
-
-  final scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -59,7 +55,8 @@ class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
   /// Event notices, loaded once (E7); replaced by Retry.
   Future<List<EventNoticeboardRow>>? _noticesFuture;
 
-  Future<List<EventNoticeboardRow>> _loadNotices() => EventNoticeboardTable().queryRows(
+  Future<List<EventNoticeboardRow>> _loadNotices() =>
+      EventNoticeboardTable().queryRows(
         queryFn: (q) => q
             .eq(
               'event_id',
@@ -68,255 +65,215 @@ class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
             .order('notice_order'),
       );
 
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-      automaticallyImplyLeading: true,
-      leading: InkWell(
-        splashColor: Colors.transparent,
-        focusColor: Colors.transparent,
-        hoverColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        onTap: () async {
-          context.safePop();
-        },
-        child: Icon(
-          Icons.arrow_back,
-          color: FlutterFlowTheme.of(context).primaryText,
-          size: 24.0,
-        ),
-      ),
-      title: Text(
-        'Notice Board',
-        style: FlutterFlowTheme.of(context).bodyMedium.override(
-              font: GoogleFonts.inter(
-                fontWeight: FontWeight.w600,
-                fontStyle:
-                    FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-              ),
-              fontSize: 20.0,
-              letterSpacing: 0.0,
-              fontWeight: FontWeight.w600,
-              fontStyle:
-                  FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-            ),
-      ),
-      actions: [],
-      centerTitle: true,
-      elevation: 10.0,
-    );
-  }
+  static const String _title = 'Notice Board';
 
-  Widget _statusScaffold(Widget child) => Scaffold(
-        key: scaffoldKey,
-        backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-        appBar: _buildAppBar(),
-        body: SafeArea(child: EventInfoMessageBody(child: child)),
-      );
+  String get _eventName => valueOrDash(widget.eventName);
+
+  Future<void> _openNotice(EventNoticeboardRow item) async {
+    await showModalBottomSheet(
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      isDismissible: false,
+      enableDrag: false,
+      context: context,
+      builder: (context) {
+        return WebViewAware(
+          child: GestureDetector(
+            onTap: () {
+              FocusScope.of(context).unfocus();
+              FocusManager.instance.primaryFocus?.unfocus();
+            },
+            child: Padding(
+              padding: MediaQuery.viewInsetsOf(context),
+              child: Container(
+                height: MediaQuery.sizeOf(context).height * 0.85,
+                child: AsAPdfWidget(
+                  fileName: item.noticeTitle,
+                  fileUrl: item.fileUrl,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ).then((value) => safeSetState(() {}));
+  }
 
   @override
   Widget build(BuildContext context) {
     // E1: no id -> no query (a null id would drop the filter).
     if (_noticesFuture == null) {
-      return _statusScaffold(const EventInfoMissingState());
+      return AppPage.message(
+        title: _title,
+        subtitle: _eventName,
+        message: const EventInfoMissingState(),
+      );
     }
     return FutureBuilder<List<EventNoticeboardRow>>(
       future: _noticesFuture,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return _statusScaffold(EventInfoErrorState(
-            onRetry: () => safeSetState(() => _noticesFuture = _loadNotices()),
-          ));
-        }
-        // Customize what your widget looks like when it's loading.
-        if (!snapshot.hasData) {
-          return Scaffold(
-            backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-            body: const AppSkeletonList(),
+          return AppPage.message(
+            title: _title,
+            subtitle: _eventName,
+            message: EventInfoErrorState(
+              onRetry: () =>
+                  safeSetState(() => _noticesFuture = _loadNotices()),
+            ),
           );
         }
-        List<EventNoticeboardRow> noticeBoardPageEventNoticeboardRowList =
-            snapshot.data!;
+        if (!snapshot.hasData) {
+          return AppPage.loading(
+            title: _title,
+            subtitle: _eventName,
+            skeleton: const EventInfoLoading(),
+          );
+        }
+        final notices = snapshot.data!;
+        return AppPage(
+          title: _title,
+          subtitle: _eventName,
+          children: [
+            if (notices.isEmpty)
+              const AppEmptyState(
+                icon: Icons.sticky_note_2_outlined,
+                title: kNoticesEmptyTitle,
+                message: kNoticesEmptyMessage,
+              )
+            else
+              for (var i = 0; i < notices.length; i++)
+                _NoticeTile(
+                  key: Key('Key7w8_${i}_of_${notices.length}'),
+                  title: notices[i].noticeTitle,
+                  published:
+                      dateTimeFormat("dd-MM-y h:mm a", notices[i].publishedAt),
+                  description: notices[i].noticeDescription,
+                  onTap: () => _openNotice(notices[i]),
+                ),
+          ],
+        );
+      },
+    );
+  }
+}
 
-        return GestureDetector(
-          onTap: () {
-            FocusScope.of(context).unfocus();
-            FocusManager.instance.primaryFocus?.unfocus();
-          },
-          child: Scaffold(
-            key: scaffoldKey,
-            backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-            appBar: _buildAppBar(),
-            body: Column(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+/// One notice: icon badge, title, published date, description, chevron
+/// (48 dp+ target).
+class _NoticeTile extends StatelessWidget {
+  const _NoticeTile({
+    super.key,
+    required this.title,
+    required this.published,
+    required this.description,
+    required this.onTap,
+  });
+
+  final String? title;
+  final String? published;
+  final String? description;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final name = valueOrDash(title);
+    final date = valueOrDash(published);
+    final text = valueOrDash(description);
+    return Semantics(
+      button: true,
+      label: 'Open notice $name, published $date. $text',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: theme.secondaryBackground,
+        borderRadius: BorderRadius.circular(22.0),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22.0),
+              border: Border.all(color: theme.alternate),
+            ),
+            padding: const EdgeInsets.all(16.0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Container(
+                  width: 48.0,
+                  height: 48.0,
+                  decoration: BoxDecoration(
+                    color: theme.primary.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.campaign_rounded,
+                      color: theme.tertiary, size: 24.0),
+                ),
+                const SizedBox(width: 16.0),
                 Expanded(
-                  flex: 1,
-                  child: Container(
-                    decoration: BoxDecoration(),
-                    child: SingleChildScrollView(
-                      primary: false,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.titleSmall.override(
+                          font: GoogleFonts.interTight(
+                              fontWeight: FontWeight.w600),
+                          color: theme.primaryText,
+                          letterSpacing: 0.0,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4.0),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Padding(
-                            padding: EdgeInsets.all(24.0),
-                            child: Container(
-                              decoration: BoxDecoration(),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    valueOrDefault<String>(
-                                      widget.eventName,
-                                      kMissingValue,
-                                    ),
-                                    maxLines: 2,
-                                    style: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .override(
-                                          font: GoogleFonts.interTight(
-                                            fontWeight: FontWeight.bold,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
-                                          color: FlutterFlowTheme.of(context)
-                                              .secondaryText,
-                                          letterSpacing: 0.0,
-                                          fontWeight: FontWeight.bold,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontStyle,
-                                        ),
-                                  ),
-                                  Builder(
-                                    builder: (context) {
-                                      final listOfNotice =
-                                          noticeBoardPageEventNoticeboardRowList
-                                              .map((e) => e)
-                                              .toList();
-                                      if (listOfNotice.isEmpty) {
-                                        return const AppEmptyState(
-                                          icon: Icons.sticky_note_2_outlined,
-                                          title: kNoticesEmptyTitle,
-                                          message: kNoticesEmptyMessage,
-                                        );
-                                      }
-
-                                      return ListView.separated(
-                                        padding: EdgeInsets.zero,
-                                        primary: false,
-                                        shrinkWrap: true,
-                                        scrollDirection: Axis.vertical,
-                                        itemCount: listOfNotice.length,
-                                        separatorBuilder: (_, __) =>
-                                            SizedBox(height: 15.0),
-                                        itemBuilder:
-                                            (context, listOfNoticeIndex) {
-                                          final listOfNoticeItem =
-                                              listOfNotice[listOfNoticeIndex];
-                                          return InkWell(
-                                            splashColor: Colors.transparent,
-                                            focusColor: Colors.transparent,
-                                            hoverColor: Colors.transparent,
-                                            highlightColor: Colors.transparent,
-                                            onTap: () async {
-                                              await showModalBottomSheet(
-                                                isScrollControlled: true,
-                                                backgroundColor:
-                                                    Colors.transparent,
-                                                isDismissible: false,
-                                                enableDrag: false,
-                                                context: context,
-                                                builder: (context) {
-                                                  return WebViewAware(
-                                                    child: GestureDetector(
-                                                      onTap: () {
-                                                        FocusScope.of(context)
-                                                            .unfocus();
-                                                        FocusManager.instance
-                                                            .primaryFocus
-                                                            ?.unfocus();
-                                                      },
-                                                      child: Padding(
-                                                        padding: MediaQuery
-                                                            .viewInsetsOf(
-                                                                context),
-                                                        child: Container(
-                                                          height:
-                                                              MediaQuery.sizeOf(
-                                                                          context)
-                                                                      .height *
-                                                                  0.85,
-                                                          child: AsAPdfWidget(
-                                                            fileName:
-                                                                listOfNoticeItem
-                                                                    .noticeTitle,
-                                                            fileUrl:
-                                                                listOfNoticeItem
-                                                                    .fileUrl,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  );
-                                                },
-                                              ).then((value) =>
-                                                  safeSetState(() {}));
-                                            },
-                                            child: SessionTileWidget(
-                                              key: Key(
-                                                  'Key7w8_${listOfNoticeIndex}_of_${listOfNotice.length}'),
-                                              accent: Color(0xFFE57F15),
-                                              icon: Icon(
-                                                Icons.notification_add,
-                                                color:
-                                                    FlutterFlowTheme.of(context)
-                                                        .primaryText,
-                                                size: 24.0,
-                                              ),
-                                              title:
-                                                  listOfNoticeItem.noticeTitle,
-                                              status: dateTimeFormat(
-                                                  "dd-MM-y h:mm a",
-                                                  listOfNoticeItem.publishedAt),
-                                              time: listOfNoticeItem
-                                                  .noticeDescription,
-                                              disableSeondRow: false,
-                                            ),
-                                          ).listEntrance(
-                                              context, listOfNoticeIndex);
-                                        },
-                                      );
-                                    },
-                                  ),
-                                  Container(
-                                    height: 24.0,
-                                    decoration: BoxDecoration(),
-                                  ),
-                                ].divide(SizedBox(height: 16.0)),
+                            padding: const EdgeInsets.only(top: 1.0),
+                            child: Icon(Icons.schedule_rounded,
+                                size: 16.0, color: theme.secondaryText),
+                          ),
+                          const SizedBox(width: 4.0),
+                          Expanded(
+                            child: Text(
+                              date,
+                              style: theme.bodySmall.override(
+                                font: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w500),
+                                color: theme.secondaryText,
+                                letterSpacing: 0.0,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
                         ],
                       ),
-                    ),
+                      const SizedBox(height: 8.0),
+                      Text(
+                        text,
+                        style: theme.bodyMedium.override(
+                          font: GoogleFonts.inter(fontWeight: FontWeight.w500),
+                          color: theme.primaryText,
+                          letterSpacing: 0.0,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                const SizedBox(width: 8.0),
+                Padding(
+                  padding: const EdgeInsets.only(top: 12.0),
+                  child: Icon(Icons.chevron_right_rounded,
+                      color: theme.secondaryText, size: 24.0),
                 ),
               ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

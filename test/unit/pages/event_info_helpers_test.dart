@@ -12,7 +12,7 @@ import 'package:race_central/flutter_flow/flutter_flow_youtube_player.dart';
 import 'package:race_central/pages/user_pages/function_pages/entry_list/entry_card/entry_card_widget.dart';
 import 'package:race_central/pages/user_pages/function_pages/event_info_helpers.dart';
 import 'package:race_central/pages/user_pages/function_pages/results/result_row/result_row_widget.dart';
-import 'package:race_central/pages/user_pages/function_pages/results/track_info/track_stat/track_stat_widget.dart';
+import 'package:race_central/components/app_page.dart';
 import 'package:race_central/pages/user_pages/function_pages/session_tile/session_tile_widget.dart';
 
 EventRegistrationsRow reg(String driver, {int? number, String? status}) =>
@@ -61,8 +61,8 @@ void main() {
       expect(resultsSearchBlockMessage(), kResultsPickCategoryMessage);
       expect(resultsSearchBlockMessage(categoryId: '', raceName: 'Race 1'),
           kResultsPickCategoryMessage);
-      expect(resultsSearchBlockMessage(categoryId: 'c1'),
-          kResultsPickRaceMessage);
+      expect(
+          resultsSearchBlockMessage(categoryId: 'c1'), kResultsPickRaceMessage);
       expect(resultsSearchBlockMessage(categoryId: 'c1', raceName: ' '),
           kResultsPickRaceMessage);
       expect(resultsSearchBlockMessage(categoryId: 'c1', raceName: 'Race 1'),
@@ -95,8 +95,7 @@ void main() {
     });
 
     test('driver ids for one app_users query: unique', () {
-      expect(
-          entryDriverIds([reg('d1'), reg('d2'), reg('d1')]), ['d1', 'd2']);
+      expect(entryDriverIds([reg('d1'), reg('d2'), reg('d1')]), ['d1', 'd2']);
       expect(entryDriverIds([]), isEmpty);
     });
   });
@@ -172,7 +171,12 @@ void main() {
     });
 
     testWidgets('track stat defaults', (tester) async {
-      await pump(tester, const TrackStatWidget(icon: Icon(Icons.link)));
+      await pump(
+          tester,
+          AppStatTile(
+              icon: Icons.link,
+              label: valueOrDash(null),
+              value: valueOrDash('  ')));
       expect(find.text('7.004 km'), findsNothing);
       expect(find.text('-'), findsNWidgets(2));
     });
@@ -214,21 +218,27 @@ void main() {
         ...dartFiles('lib/pages/user_pages/event_details'),
       ];
       final re = RegExp(r"eqOrNull\(\s*'[^']+',\s*widget\.");
+      var sawEntryList = false;
       for (final f in files) {
-        var src = f.readAsStringSync();
-        // Dead `if (false)` dropdown in the entry list is left as is (E19).
+        final src = f.readAsStringSync();
+        // The entry list's dead `if (false)` category dropdown (E19, the
+        // only eqOrNull(widget.eventID) left) was removed in the AppPage
+        // restyle (2026-12-23), so every file is now checked in full; no
+        // exemption may come back.
         if (f.path.contains('of_entry_list_page_widget.dart')) {
-          final dead = src.indexOf('if (false)');
-          src = dead < 0 ? src : src.substring(0, dead);
+          sawEntryList = true;
+          expect(src.contains('if (false)'), isFalse, reason: f.path);
         }
         expect(re.hasMatch(src), isFalse, reason: f.path);
       }
+      expect(sawEntryList, isTrue);
     });
 
-    test('E13/TA1: Allocated Tyres opens the tyre sheet, not Live Streaming', () {
-      final src = File(
-              'lib/pages/user_pages/user_home_page/user_home_page_widget.dart')
-          .readAsStringSync();
+    test('E13/TA1: Allocated Tyres opens the tyre sheet, not Live Streaming',
+        () {
+      final src =
+          File('lib/pages/user_pages/user_home_page/user_home_page_widget.dart')
+              .readAsStringSync();
       final i = src.indexOf("'Allocated Tyres'");
       expect(i, greaterThan(0));
       final handler = src.substring(src.lastIndexOf('onPressed:', i), i);

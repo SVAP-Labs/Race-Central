@@ -42,7 +42,9 @@ bool shouldAskPhotoAccess({
   required TargetPlatform platform,
   required PermissionStatus status,
 }) =>
-    !isWeb && platform == TargetPlatform.iOS && status == PermissionStatus.denied;
+    !isWeb &&
+    platform == TargetPlatform.iOS &&
+    status == PermissionStatus.denied;
 
 /// iOS only: asks for Photos access before the photo gallery opens (user
 /// request 2026-12-04). The gallery opens whatever the answer is: the iOS

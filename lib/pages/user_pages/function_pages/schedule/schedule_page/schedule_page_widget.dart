@@ -1,19 +1,18 @@
 import '/backend/supabase/supabase.dart';
 import '/components/app_empty_state.dart';
 import '/components/app_message.dart';
-import '/flutter_flow/flutter_flow_icon_button.dart';
+import '/components/app_page.dart';
 import '/flutter_flow/flutter_flow_pdf_viewer.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/user_pages/function_pages/event_info_helpers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'schedule_page_model.dart';
 export 'schedule_page_model.dart';
 
-/// Create a page with Regulations in the top and a web page viewer and a PDF
-/// Viewer in the page
+/// Schedule: the event name and, per published schedule row, its date and the
+/// schedule PDF. Built on the shared [AppPage] template.
 class SchedulePageWidget extends StatefulWidget {
   const SchedulePageWidget({
     super.key,
@@ -34,7 +33,7 @@ class SchedulePageWidget extends StatefulWidget {
 class _SchedulePageWidgetState extends State<SchedulePageWidget> {
   late SchedulePageModel _model;
 
-  final scaffoldKey = GlobalKey<ScaffoldState>();
+  static const String _title = 'Schedule';
 
   @override
   void initState() {
@@ -70,515 +69,174 @@ class _SchedulePageWidgetState extends State<SchedulePageWidget> {
             .order('order'),
       );
 
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-      automaticallyImplyLeading: true,
-      leading: InkWell(
-        splashColor: Colors.transparent,
-        focusColor: Colors.transparent,
-        hoverColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        onTap: () async {
-          context.safePop();
-        },
-        child: Icon(
-          Icons.arrow_back,
-          color: FlutterFlowTheme.of(context).primaryText,
-          size: 24.0,
-        ),
-      ),
-      title: Text(
-        'Schedule',
-        style: FlutterFlowTheme.of(context).headlineMedium.override(
-              font: GoogleFonts.interTight(
-                fontWeight: FontWeight.bold,
-                fontStyle: FlutterFlowTheme.of(context)
-                    .headlineMedium
-                    .fontStyle,
-              ),
-              fontSize: 24.0,
-              letterSpacing: 0.0,
-              fontWeight: FontWeight.bold,
-              fontStyle:
-                  FlutterFlowTheme.of(context).headlineMedium.fontStyle,
-              lineHeight: 1.4,
-            ),
-      ),
-      actions: [],
-      centerTitle: true,
-      elevation: 10.0,
-    );
-  }
-
-  Widget _statusScaffold(Widget child) => Scaffold(
-        key: scaffoldKey,
-        backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-        appBar: _buildAppBar(),
-        body: SafeArea(child: EventInfoMessageBody(child: child)),
-      );
-
   @override
   Widget build(BuildContext context) {
     // E1: no event id -> no query (a null id would drop the filter).
     if (_scheduleFuture == null) {
-      return _statusScaffold(const EventInfoMissingState());
+      return const AppPage.message(
+        title: _title,
+        message: EventInfoMissingState(),
+      );
     }
     return FutureBuilder<List<PdfScheduleRow>>(
       future: _scheduleFuture,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return _statusScaffold(EventInfoErrorState(
-            onRetry: () =>
-                safeSetState(() => _scheduleFuture = _loadSchedule()),
-          ));
-        }
-        // Customize what your widget looks like when it's loading.
-        if (!snapshot.hasData) {
-          return Scaffold(
-            backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-            body: Center(
-              child: SizedBox(
-                width: 40.0,
-                height: 40.0,
-                child: SpinKitWave(
-                  color: FlutterFlowTheme.of(context).primary,
-                  size: 40.0,
-                ),
-              ),
+          return AppPage.message(
+            title: _title,
+            message: EventInfoErrorState(
+              onRetry: () =>
+                  safeSetState(() => _scheduleFuture = _loadSchedule()),
             ),
           );
         }
-        List<PdfScheduleRow> schedulePagePdfScheduleRowList = snapshot.data!;
+        if (!snapshot.hasData) {
+          return const AppPage.loading(
+            title: _title,
+            skeleton: EventInfoLoading(),
+          );
+        }
+        final scheduleList = snapshot.data!.toList();
 
-        return GestureDetector(
-          onTap: () {
-            FocusScope.of(context).unfocus();
-            FocusManager.instance.primaryFocus?.unfocus();
-          },
-          child: Scaffold(
-            key: scaffoldKey,
-            backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-            appBar: _buildAppBar(),
-            body: SingleChildScrollView(
-              primary: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.all(24.0),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: FlutterFlowTheme.of(context).secondaryBackground,
+        return AppPage(
+          title: _title,
+          children: [
+            AppInfoCard(
+              icon: Icons.calendar_month_rounded,
+              title: valueOrDefault<String>(
+                widget.eventName,
+                kMissingValue,
+              ),
+            ),
+            if (scheduleList.isEmpty)
+              const AppEmptyState(
+                icon: Icons.event_note_rounded,
+                title: kScheduleEmptyTitle,
+                message: kScheduleEmptyMessage,
+              )
+            else
+              for (final item in scheduleList) _ScheduleCard(row: item),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One schedule row: its date, then the PDF (or a tappable "not available").
+class _ScheduleCard extends StatelessWidget {
+  const _ScheduleCard({required this.row});
+
+  final PdfScheduleRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    // E5: no date -> '-'.
+    final date = row.eventDate != null
+        ? dateTimeFormat("yMMMd", row.eventDate)
+        : kMissingValue;
+    final hasDoc = isUsableLink(row.scheduleLink);
+
+    return AppCard(
+      padding: const EdgeInsets.all(16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40.0,
+                height: 40.0,
+                decoration: BoxDecoration(
+                  color: theme.primary.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.calendar_month_rounded,
+                    size: 22.0, color: theme.tertiary),
+              ),
+              const SizedBox(width: 12.0),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    date,
+                    style: theme.titleMedium.override(
+                      font: GoogleFonts.interTight(fontWeight: FontWeight.w600),
+                      color: theme.primaryText,
+                      letterSpacing: 0.0,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12.0),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14.0),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: theme.alternate),
+                borderRadius: BorderRadius.circular(14.0),
+              ),
+              // E5: no link -> no PDF viewer; a tap explains why.
+              child: hasDoc
+                  ? LayoutBuilder(
+                      builder: (context, constraints) => FlutterFlowPdfViewer(
+                        networkPath: row.scheduleLink!.trim(),
+                        width: constraints.maxWidth,
+                        height: MediaQuery.sizeOf(context).height * 0.6,
+                        horizontalScroll: false,
                       ),
-                      child: SingleChildScrollView(
-                        primary: false,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.start,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Material(
-                              color: Colors.transparent,
-                              elevation: 10.0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(24.0),
-                              ),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: FlutterFlowTheme.of(context)
-                                      .secondaryBackground,
-                                  borderRadius: BorderRadius.circular(24.0),
-                                  shape: BoxShape.rectangle,
-                                  border: Border.all(
-                                    color:
-                                        FlutterFlowTheme.of(context).alternate,
-                                    width: 1.0,
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsets.all(14.0),
-                                  child: Container(
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.max,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.start,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
-                                      children: [
-                                        Expanded(
-                                          flex: 1,
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.start,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              Text(
-                                                valueOrDefault<String>(
-                                                  widget.eventName,
-                                                  kMissingValue,
-                                                ),
-                                                textAlign: TextAlign.center,
-                                                maxLines: 3,
-                                                style:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleLarge
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleLarge
-                                                                    .fontStyle,
-                                                          ),
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .primaryText,
-                                                          fontSize: 16.0,
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleLarge
-                                                                  .fontStyle,
-                                                          lineHeight: 1.4,
-                                                        ),
-                                              ),
-                                            ].divide(SizedBox(height: 4.0)),
-                                          ),
-                                        ),
-                                      ].divide(SizedBox(width: 16.0)),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Builder(
-                              builder: (context) {
-                                final scheduleList =
-                                    schedulePagePdfScheduleRowList
-                                        .map((e) => e)
-                                        .toList();
-                                if (scheduleList.isEmpty) {
-                                  return const AppEmptyState(
-                                    icon: Icons.event_note_rounded,
-                                    title: kScheduleEmptyTitle,
-                                    message: kScheduleEmptyMessage,
-                                  );
-                                }
+                    )
+                  : _DocMissingTile(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-                                return ListView.builder(
-                                  padding: EdgeInsets.zero,
-                                  primary: false,
-                                  shrinkWrap: true,
-                                  scrollDirection: Axis.vertical,
-                                  itemCount: scheduleList.length,
-                                  itemBuilder: (context, scheduleListIndex) {
-                                    final scheduleListItem =
-                                        scheduleList[scheduleListIndex];
-                                    return Container(
-                                      decoration: BoxDecoration(),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.max,
-                                        children: [
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                Icons.calendar_month,
-                                                color:
-                                                    FlutterFlowTheme.of(context)
-                                                        .tertiary,
-                                                size: 24.0,
-                                              ),
-                                              Text(
-                                                // E5: no date -> '-'.
-                                                scheduleListItem.eventDate !=
-                                                        null
-                                                    ? dateTimeFormat(
-                                                        "yMMMd",
-                                                        scheduleListItem
-                                                            .eventDate)
-                                                    : kMissingValue,
-                                                style:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleMedium
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .interTight(
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                          ),
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .titleMedium
-                                                                  .fontStyle,
-                                                          lineHeight: 1.4,
-                                                        ),
-                                              ),
-                                            ].divide(SizedBox(width: 5.0)),
-                                          ),
-                                          Container(
-                                            decoration: BoxDecoration(
-                                              border: Border.all(
-                                                color:
-                                                    FlutterFlowTheme.of(context)
-                                                        .alternate,
-                                              ),
-                                            ),
-                                            // E5: no link -> no PDF viewer;
-                                            // a tap explains why.
-                                            child: isUsableLink(
-                                                    scheduleListItem
-                                                        .scheduleLink)
-                                                ? FlutterFlowPdfViewer(
-                                                    networkPath:
-                                                        scheduleListItem
-                                                            .scheduleLink!
-                                                            .trim(),
-                                                    width: MediaQuery.sizeOf(
-                                                                context)
-                                                            .width *
-                                                        1.0,
-                                                    height: MediaQuery.sizeOf(
-                                                                context)
-                                                            .height *
-                                                        0.6,
-                                                    horizontalScroll: false,
-                                                  )
-                                                : InkWell(
-                                                    onTap: () => showAppMessage(
-                                                      context,
-                                                      kScheduleDocMissingMessage,
-                                                      type:
-                                                          AppMessageType.info,
-                                                    ),
-                                                    child: Padding(
-                                                      padding:
-                                                          EdgeInsets.all(16.0),
-                                                      child: Row(
-                                                        children: [
-                                                          Icon(
-                                                            Icons
-                                                                .description_outlined,
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .secondaryText,
-                                                            size: 24.0,
-                                                          ),
-                                                          Expanded(
-                                                            child: Text(
-                                                              'Document not available yet.',
-                                                              style: FlutterFlowTheme
-                                                                      .of(context)
-                                                                  .bodyMedium
-                                                                  .override(
-                                                                    color: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .secondaryText,
-                                                                    letterSpacing:
-                                                                        0.0,
-                                                                  ),
-                                                            ),
-                                                          ),
-                                                        ].divide(SizedBox(
-                                                            width: 8.0)),
-                                                      ),
-                                                    ),
-                                                  ),
-                                          ),
-                                          Divider(
-                                            thickness: 2.0,
-                                            color: FlutterFlowTheme.of(context)
-                                                .alternate,
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                );
-                              },
-                            ),
-                            if (false)
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: FlutterFlowTheme.of(context)
-                                      .secondaryBackground,
-                                  borderRadius: BorderRadius.circular(24.0),
-                                  shape: BoxShape.rectangle,
-                                  border: Border.all(
-                                    color:
-                                        FlutterFlowTheme.of(context).alternate,
-                                    width: 1.0,
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsets.all(24.0),
-                                  child: Container(
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.max,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceEvenly,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
-                                      children: [
-                                        Expanded(
-                                          flex: 1,
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              FlutterFlowIconButton(
-                                                borderRadius: 16.0,
-                                                buttonSize: 40.0,
-                                                fillColor: Color(0x1AFFD700),
-                                                icon: Icon(
-                                                  Icons.share_rounded,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primary,
-                                                  size: 24.0,
-                                                ),
-                                                onPressed: () {
-                                                  print(
-                                                      'IconButton pressed ...');
-                                                },
-                                              ),
-                                              Text(
-                                                'Share',
-                                                style: FlutterFlowTheme.of(
-                                                        context)
-                                                    .labelSmall
-                                                    .override(
-                                                      font: GoogleFonts.inter(
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelSmall
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelSmall
-                                                                .fontStyle,
-                                                      ),
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .secondaryText,
-                                                      letterSpacing: 0.0,
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .labelSmall
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .labelSmall
-                                                              .fontStyle,
-                                                      lineHeight: 1.4,
-                                                    ),
-                                              ),
-                                            ].divide(SizedBox(height: 4.0)),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          flex: 1,
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              FlutterFlowIconButton(
-                                                borderRadius: 16.0,
-                                                buttonSize: 40.0,
-                                                fillColor: Color(0x1AFFD700),
-                                                icon: Icon(
-                                                  Icons.print_rounded,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primary,
-                                                  size: 24.0,
-                                                ),
-                                                onPressed: () {
-                                                  print(
-                                                      'IconButton pressed ...');
-                                                },
-                                              ),
-                                              Text(
-                                                'Print',
-                                                style: FlutterFlowTheme.of(
-                                                        context)
-                                                    .labelSmall
-                                                    .override(
-                                                      font: GoogleFonts.inter(
-                                                        fontWeight:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelSmall
-                                                                .fontWeight,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelSmall
-                                                                .fontStyle,
-                                                      ),
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .secondaryText,
-                                                      letterSpacing: 0.0,
-                                                      fontWeight:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .labelSmall
-                                                              .fontWeight,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .labelSmall
-                                                              .fontStyle,
-                                                      lineHeight: 1.4,
-                                                    ),
-                                              ),
-                                            ].divide(SizedBox(height: 4.0)),
-                                          ),
-                                        ),
-                                      ].divide(SizedBox(width: 16.0)),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ].divide(SizedBox(height: 24.0)),
-                        ),
+class _DocMissingTile extends StatelessWidget {
+  void _showMissing(BuildContext context) => showAppMessage(
+        context,
+        kScheduleDocMissingMessage,
+        type: AppMessageType.info,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    return Semantics(
+      button: true,
+      label: 'Document not available yet',
+      excludeSemantics: true,
+      onTap: () => _showMissing(context),
+      // Material so the ripple shows above the white card fill.
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16.0),
+          onTap: () => _showMissing(context),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56.0),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                children: [
+                  Icon(Icons.description_outlined,
+                      color: theme.secondaryText, size: 24.0),
+                  const SizedBox(width: 8.0),
+                  Expanded(
+                    child: Text(
+                      'Document not available yet.',
+                      style: theme.bodyMedium.override(
+                        font: GoogleFonts.inter(fontWeight: FontWeight.w500),
+                        color: theme.secondaryText,
+                        letterSpacing: 0.0,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
@@ -586,8 +244,8 @@ class _SchedulePageWidgetState extends State<SchedulePageWidget> {
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

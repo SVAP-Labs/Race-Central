@@ -56,3 +56,7 @@ metadata:
 - flutter_animate `delay:` (listEntrance stagger, up to 210 ms) is a `Future.delayed` timer: pump past it or the test fails with a pending timer. Disable all via `MediaQueryData(disableAnimations: true)` (reduceMotion).
 - Animate replays only when its element is new (didUpdateWidget replays only on controller/duration/target change). Eager lists (shrinkWrap ListView in a SingleChildScrollView) never recycle -> no replay on scroll; lazy lists would replay.
 - Listener pointer-up still reaches a Listener removed mid-press (hit-test path recorded at down) -> FFButton `_pressed` can't get stuck (verified with a temp test).
+
+## Nested scroll (2026-12-22)
+- Verified with a replica: vertical `PageView` (pdfx `PdfView`) inside the AppPage `SingleChildScrollView`: a drag inside the PDF pages the PDF (outer stays), a drag elsewhere scrolls the page; at the PDF's last page the drag is NOT passed to the outer scroll (no chaining; same as the FF original).
+- Event info pages on AppPage (schedule, race results, regulations, streaming, track info) are pumpable with a null/blank id (no query built): `event_info_pages_restyle_qa_test.dart`.

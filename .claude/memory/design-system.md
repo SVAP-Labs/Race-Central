@@ -63,6 +63,29 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
   w600 italic, white on navy.
 - Banner photo drifts at 0.35 of the scroll; off when motion is reduced.
 
+## Page template (reference UI, 2026-12-22)
+**Every page restyled from now on is built on `AppPage`** (`lib/components/app_page.dart`), the Home/Events
+look as a shell. First user: Track Info. Don't write a new AppBar/Scaffold for inner pages.
+- `AppPage(title, subtitle?, bannerUrl?, onBack?, children)` — `Scaffold` on `primaryBackground`; one scroll
+  view: `AppPageHeader` then the body, centred and capped at `kAppPageMaxWidth` 720, margin `kAppPageMargin` 20,
+  gap `kAppPageGap` 16 between children (first 8 get `listEntrance`; skipped when motion is reduced).
+- `AppPage.message(title, message:)` for empty/error (pass `AppEmptyState` / `EventInfoErrorState`);
+  `AppPage.loading(title, skeleton:)` for loading (pass `EventInfoLoading()`). Header + back stay visible.
+- `AppPageHeader`: `brandNavy`, bottom radius 32, `AppBackButton` (48 dp, white glass circle, default
+  `context.safePop()`), title Inter Tight w600 italic white 28, subtitle Inter w500 white 80%. With `bannerUrl`
+  an `EventPhoto` sits behind the header, faded into the navy.
+- Parts: `AppSectionHeading(text)` (titleMedium w600), `AppCard(child, padding 20)` (radius 22, `alternate`
+  border), `AppInfoCard(icon, title, detail?, detailIcon?)` (identity: gold badge, w600 title), `AppStatTile(icon,
+  label, value, tone?)` (radius 18, badge) in `AppStatGrid(tiles)` (2 across on phones, 3 from 480 dp, odd last tile full width).
+- Reuse, don't duplicate: `EventButton` for actions, `AppEmptyState`, `AppSkeletonList`/`EventInfoLoading`,
+  `showAppMessage`. Rules: tokens only, titles/main buttons w600, other text w500 or lighter, empty value = '-'.
+- Track Info (`trackdetails_widget.dart`) is the example; old `track_stat` widget removed (replaced by `AppStatTile`).
+- Schedule (`schedule_page_widget.dart`): `AppInfoCard` (event name) + one `AppCard` per schedule row (date badge
+  heading, PDF clipped radius 14 with `alternate` border, or a tappable "not available" tile).
+- Race Results (`race_results_widget.dart`): filters `AppCard` (full-width category/race dropdowns 52 dp, field
+  skeleton while loading, gold "View Results" button) then a results `AppCard` of `ResultRowWidget`s (podium =
+  top 3: gold badge + gold tint; others `alternate` badge on `primaryBackground`). `RaceCardWidget` is unused.
+
 ## Entry forms: event accent (2026-11-29)
 - Fills follow the organiser's event colour (`events.event_pColour`, `widget.eventpColour`): buttons, progress
   bar, filled Submit, outlined borders. Use `eventAccent(context, css)` (fallback theme `primary`) and

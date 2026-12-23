@@ -55,6 +55,11 @@ const String kTrackMissingTitle = 'No Track Details';
 const String kTrackMissingMessage =
     'Track details are not available for this event yet.';
 
+/// The Live Timing button on View Details (event details) is hidden: no
+/// permission to show the timing providers' websites there (user 2026-12-23).
+/// Race Day keeps its Live Timing button. Set true to show it again.
+const bool kShowLiveTimingInEventDetails = false;
+
 const String kLiveTimingMissingTitle = 'Live Timing Not Available';
 const String kLiveTimingMissingMessage =
     'Live timing is not available for this event yet.';

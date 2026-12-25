@@ -14,6 +14,7 @@ import '/flutter_flow/form_field_controller.dart';
 import '/flutter_flow/nav/role_guard.dart'
     show UserRoleSource, waitForUserLoaded;
 import '/flutter_flow/custom_functions.dart' as functions;
+import '/pages/user_pages/unsaved_changes.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'auth2_edit_profile_model.dart';
@@ -32,7 +33,8 @@ class Auth2EditProfileWidget extends StatefulWidget {
   State<Auth2EditProfileWidget> createState() => _Auth2EditProfileWidgetState();
 }
 
-class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
+class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget>
+    with UnsavedChangesMixin {
   late Auth2EditProfileModel _model;
 
   @override
@@ -174,6 +176,7 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
 
     // Cancel keeps the current DOB (PR1 E2).
     if (_datePickedDate != null) {
+      markEdited();
       _model.datePicked = dobAfterPicker(
         picked: _datePickedDate,
         current: _model.datePicked,
@@ -206,6 +209,7 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
               valueOrDefault(currentUserDocument?.gender, '') != '',
               false,
             ))) {
+      markSaveStarted();
       await AppUsersTable().update(
         data: {
           'dob': supaSerialize<DateTime>(_model.psDOB),
@@ -246,6 +250,7 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
         gender: _model.genderValue,
       ));
       if (!mounted) return;
+      markSaved();
       showAppMessage(
         context,
         'Profile has been updated!',
@@ -273,7 +278,7 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
               ? _model.uploadedFileUrl_uploadData8ss
               : currentUserPhoto,
           onUploaded: (url, file) {
-            safeSetState(() {
+            editState(() {
               _model.uploadedLocalFile_uploadData8ss = file;
               _model.uploadedFileUrl_uploadData8ss = url;
             });
@@ -287,11 +292,12 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
         model: _model,
         photo: _photo(),
         onBack: back,
-        onTitleChanged: (val) => safeSetState(() => _model.dropDownValue = val),
+        onEdited: markEdited,
+        onTitleChanged: (val) => editState(() => _model.dropDownValue = val),
         onPickDateOfBirth: _pickDateOfBirth,
         onBloodGroupChanged: (val) =>
-            safeSetState(() => _model.bloodDropDownValue = val),
-        onGenderChanged: (val) => safeSetState(() => _model.genderValue = val),
+            editState(() => _model.bloodDropDownValue = val),
+        onGenderChanged: (val) => editState(() => _model.genderValue = val),
         onSave: _save,
       );
     }
@@ -321,7 +327,7 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
         FocusScope.of(context).unfocus();
         FocusManager.instance.primaryFocus?.unfocus();
       },
-      child: BackToProfile(builder: _page),
+      child: BackToProfile(page: this, builder: _page),
     );
   }
 }

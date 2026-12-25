@@ -6,7 +6,7 @@ import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart' show UserProfilePageWidget;
-import '/pages/user_pages/unsaved_changes.dart' show hasPageBelow;
+import '/pages/user_pages/unsaved_changes.dart';
 import 'auth2_edit_profile_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +35,7 @@ class EditProfileView extends StatelessWidget {
     required this.model,
     required this.photo,
     required this.onBack,
+    required this.onEdited,
     required this.onTitleChanged,
     required this.onPickDateOfBirth,
     required this.onBloodGroupChanged,
@@ -48,6 +49,9 @@ class EditProfileView extends StatelessWidget {
   final Widget photo;
 
   final VoidCallback onBack;
+
+  /// The user typed in a text field.
+  final VoidCallback onEdited;
   final ValueChanged<String?> onTitleChanged;
   final VoidCallback onPickDateOfBirth;
   final ValueChanged<String?> onBloodGroupChanged;
@@ -87,6 +91,7 @@ class EditProfileView extends StatelessWidget {
                 ),
                 second: _ProfileTextField(
                   label: 'First Name',
+                  onEdited: onEdited,
                   controller: model.firstNameTextController!,
                   focusNode: model.firstNameFocusNode!,
                   nameAutofill: true,
@@ -97,6 +102,7 @@ class EditProfileView extends StatelessWidget {
               ),
               _ProfileTextField(
                 label: 'Last Name',
+                onEdited: onEdited,
                 controller: model.lastNameTextController!,
                 focusNode: model.lastNameFocusNode!,
                 nameAutofill: true,
@@ -147,6 +153,7 @@ class EditProfileView extends StatelessWidget {
                 firstWidth: 34.0 + textScaler.scale(50.0),
                 first: _ProfileTextField(
                   label: 'Code',
+                  onEdited: onEdited,
                   hint: '+91',
                   controller: model.textController3!,
                   focusNode: model.textFieldFocusNode!,
@@ -157,6 +164,7 @@ class EditProfileView extends StatelessWidget {
                 ),
                 second: _ProfileTextField(
                   label: 'Contact Number',
+                  onEdited: onEdited,
                   controller: model.primarycontactTextFieldTextController!,
                   focusNode: model.primarycontactTextFieldFocusNode!,
                   keyboardType: FFKeyboardType.signedDecimal.flutterValue,
@@ -173,6 +181,7 @@ class EditProfileView extends StatelessWidget {
             children: [
               _ProfileTextField(
                 label: 'Parent / Guardian Name',
+                onEdited: onEdited,
                 hint: 'Father / Mother / Guardian Name',
                 controller: model.parentNameTextController!,
                 focusNode: model.parentNameFocusNode!,
@@ -183,6 +192,7 @@ class EditProfileView extends StatelessWidget {
               ),
               _ProfileTextField(
                 label: 'Parent / Alternate e-mail',
+                onEdited: onEdited,
                 controller: model.parentemailTextController!,
                 focusNode: model.parentemailFocusNode!,
                 nameAutofill: true,
@@ -205,31 +215,35 @@ class EditProfileView extends StatelessWidget {
 
 /// Back from Edit Profile returns to Profile (user 2026-12-26), for drivers and
 /// scrutineers: the header arrow (the `back` given to [builder]), the phone's
-/// back button and the iOS swipe. Profile is the page below; after a web
-/// refresh or a direct link there is none, so Profile is opened instead.
+/// back button and the iOS swipe. Asks first (Stay / Leave, as the scrutiny
+/// forms) when [page] has unsaved changes. Profile is the page below; after a
+/// web refresh or a direct link there is none, so Profile is opened instead.
 class BackToProfile extends StatelessWidget {
-  const BackToProfile({super.key, required this.builder});
+  const BackToProfile({super.key, required this.page, required this.builder});
 
+  /// The page's state; it must rebuild this widget when its edits change.
+  final UnsavedChangesMixin page;
   final Widget Function(VoidCallback back) builder;
 
   @override
   Widget build(BuildContext context) {
-    void back() {
-      if (hasPageBelow(context)) {
-        context.safePop();
-      } else {
-        context.goNamed(UserProfilePageWidget.routeName);
-      }
-    }
+    final pageBelow = hasPageBelow(context);
+    void back() => page.leavePage(
+          ifNoPageBelow: () => context.goNamed(UserProfilePageWidget.routeName),
+        );
 
-    return PopScope(
-      canPop: hasPageBelow(context),
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) {
-          back();
-        }
-      },
-      child: builder(back),
+    return UnsavedSwipeGuard(
+      enabled: page.hasUnsavedChanges && pageBelow,
+      onSwipe: back,
+      child: PopScope(
+        canPop: !page.hasUnsavedChanges && pageBelow,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) {
+            back();
+          }
+        },
+        child: builder(back),
+      ),
     );
   }
 }
@@ -315,6 +329,7 @@ class _ProfileTextField extends StatelessWidget {
     required this.label,
     required this.controller,
     required this.focusNode,
+    required this.onEdited,
     this.hint,
     this.nameAutofill = false,
     this.capitalization,
@@ -327,6 +342,7 @@ class _ProfileTextField extends StatelessWidget {
   final String? hint;
   final TextEditingController controller;
   final FocusNode focusNode;
+  final VoidCallback onEdited;
   final bool nameAutofill;
 
   /// Also applied to typed text where there is no phone keyboard to do it
@@ -363,6 +379,7 @@ class _ProfileTextField extends StatelessWidget {
           TextFormField(
             controller: controller,
             focusNode: focusNode,
+            onChanged: (_) => onEdited(),
             autofillHints: nameAutofill ? const [AutofillHints.name] : null,
             textCapitalization: caps ?? TextCapitalization.none,
             keyboardType: keyboardType,

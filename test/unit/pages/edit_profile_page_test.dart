@@ -1,6 +1,6 @@
 // Edit Profile on the shared page template (2026-12-26): the layout is new, the
 // fields, checks and saving are the ones from before. Back returns to Profile
-// (user, same day). No Firebase / Supabase (the page itself is only checked as
+// and asks first when there are unsaved changes (user, same day). No Firebase / Supabase (the page itself is only checked as
 // source).
 
 import 'dart:io';
@@ -13,12 +13,40 @@ import 'package:race_central/authentication/auth_2_edit_profile/edit_profile_vie
 import 'package:race_central/authentication/profile_form_helpers.dart';
 import 'package:race_central/flutter_flow/form_field_controller.dart';
 import 'package:race_central/index.dart' show UserProfilePageWidget;
+import 'package:race_central/pages/user_pages/unsaved_changes.dart';
 
 const _path =
     'lib/authentication/auth_2_edit_profile/auth2_edit_profile_widget.dart';
 
 String _squash(String path) =>
     File(path).readAsStringSync().replaceAll(RegExp(r'\s+'), '');
+
+/// A page that keeps its edits as Edit Profile does.
+class _Page extends StatefulWidget {
+  const _Page();
+
+  @override
+  State<_Page> createState() => _PageState();
+}
+
+class _PageState extends State<_Page> with UnsavedChangesMixin {
+  @override
+  Widget build(BuildContext context) => BackToProfile(
+        page: this,
+        builder: (back) => Scaffold(
+          body: Column(
+            children: [
+              const SizedBox(height: 100.0),
+              TextButton(onPressed: back, child: const Text('arrow')),
+              TextButton(onPressed: markEdited, child: const Text('edit')),
+              TextButton(
+                  onPressed: markSaveStarted, child: const Text('start save')),
+              TextButton(onPressed: markSaved, child: const Text('saved')),
+            ],
+          ),
+        ),
+      );
+}
 
 void main() {
   late Auth2EditProfileModel model;
@@ -72,6 +100,7 @@ void main() {
           model: model,
           photo: const Text('photo block'),
           onBack: () => events.add('back'),
+          onEdited: () => events.add('edited'),
           onTitleChanged: (v) => events.add('title $v'),
           onPickDateOfBirth: () => events.add('dob'),
           onBloodGroupChanged: (v) => events.add('blood $v'),
@@ -184,6 +213,9 @@ void main() {
         'a@example.com');
     // The country code stops at 5 characters.
     expect(await type(model.textController3, '+123456'), '+1234');
+    await type(model.primarycontactTextFieldTextController, '5');
+    // Each of the six fields told the page about the edit.
+    expect(events, List.filled(6, 'edited'));
   });
 
   testWidgets('no overflow: small phone and tablet, large text',
@@ -209,7 +241,9 @@ void main() {
 
   group('back returns to Profile', () {
     // Home -> Profile -> Edit Profile, as the nav bar and Profile open them.
-    Future<GoRouter> open(WidgetTester tester, {bool direct = false}) async {
+    Future<GoRouter> open(WidgetTester tester,
+        {bool direct = false,
+        TargetPlatform platform = TargetPlatform.android}) async {
       final router = GoRouter(
         initialLocation: direct ? '/edit' : '/',
         routes: [
@@ -221,16 +255,15 @@ void main() {
           ),
           GoRoute(
             path: '/edit',
-            builder: (_, __) => BackToProfile(
-              builder: (back) => Scaffold(
-                body: TextButton(onPressed: back, child: const Text('arrow')),
-              ),
-            ),
+            builder: (_, __) => const _Page(),
           ),
         ],
       );
       addTearDown(router.dispose);
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpWidget(MaterialApp.router(
+        theme: ThemeData(platform: platform),
+        routerConfig: router,
+      ));
       if (!direct) {
         router.push('/profile');
         await tester.pumpAndSettle();
@@ -241,12 +274,57 @@ void main() {
       return router;
     }
 
-    for (final (name, back) in <(String, Future<void> Function(WidgetTester))>[
-      ('header arrow', (tester) => tester.tap(find.text('arrow'))),
-      ('phone back', (tester) => tester.binding.handlePopRoute()),
+    Future<void> tap(WidgetTester tester, String text) async {
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (name, platform, back)
+        in <(String, TargetPlatform, Future<void> Function(WidgetTester))>[
+      (
+        'header arrow',
+        TargetPlatform.android,
+        (tester) => tester.tap(find.text('arrow'))
+      ),
+      (
+        'phone back',
+        TargetPlatform.android,
+        (tester) => tester.binding.handlePopRoute()
+      ),
+      (
+        'iOS swipe',
+        TargetPlatform.iOS,
+        (tester) => tester.dragFrom(const Offset(5, 500), const Offset(600, 0))
+      ),
     ]) {
+      testWidgets('$name with unsaved changes asks: Stay, then Leave',
+          (tester) async {
+        await open(tester, platform: platform);
+        await tap(tester, 'edit');
+        await back(tester);
+        await tester.pumpAndSettle();
+        expect(find.text(kUnsavedChangesMessage), findsOneWidget);
+        await tap(tester, 'Stay');
+        expect(find.text('arrow'), findsOneWidget);
+        await back(tester);
+        await tester.pumpAndSettle();
+        await tap(tester, 'Leave');
+        expect(find.text('profile'), findsOneWidget);
+        expect(find.text('arrow'), findsNothing);
+      });
+
+      testWidgets('$name after saving does not ask', (tester) async {
+        await open(tester, platform: platform);
+        await tap(tester, 'edit');
+        await tap(tester, 'start save');
+        await tap(tester, 'saved');
+        await back(tester);
+        await tester.pumpAndSettle();
+        expect(find.text(kUnsavedChangesMessage), findsNothing);
+        expect(find.text('profile'), findsOneWidget);
+      });
       testWidgets('$name closes only this page', (tester) async {
-        final router = await open(tester);
+        final router = await open(tester, platform: platform);
         await back(tester);
         await tester.pumpAndSettle();
         expect(find.text('profile'), findsOneWidget);
@@ -257,6 +335,8 @@ void main() {
         expect(find.text('home'), findsOneWidget);
       });
 
+      // With no page below, iOS has nothing to swipe back to.
+      if (platform == TargetPlatform.iOS) continue;
       testWidgets('$name after a refresh or direct link', (tester) async {
         await open(tester, direct: true);
         await back(tester);
@@ -264,17 +344,56 @@ void main() {
         expect(find.text('profile'), findsOneWidget);
         expect(find.text('arrow'), findsNothing);
       });
+
+      testWidgets('$name after a direct link asks too', (tester) async {
+        await open(tester, direct: true);
+        await tap(tester, 'edit');
+        await back(tester);
+        await tester.pumpAndSettle();
+        await tap(tester, 'Leave');
+        expect(find.text('profile'), findsOneWidget);
+      });
     }
+
+    testWidgets('an edit made while saving still asks', (tester) async {
+      await open(tester);
+      await tap(tester, 'edit');
+      await tap(tester, 'start save');
+      await tap(tester, 'edit');
+      await tap(tester, 'saved');
+      await tap(tester, 'arrow');
+      expect(find.text(kUnsavedChangesMessage), findsOneWidget);
+    });
   });
 
   group('the page is unchanged (source pins)', () {
     final src = _squash(_path);
 
     test('back is BackToProfile in every state (loading, failed, form)', () {
-      expect(src, contains('child:BackToProfile(builder:_page),'));
+      expect(src, contains('child:BackToProfile(page:this,builder:_page),'));
       expect('onBack:back,'.allMatches(src), hasLength(3));
       expect(src, isNot(contains('goNamed(')));
       expect(src, isNot(contains('PopScope(')));
+    });
+
+    test('every edit is marked; only a finished save clears it', () {
+      expect(src, contains('onEdited:markEdited,'));
+      expect(src, contains('if(_datePickedDate!=null){markEdited();'));
+      for (final edit in [
+        'onUploaded:(url,file){editState((){',
+        'onTitleChanged:(val)=>editState(()=>_model.dropDownValue=val)',
+        'onBloodGroupChanged:(val)=>'
+            'editState(()=>_model.bloodDropDownValue=val)',
+        'onGenderChanged:(val)=>editState(()=>_model.genderValue=val)',
+      ]) {
+        expect(src, contains(edit));
+      }
+      expect(src, contains('markSaveStarted();awaitAppUsersTable().update('));
+      expect(
+          src,
+          contains('gender:_model.genderValue,));if(!mounted)return;'
+              "markSaved();showAppMessage(context,'Profilehasbeenupdated!',"));
+      expect('markSaved()'.allMatches(src), hasLength(1));
     });
 
     test('form only after the user document loaded', () {

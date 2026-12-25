@@ -8,6 +8,7 @@ Older entries (2026-11-26 to 2026-12-10): [archive/project-log-2026-11-26_to_202
 - `auth2_edit_profile_widget.dart` (1,904 → 342 lines) = load, photo, date picker, save (code identical to before, compared by script); layout in `edit_profile_view.dart` on `AppPage`, reusing `RegisterSheetField` / `RegisterSheetDropdown`. Only logic addition: no "saved" message if the page was closed while saving.
 - Labels sit above the boxes; "as on Racing License / Passport / Govt ID" and "in case of a minor" are notes on the card. The whole date box opens the picker.
 - Then (separate change): back returns to Profile (`BackToProfile`); with no page below (refresh / direct link) it opens Profile. The phone back button did nothing here before.
+- Unsaved changes: the page state uses `UnsavedChangesMixin` (`unsaved_changes.dart`); `BackToProfile(page:)` asks on arrow, phone back and iOS swipe. Typing, dropdowns, a picked date and an uploaded photo count as edits; only a finished save clears them.
 - Tests: `edit_profile_page_test.dart` (incl. real go_router back tests).
 
 ## 2026-12-26 — Profile page restyled (PF1)

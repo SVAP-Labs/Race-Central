@@ -5,6 +5,8 @@ import '/components/register_sheet.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/index.dart' show UserProfilePageWidget;
+import '/pages/user_pages/unsaved_changes.dart' show hasPageBelow;
 import 'auth2_edit_profile_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -197,6 +199,37 @@ class EditProfileView extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Back from Edit Profile returns to Profile (user 2026-12-26), for drivers and
+/// scrutineers: the header arrow (the `back` given to [builder]), the phone's
+/// back button and the iOS swipe. Profile is the page below; after a web
+/// refresh or a direct link there is none, so Profile is opened instead.
+class BackToProfile extends StatelessWidget {
+  const BackToProfile({super.key, required this.builder});
+
+  final Widget Function(VoidCallback back) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    void back() {
+      if (hasPageBelow(context)) {
+        context.safePop();
+      } else {
+        context.goNamed(UserProfilePageWidget.routeName);
+      }
+    }
+
+    return PopScope(
+      canPop: hasPageBelow(context),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          back();
+        }
+      },
+      child: builder(back),
     );
   }
 }

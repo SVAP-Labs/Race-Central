@@ -1,15 +1,18 @@
 // Edit Profile on the shared page template (2026-12-26): the layout is new, the
-// fields, checks, saving and back routing are the ones from before. No
-// Firebase / Supabase (the page itself is only checked as source).
+// fields, checks and saving are the ones from before. Back returns to Profile
+// (user, same day). No Firebase / Supabase (the page itself is only checked as
+// source).
 
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:race_central/authentication/auth_2_edit_profile/auth2_edit_profile_model.dart';
 import 'package:race_central/authentication/auth_2_edit_profile/edit_profile_view.dart';
 import 'package:race_central/authentication/profile_form_helpers.dart';
 import 'package:race_central/flutter_flow/form_field_controller.dart';
+import 'package:race_central/index.dart' show UserProfilePageWidget;
 
 const _path =
     'lib/authentication/auth_2_edit_profile/auth2_edit_profile_widget.dart';
@@ -204,16 +207,74 @@ void main() {
     }
   });
 
+  group('back returns to Profile', () {
+    // Home -> Profile -> Edit Profile, as the nav bar and Profile open them.
+    Future<GoRouter> open(WidgetTester tester, {bool direct = false}) async {
+      final router = GoRouter(
+        initialLocation: direct ? '/edit' : '/',
+        routes: [
+          GoRoute(path: '/', builder: (_, __) => const Text('home')),
+          GoRoute(
+            path: '/profile',
+            name: UserProfilePageWidget.routeName,
+            builder: (_, __) => const Text('profile'),
+          ),
+          GoRoute(
+            path: '/edit',
+            builder: (_, __) => BackToProfile(
+              builder: (back) => Scaffold(
+                body: TextButton(onPressed: back, child: const Text('arrow')),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      if (!direct) {
+        router.push('/profile');
+        await tester.pumpAndSettle();
+        router.push('/edit');
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('arrow'), findsOneWidget);
+      return router;
+    }
+
+    for (final (name, back) in <(String, Future<void> Function(WidgetTester))>[
+      ('header arrow', (tester) => tester.tap(find.text('arrow'))),
+      ('phone back', (tester) => tester.binding.handlePopRoute()),
+    ]) {
+      testWidgets('$name closes only this page', (tester) async {
+        final router = await open(tester);
+        await back(tester);
+        await tester.pumpAndSettle();
+        expect(find.text('profile'), findsOneWidget);
+        expect(find.text('arrow'), findsNothing);
+        // The Profile that was open, with Home still below it.
+        router.pop();
+        await tester.pumpAndSettle();
+        expect(find.text('home'), findsOneWidget);
+      });
+
+      testWidgets('$name after a refresh or direct link', (tester) async {
+        await open(tester, direct: true);
+        await back(tester);
+        await tester.pumpAndSettle();
+        expect(find.text('profile'), findsOneWidget);
+        expect(find.text('arrow'), findsNothing);
+      });
+    }
+  });
+
   group('the page is unchanged (source pins)', () {
     final src = _squash(_path);
 
-    test('back: scrutineers to their landing page, others to Events', () {
-      expect(
-          src,
-          contains('if(currentUserDocument?.role==UserRole.Scruitneer){'
-              'context.goNamed(ScruitneerLandingWidget.routeName);}else{'
-              'context.goNamed(UserEventsListPageWidget.routeName);}'));
-      expect(src, contains('PopScope(canPop:false,'));
+    test('back is BackToProfile in every state (loading, failed, form)', () {
+      expect(src, contains('child:BackToProfile(builder:_page),'));
+      expect('onBack:back,'.allMatches(src), hasLength(3));
+      expect(src, isNot(contains('goNamed(')));
+      expect(src, isNot(contains('PopScope(')));
     });
 
     test('form only after the user document loaded', () {

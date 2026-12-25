@@ -351,6 +351,8 @@ with a pointer. Lines starting with ↳ are cross-reference notes added during t
   Firestore `users.is_tester = true`. Never widen this to all non-public events (would leak real
   organisers' drafts to Apple's reviewer). User agreed 2026-11-30 (also for prod testing, E5).
 - 2026-12-26 — Profile page restyle (user): navy `AppPage` header + photo card, rows in cards; for drivers AND scrutineers (shared page; other scrutineer screens still wait). Edit Profile in the same style afterwards, as a separate change once Profile is checked.
+- 2026-12-26 — Back on Edit Profile returns to Profile (user), for drivers and scrutineers: header arrow, phone back and iOS
+  swipe (`BackToProfile` in `edit_profile_view.dart`). Replaces the old targets (Events / scrutineer landing, R6).
 - 2026-12-26 — Profile version text (`kProfileVersionText` in `user_profile_page/profile_view.dart`) goes up by one on
   every deploy with `dart run tool/bump_version_text.dart` (user; replaces editing it by hand, 2026-11-29). It shows that
   the latest build is live — don't replace it with package_info. Profile's "Terms of Service" row is now "Privacy Policy"

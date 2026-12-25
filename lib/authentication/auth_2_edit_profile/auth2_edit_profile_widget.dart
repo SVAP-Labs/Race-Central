@@ -7,7 +7,6 @@ import '/components/app_message.dart';
 import '/components/app_page.dart';
 import '/components/app_skeleton.dart';
 import '/backend/backend.dart';
-import '/backend/schema/enums/enums.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -15,7 +14,6 @@ import '/flutter_flow/form_field_controller.dart';
 import '/flutter_flow/nav/role_guard.dart'
     show UserRoleSource, waitForUserLoaded;
 import '/flutter_flow/custom_functions.dart' as functions;
-import '/index.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'auth2_edit_profile_model.dart';
@@ -130,16 +128,6 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
     _model.dispose();
 
     super.dispose();
-  }
-
-  /// Scrutineers return to their own landing page; everyone else keeps going to
-  /// the events list.
-  void _goBack() {
-    if (currentUserDocument?.role == UserRole.Scruitneer) {
-      context.goNamed(ScruitneerLandingWidget.routeName);
-    } else {
-      context.goNamed(UserEventsListPageWidget.routeName);
-    }
   }
 
   Future<void> _pickDateOfBirth() async {
@@ -293,12 +281,12 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
         ),
       );
 
-  Widget _page() {
+  Widget _page(VoidCallback back) {
     if (_profileLoaded) {
       return EditProfileView(
         model: _model,
         photo: _photo(),
-        onBack: _goBack,
+        onBack: back,
         onTitleChanged: (val) => safeSetState(() => _model.dropDownValue = val),
         onPickDateOfBirth: _pickDateOfBirth,
         onBloodGroupChanged: (val) =>
@@ -310,7 +298,7 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
     if (_profileLoadFailed) {
       return AppPage.message(
         title: 'Edit Profile',
-        onBack: _goBack,
+        onBack: back,
         message: const AppEmptyState(
           icon: Icons.person_off_outlined,
           title: 'Profile not loaded',
@@ -321,7 +309,7 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
     }
     return AppPage.loading(
       title: 'Edit Profile',
-      onBack: _goBack,
+      onBack: back,
       skeleton: const AppSkeletonList(padding: EdgeInsets.zero),
     );
   }
@@ -333,10 +321,7 @@ class _Auth2EditProfileWidgetState extends State<Auth2EditProfileWidget> {
         FocusScope.of(context).unfocus();
         FocusManager.instance.primaryFocus?.unfocus();
       },
-      child: PopScope(
-        canPop: false,
-        child: _page(),
-      ),
+      child: BackToProfile(builder: _page),
     );
   }
 }

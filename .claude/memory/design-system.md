@@ -37,7 +37,8 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
 - Short feedback (errors, success, info): `showAppMessage(context, text, type: AppMessageType.error|success|info)`
   from `lib/components/app_message.dart` — floating rounded card, icon, accent from `error`/`success`/
   `tertiary`. Don't add new plain-text `SnackBar(content: Text(...))`.
-- Form field errors: `Form` + validators; `errorStyle` = `bodySmall` in theme `error`, `errorMaxLines: 2`.
+- Form field errors: `Form` + validators; `errorStyle` = `bodySmall` in theme `error`, `errorMaxLines: 2` (3 for half-width fields).
+- Profile-style forms (Edit Profile, 2026-12-26): label above a 50 dp box (`RegisterSheetField` / `RegisterSheetDropdown`, text boxes match: radius 12, `accent2` border, `tertiary` 2 dp focus), fields grouped in `AppCard`s under `AppSectionHeading`s, short pairs side by side and stacked when there is no room.
 - Text links on white ("Create Account", "Forgot password?") use `tertiary` blue, w600 — not gold (low
   contrast). Checkbox tick on gold uses `primaryText`.
 - Messages are plain, polite sentences ("Please enter …"), no "Error:" prefix, no raw backend text.

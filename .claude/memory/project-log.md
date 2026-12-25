@@ -4,6 +4,11 @@ Newest first. Each entry: date, what changed, why, files, follow-ups.
 
 Older entries (2026-11-26 to 2026-12-10): [archive/project-log-2026-11-26_to_2026-12-10.md](archive/project-log-2026-11-26_to_2026-12-10.md).
 
+## 2026-12-26 — Edit Profile restyled (PF1)
+- `auth2_edit_profile_widget.dart` (1,904 → 342 lines) = load, photo, date picker, save, back (code identical to before, compared by script); layout in `edit_profile_view.dart` on `AppPage`, reusing `RegisterSheetField` / `RegisterSheetDropdown`. Only logic addition: no "saved" message if the page was closed while saving.
+- Labels sit above the boxes; "as on Racing License / Passport / Govt ID" and "in case of a minor" are notes on the card. The whole date box opens the picker.
+- Tests: `edit_profile_page_test.dart`; 1,319 passing.
+
 ## 2026-12-26 — Profile page restyled (PF1)
 - `user_profile_page_widget.dart` = data + actions (unchanged); layout in `profile_view.dart` on `AppPage`. New `lib/components/app_list_row.dart` (`AppListCard`, `AppListRow`); `PushSettingsRow` uses it. Old banner, gradient title and button animation gone.
 - "Terms of Service" → "Privacy Policy" (same link). Version text raised per deploy by `tool/bump_version_text.dart` (not run yet; next = `v 1.0.4_B7.26`).

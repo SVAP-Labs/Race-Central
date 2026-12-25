@@ -350,9 +350,11 @@ with a pointer. Lines starting with ↳ are cross-reference notes added during t
   belongs to the demo organiser (`app_version.demo_organiser_id`); testers are flagged by hand with
   Firestore `users.is_tester = true`. Never widen this to all non-public events (would leak real
   organisers' drafts to Apple's reviewer). User agreed 2026-11-30 (also for prod testing, E5).
-- 2026-11-29 — Profile version text (`v 1.0.3_B7.25` on `user_profile_page`) is updated by hand by the
-  user before each web deploy, as an indicator that the latest build is live. Intentional — don't
-  replace it with pubspec/package_info.
+- 2026-12-26 — Profile page restyle (user): navy `AppPage` header + photo card, rows in cards; for drivers AND scrutineers (shared page; other scrutineer screens still wait). Edit Profile in the same style afterwards, as a separate change once Profile is checked.
+- 2026-12-26 — Profile version text (`kProfileVersionText` in `user_profile_page/profile_view.dart`) goes up by one on
+  every deploy with `dart run tool/bump_version_text.dart` (user; replaces editing it by hand, 2026-11-29). It shows that
+  the latest build is live — don't replace it with package_info. Profile's "Terms of Service" row is now "Privacy Policy"
+  (it always opened that page).
 - 2026-11-27 — `migration_to_flutter` is the working branch; `flutterflow` only receives FlutterFlow exports.
 - 2026-11-27 — iOS: develop on Windows, user builds/signs on their Mac in Xcode.
 - 2026-11-26 — Web hosting after the FlutterFlow URL: not decided yet.

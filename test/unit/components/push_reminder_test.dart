@@ -121,7 +121,7 @@ void main() {
       expect(
         _read('$_pages/user_profile_page/user_profile_page_widget.dart'),
         matches(RegExp(
-            r'if \(pushSupported &&\s*currentUserDocument\?\.role == UserRole\.Driver\)\s*const Padding\([\s\S]{0,200}PushSettingsRow\(\)')),
+            r'showNotifications:\s*pushSupported &&\s*currentUserDocument\?\.role == UserRole\.Driver,')),
       );
       expect(
         _read(

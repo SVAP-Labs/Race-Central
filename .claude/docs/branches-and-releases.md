@@ -17,6 +17,9 @@ Reference for CLAUDE.md. Read before building a release, merging into `main` or 
   every conflict resolved (owned by `release-platform`).
 
 ## Building releases
+- **Before every deploy (web or store):** `dart run tool/bump_version_text.dart`, then commit. It raises the
+  version text on the Profile page (`v 1.0.4_B7.26` → `…B7.27`; app version from `pubspec.yaml`), so you can
+  see that the latest build is live.
 - Build store releases from a clean `main` (a separate git worktree if the working folder has
   uncommitted work). Release checklists: `.claude/memory/release-checklist.md` and `docs/`.
 - Android signing: `android/key.properties` (git-ignored) — never print, log or commit key material.

@@ -49,6 +49,7 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
 - `StatusChip(type, icon, label, onTap?)` — status pills (success/error/info); tappable only with onTap.
 - `AppNavBar` — bottom bar for both roles (white, floating, gold pill + blue icon on the open tab).
 - `NotificationsBell` (Race Day, 2026-12-25): 48 dp IconButton, `tertiary` bell, `error` badge, '9+' above 9. `NotificationTile`: notice-card look; unread = gold badge, w600 title, `tertiary` dot; read = `primaryBackground` badge, w500.
+- `AppListCard(rows)` / `AppListRow(icon, label, value?, onTap)` (`app_list_row.dart`, 2026-12-26): settings-style rows in one card, 56 dp, `tertiary` icon, w500 label, hairline between. Destructive action = `error` text button below, not a row.
 - `PullToRefresh` — pull-down reload in theme gold, mouse drag on web.
 
 ## Driver Home + Events look (user approved, 2026-12-21)

@@ -4,7 +4,12 @@ Newest first. Each entry: date, what changed, why, files, follow-ups.
 
 Older entries (2026-11-26 to 2026-12-10): [archive/project-log-2026-11-26_to_2026-12-10.md](archive/project-log-2026-11-26_to_2026-12-10.md).
 
-## 2026-12-25 — N2 bell + notifications list (uncommitted)
+## 2026-12-26 — Profile page restyled (PF1)
+- `user_profile_page_widget.dart` = data + actions (unchanged); layout in `profile_view.dart` on `AppPage`. New `lib/components/app_list_row.dart` (`AppListCard`, `AppListRow`); `PushSettingsRow` uses it. Old banner, gradient title and button animation gone.
+- "Terms of Service" → "Privacy Policy" (same link). Version text raised per deploy by `tool/bump_version_text.dart` (not run yet; next = `v 1.0.4_B7.26`).
+- Tests: `profile_page_test.dart`, `tool/bump_version_text_test.dart`.
+
+## 2026-12-25 — N2 bell + notifications list (4af7479)
 - Live check: table applied and locked, `send-push` v2 = repo; `my-notifications` v1 deployed later the same day = repo (401 without a login, web preflight OK). Not yet tried with a real login.
 - `lib/backend/push/my_notifications.dart` (unread/arrivals notifiers, fetch, markRead), `lib/components/notifications_bell.dart` (Race Day AppBar), `lib/pages/user_pages/notifications_page/` (AppPage; driver-only route `/notifications`, 47 routes). `openPushRoute` shared by push tap and list; a tapped push marks its row read; sign-out clears the count.
 - Tests: `notifications_page_test.dart`; 1,301 passing; analyze 41.

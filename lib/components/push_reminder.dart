@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import '/backend/push/push_notifications.dart';
+import '/components/app_list_row.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'package:flutter/material.dart';
 
-/// Profile row "Notifications — On / Off" (2026-12-25), same look as the
-/// other App Settings rows. Off: asks for permission (or offers the phone
+/// Profile row "Notifications — On / Off" (2026-12-25), inside an
+/// `AppListCard`. Off: asks for permission (or offers the phone
 /// settings). On: opens the phone settings, the only place to turn it off.
 class PushSettingsRow extends StatefulWidget {
   const PushSettingsRow({super.key});
@@ -23,75 +24,24 @@ class _PushSettingsRowState extends State<PushSettingsRow> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = FlutterFlowTheme.of(context);
     return ValueListenableBuilder<PushPermission?>(
       valueListenable: PushNotifications.permission,
       builder: (context, permission, _) {
         final on = permission == PushPermission.on;
-        final value = switch (permission) {
-          PushPermission.on => 'On',
-          PushPermission.off => 'Off',
-          null => '-',
-        };
-        void onTap() => unawaited(on
-            ? PushNotifications.openPhoneSettings()
-            : PushNotifications.turnOn(context));
-        return Semantics(
-          button: true,
-          label: 'Notifications, $value',
-          excludeSemantics: true,
-          onTap: onTap,
-          child: InkWell(
-            splashColor: Colors.transparent,
-            focusColor: Colors.transparent,
-            hoverColor: Colors.transparent,
-            highlightColor: Colors.transparent,
-            onTap: onTap,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 50.0),
-              padding: const EdgeInsets.all(12.0),
-              decoration: BoxDecoration(
-                color: theme.secondaryBackground,
-                boxShadow: [
-                  BoxShadow(
-                    blurRadius: 3.0,
-                    color: Colors.black.withValues(alpha: 0.2),
-                    offset: const Offset(0.0, 1.0),
-                  ),
-                ],
-                borderRadius: BorderRadius.circular(8.0),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    on
-                        ? Icons.notifications_active_outlined
-                        : Icons.notifications_off_outlined,
-                    color: theme.secondaryText,
-                    size: 24.0,
-                  ),
-                  const SizedBox(width: 12.0),
-                  Expanded(
-                    child: Text(
-                      'Notifications',
-                      style: theme.labelLarge.override(letterSpacing: 0.0),
-                    ),
-                  ),
-                  Text(
-                    value,
-                    style: theme.labelLarge.override(
-                      color: on ? theme.tertiary : theme.secondaryText,
-                      letterSpacing: 0.0,
-                    ),
-                  ),
-                  const SizedBox(width: 8.0),
-                  Icon(Icons.arrow_forward_ios,
-                      color: theme.secondaryText, size: 18.0),
-                  const SizedBox(width: 8.0),
-                ],
-              ),
-            ),
-          ),
+        return AppListRow(
+          icon: on
+              ? Icons.notifications_active_outlined
+              : Icons.notifications_off_outlined,
+          label: 'Notifications',
+          value: switch (permission) {
+            PushPermission.on => 'On',
+            PushPermission.off => 'Off',
+            null => '-',
+          },
+          valueColor: on ? FlutterFlowTheme.of(context).tertiary : null,
+          onTap: () => unawaited(on
+              ? PushNotifications.openPhoneSettings()
+              : PushNotifications.turnOn(context)),
         );
       },
     );

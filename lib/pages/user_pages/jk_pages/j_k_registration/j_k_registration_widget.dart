@@ -1,3 +1,4 @@
+import '/backend/push/push_notifications.dart';
 import '/components/app_file_upload.dart';
 import '/components/app_file_upload_presets.dart';
 import '/components/app_message.dart';
@@ -11842,6 +11843,7 @@ width: 1.5,
                                                       context.goNamed(
                                                           UserEventsListPageWidget
                                                               .routeName);
+                                                      PushNotifications.remindAfterSubmit();
                                                     }
                                                   } else {
                                                     showAppMessage(context,

@@ -1,6 +1,6 @@
 # Push notifications: what we send and when
 
-**Owner:** Race Central app team · **Last updated:** 2026-12-20 · **Status:** being built (nothing is sent yet)
+**Owner:** Race Central app team · **Last updated:** 2026-12-25 · **Status:** being built (nothing is sent yet)
 
 This is the single list of every push notification the Race Central app sends. Any new notification, or a
 change to wording, recipients or trigger, is made **here first** and agreed before the code changes.
@@ -82,11 +82,31 @@ deleting the account removes that phone.
 ## 3. Behaviour on the phone
 
 - **Permission:** asked once, the first time a driver opens Race Day or Events, after a short explanation
-  ("Get race updates"). "Not now" means the app does not ask again; the driver can turn it on in phone
-  settings.
+  ("Get race updates"). After "Not now", the driver can turn it on from the Profile page, the reminder after
+  submitting an entry, or the card on the Notice Board (version after 1.0.4).
 - **App closed or in background:** normal system notification; tapping it opens the screen above.
 - **App open:** shown as an in-app message at the bottom of the screen.
 - **Android:** flag icon in brand blue in the status bar.
+
+---
+
+## 3a. Stored notifications (N2) — table and functions live since 2026-12-25
+
+`send-push` stores every message in `public.user_notifications` (one row per driver) **before** sending it, so
+drivers can see it in the app even with notifications off, and it stays as history.
+
+- **Table:** locked like `device_tokens`. `batch_id` groups one message sent to many drivers; `push_status` is
+  `sent` (accepted by Google, not proof it was seen), `failed`, `no_device` or `pending`; `read_at` = opened in
+  the app. Rows are kept; the app lists the last 90 days.
+- **Reading:** Edge Function `my-notifications` (checks the Firebase login, own rows only): `list`, `count`,
+  `mark_read`.
+- **In the app** (version after 1.0.4): bell with the unread count on Race Day → list. Opening a message in the
+  list, or tapping the push itself, marks it as read.
+- **Sending again** (later, with summons): updates the same row (`send_count` + 1, new `last_sent_at`, unread again).
+- **Go live (user), in this order** (all done 2026-12-25):
+  1. SQL Editor: run `supabase/proposed/2026-12-25_n2_user_notifications.sql`, then its VERIFY query.
+  2. `npx supabase functions deploy send-push --no-verify-jwt --use-api --project-ref rapbhkvgkjmcmlbamwlz`
+  3. `npx supabase functions deploy my-notifications --no-verify-jwt --use-api --project-ref rapbhkvgkjmcmlbamwlz`
 
 ---
 
@@ -97,6 +117,7 @@ deleting the account removes that phone.
 | 1 | Does the organiser app ever save a notice as a draft first (e.g. `published_at` empty)? If so, N-01 should fire when it is published, not when it is inserted. | Fire on insert |
 | 2 | `event_noticeboard.notice_severity` (true/false): does `true` mean urgent? If so, mark urgent notices `⚠ Urgent notice · {event_name}`. | Not used |
 | 3 | ~~Are remarks written only by scrutineers?~~ Settled: N-04 fires only on scrutineer saves (`scrutinised_at` changes). | — |
+| 5 | Privacy policy: also mention that sent notifications are stored (N2). | Add before the list ships |
 | 4 | ~~Privacy policy should mention notifications and device tokens.~~ Done 2026-12-20 (`docs/store/privacy-policy.md`); publish the updated page before the release. | — |
 
 ---
@@ -117,3 +138,4 @@ deleting the account removes that phone.
 | 2026-12-20 | First version: N-01 to N-04 agreed (drivers only, notices to approved entries). |
 | 2026-12-20 | N-03/N-04 triggered from the scrutiny tables; N-03c = second part OK while the other is already OK. |
 | 2026-12-20 | Moved to the Supabase design: tokens in `device_tokens`, Edge Functions `register-device` + `send-push`; no Firebase rules, index or Cloud Function. |
+| 2026-12-25 | N2: messages stored in `user_notifications` (live), read through `my-notifications`; bell + list built. |

@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import '/backend/push/my_notifications.dart';
 import '/backend/push/push_notifications.dart';
 import '/backend/schema/enums/enums.dart';
 import '/components/app_empty_state.dart';
 import '/backend/supabase/driver_entries.dart';
 import '/components/app_message.dart';
+import '/components/notifications_bell.dart';
 import '/components/pull_to_refresh.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/supabase/supabase.dart';
@@ -124,6 +126,7 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
     // Shown again (e.g. go back from a form reuses this State): reload the
     // entries so a just-submitted registration shows its new status.
     _model.entries.invalidate();
+    unawaited(MyNotifications.refreshUnread());
   }
 
   @override
@@ -135,6 +138,7 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
 
   /// Pull-to-refresh: reloads the entries; keeps the list if it fails.
   Future<void> _refreshEntries() async {
+    unawaited(MyNotifications.refreshUnread());
     try {
       await _model.entries.refresh();
       if (mounted) {
@@ -188,7 +192,8 @@ class _UserHomePageWidgetState extends State<UserHomePageWidget>
             ),
           ),
           // HI1: past races, shown with or without current races.
-          actions: [PastRacesLink()],
+          // N2: notifications bell with the unread count.
+          actions: [NotificationsBell(), PastRacesLink()],
           centerTitle: false,
           elevation: 20.0,
         ),

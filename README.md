@@ -78,7 +78,7 @@ Keep the same Flutter version on every machine.
 | `lib/backend/` | Supabase tables, Firestore schema, API calls |
 | `firebase/` | Firestore/Storage rules, indexes, Cloud Functions |
 | `supabase/proposed/` | Proposed database changes (forward + rollback SQL), applied manually |
-| `supabase/functions/` | Supabase Edge Functions (`register-device`, `send-push`) for push notifications |
+| `supabase/functions/` | Supabase Edge Functions (`register-device`, `send-push`, `my-notifications`) for push notifications |
 | `test/unit/` | Unit, widget and source-pin tests |
 | `docs/` | Documentation (see above) |
 
@@ -87,6 +87,8 @@ Keep the same Flutter version on every machine.
 Drivers get push notifications on Android and iPhone (web later). **What** is sent and **when** is listed in
 [docs/push-notifications.md](docs/push-notifications.md). All logic lives in **Supabase**; Firebase only
 delivers the message to the phone.
+
+**🆕 = built, not live yet** (2026-12-25); everything in Supabase is live.
 
 ### 1. A driver's phone is registered
 
@@ -101,7 +103,12 @@ sequenceDiagram
 
     D->>App: Opens Race Day / Events (first time)
     App->>D: "Get race updates" explanation → system permission prompt
-    D-->>App: Allow
+    alt Allow
+        D-->>App: Allow
+    else Not now
+        D-->>App: Not now
+        Note over D,App: 🆕 Can turn it on later: Profile row,<br/>reminder after submitting an entry, Notice Board card
+    end
     App->>FB: Get this phone's device token
     FB-->>App: token
     App->>RD: token + driver's Firebase login token
@@ -110,7 +117,7 @@ sequenceDiagram
     Note over App,DB: Logout / account delete → app calls register-device to remove the phone
 ```
 
-### 2. Something happens → notification is sent
+### 2. Something happens → notification is saved and sent
 
 ```mermaid
 flowchart TD
@@ -126,6 +133,7 @@ flowchart TD
         TRG{{"Database triggers<br/>(schema race_notify)<br/>decide N-01 … N-04"}}
         NET["pg_net<br/>async HTTPS call<br/>(save never waits)"]
         SP["Edge Function send-push<br/>checks secret · builds wording"]
+        UN[("user_notifications<br/>one row per driver (locked)")]
         DT[("device_tokens<br/>drivers' phones")]
     end
 
@@ -139,6 +147,7 @@ flowchart TD
     T1 & T2 & T3 --> TRG
     TRG -->|"only on a real change"| NET
     NET --> SP
+    SP -.->|"save first, then the push result"| UN
     SP -->|"look up phones"| DT
     SP -->|"one message per phone"| FCM
     FCM -->|Android| PHONE["📱 Driver's phone"]
@@ -154,8 +163,38 @@ flowchart TD
 | N-03 Scrutiny OK | Scrutineer save sets `passed` on the vehicle / driver check | Race Day |
 | N-04 Scrutineer remarks | Scrutineer save changes remarks while not OK | Race Day |
 
+### 3. 🆕 The driver reads the list
+
+Works with notifications off too, and is the history of what was sent. The table and
+function are live (2026-12-25); the bell and list in the app are built for the version after 1.0.4.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor D as Driver
+    participant App as Race Central app<br/>(bell on Race Day)
+    participant MN as Edge Function<br/>my-notifications
+    participant DB as Supabase table<br/>user_notifications (locked)
+
+    D->>App: Opens Race Day
+    App->>MN: count + driver's Firebase login token
+    MN->>MN: Verify Firebase login<br/>find app_users row by firebase_uid
+    MN->>DB: This driver's unread messages, last 90 days
+    MN-->>App: unread count
+    App->>D: Bell with unread count
+    D->>App: Taps the bell
+    App->>MN: list (same login check)
+    MN-->>App: messages, newest first
+    D->>App: Taps a message (here or the push itself)
+    App->>MN: mark_read
+    MN->>DB: Set read_at
+    App->>D: Opens Race Day or the Noticeboard
+```
+
 **Setup pieces:** trigger + table SQL in `supabase/proposed/2026-12-20_n1_push_notifications.sql` (applied by
 hand), Edge Functions in `supabase/functions/`, app code in `lib/backend/push/push_notifications.dart`.
+History table: `supabase/proposed/2026-12-25_n2_user_notifications.sql`; go-live order in
+[docs/push-notifications.md](docs/push-notifications.md) section 3a.
 Secrets (never in git): `RACE_NOTIFY_SECRET` (Edge Function + Supabase Vault) and `FCM_SERVICE_ACCOUNT`
 (Google service account with only the Firebase Cloud Messaging role).
 

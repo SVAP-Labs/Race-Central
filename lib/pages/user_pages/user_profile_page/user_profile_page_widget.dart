@@ -1,7 +1,9 @@
 import '/auth/account_delete_flow.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/authentication/support_alert/support_alert_widget.dart';
+import '/backend/push/push_notifications.dart';
 import '/backend/schema/enums/enums.dart';
+import '/components/push_reminder.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_animations.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -525,6 +527,14 @@ class _UserProfilePageWidgetState extends State<UserProfilePageWidget>
                     ],
                   ),
                 ),
+                // Notifications on/off (drivers, phones only; 2026-12-25).
+                if (pushSupported &&
+                    currentUserDocument?.role == UserRole.Driver)
+                  const Padding(
+                    padding:
+                        EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 0.0),
+                    child: PushSettingsRow(),
+                  ),
                 Builder(
                   builder: (context) => Padding(
                     padding:

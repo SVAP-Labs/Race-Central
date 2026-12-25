@@ -1,3 +1,4 @@
+import '/backend/push/my_notifications.dart';
 import '/backend/push/push_notifications.dart';
 import 'dart:async';
 
@@ -63,6 +64,7 @@ class FirebaseAuthManager extends AuthManager
     // Stop this device getting the signed-out user's notifications (needs
     // the login still active; never throws, max 5 s).
     await PushNotifications.unregister();
+    MyNotifications.clear();
     return FirebaseAuth.instance.signOut();
   }
 

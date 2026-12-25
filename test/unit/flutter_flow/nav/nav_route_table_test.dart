@@ -94,6 +94,7 @@ const Map<String, (bool, Set<UserRole>?)> expectedTable = {
   // TA1 tyre lots (2026-12-06).
   '/tyreLots': (true, _scrut),
   // HI1 race history (2026-12-13).
+  '/notifications': (true, _driver),
   '/race-history': (true, _driver),
   '/past-event': (true, _driver),
   // Sporting (legacy).
@@ -200,8 +201,8 @@ void main() {
     }
   });
 
-  test('46 routes (driver Home added /driver-home; W1 removed weight check; TA1 added /tyreLots; HI1 added /race-history + /past-event; guest mode added /guest-events)', () {
-    expect(routes.length, 46);
+  test('47 routes (N2 added /notifications; driver Home added /driver-home; W1 removed weight check; TA1 added /tyreLots; HI1 added /race-history + /past-event; guest mode added /guest-events)', () {
+    expect(routes.length, 47);
     expect(routes.any((r) => r.path == '/weightCheck'), isFalse);
   });
 

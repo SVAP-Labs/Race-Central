@@ -1,6 +1,12 @@
+import 'dart:async';
+
+import '/auth/firebase_auth/auth_util.dart';
+import '/backend/push/push_notifications.dart';
+import '/backend/schema/enums/enums.dart';
 import '/backend/supabase/supabase.dart';
 import '/components/app_empty_state.dart';
 import '/components/app_page.dart';
+import '/components/push_reminder.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/user_pages/function_pages/event_info_helpers.dart';
@@ -41,15 +47,43 @@ class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
     if (hasEventInfoId(widget.eventId)) {
       _noticesFuture = _loadNotices();
     }
+    PushNotifications.permission.addListener(_onPushPermission);
+    unawaited(_checkPushCard());
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
 
   @override
   void dispose() {
+    PushNotifications.permission.removeListener(_onPushPermission);
     _model.dispose();
 
     super.dispose();
+  }
+
+  /// "Notifications are off" card: drivers only, hidden for 14 days once closed.
+  bool _pushCardDue = false;
+
+  bool get _showPushCard =>
+      _pushCardDue && PushNotifications.permission.value == PushPermission.off;
+
+  void _onPushPermission() => safeSetState(() {});
+
+  Future<void> _checkPushCard() async {
+    if (currentUserDocument?.role != UserRole.Driver) {
+      return;
+    }
+    final due = await PushNotifications.noticeCardDue();
+    if (!due || !mounted) {
+      return;
+    }
+    safeSetState(() => _pushCardDue = true);
+    await PushNotifications.refresh();
+  }
+
+  void _closePushCard() {
+    safeSetState(() => _pushCardDue = false);
+    unawaited(PushNotifications.closeNoticeCard());
   }
 
   /// Event notices, loaded once (E7); replaced by Retry.
@@ -134,6 +168,11 @@ class _NoticeBoardPageWidgetState extends State<NoticeBoardPageWidget> {
           title: _title,
           subtitle: _eventName,
           children: [
+            if (_showPushCard)
+              PushOffCard(
+                onTurnOn: () => PushNotifications.turnOn(context),
+                onClose: _closePushCard,
+              ),
             if (notices.isEmpty)
               const AppEmptyState(
                 icon: Icons.sticky_note_2_outlined,

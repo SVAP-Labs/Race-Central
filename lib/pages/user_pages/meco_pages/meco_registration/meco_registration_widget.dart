@@ -1,3 +1,4 @@
+import '/backend/push/push_notifications.dart';
 import '/components/step_progress_header.dart';
 import '/components/app_message.dart';
 import '/components/status_chip.dart';
@@ -10796,6 +10797,7 @@ class _MecoRegistrationWidgetState extends State<MecoRegistrationWidget> {
                                                       context.goNamed(
                                                           UserEventsListPageWidget
                                                               .routeName);
+                                                      PushNotifications.remindAfterSubmit();
                                                     }
                                                   } else {
                                                     showAppMessage(context,

@@ -285,7 +285,7 @@ void main() {
   group('Race Day entry points', () {
     test('Race Day keeps its loader and only adds the two entry points', () {
       final src = _src(_home);
-      expect(src, contains('actions: [PastRacesLink()],'));
+      expect(src, contains('actions: [NotificationsBell(), PastRacesLink()],'));
       expect(src, contains('SeePastRacesButton(),'));
       expect(src, contains('_model.entries.forDriver(valueOrDefault('));
       expect(src.contains('loadDriverRaceHistory'), isFalse);

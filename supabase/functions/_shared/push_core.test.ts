@@ -6,8 +6,13 @@ import {
   buildNotification,
   chunk,
   driverIdsOf,
+  driversByStatus,
   fcmMessage,
   isDeadTokenResponse,
+  listSince,
+  MARK_READ_MAX,
+  notificationRows,
+  parseMyNotificationsBody,
   parseRegisterBody,
   REMARKS_MAX,
   secretMatches,
@@ -96,4 +101,56 @@ test("register body check", () => {
   assert.equal(parseRegisterBody({ action: "register", token: "", platform: "iOS" }), null);
   assert.equal(parseRegisterBody({ action: "register", token: "t", platform: "web" }), null);
   assert.equal(parseRegisterBody(null), null);
+});
+
+const UID = "3b3c58c3-9d99-496a-b127-68a5998c7452";
+
+test("N2 stored rows: one per driver, same batch and text; bad event id -> null", () => {
+  const n = buildNotification({ type: "N-01", event_id: UID, event_name: "R2", notice_title: "Grid" })!;
+  const rows = notificationRows(n, ["d1", "d2"], "b1");
+  assert.deepEqual(rows.map((r) => [r.batch_id, r.app_user_id]), [["b1", "d1"], ["b1", "d2"]]);
+  assert.equal(rows[0].title, "New notice · R2");
+  assert.equal(rows[0].body, "Grid");
+  assert.equal(rows[0].event_id, UID);
+  assert.equal(rows[0].data.screen, "noticeboard");
+  assert.equal(notificationRows(buildNotification({ type: "N-02" })!, ["d1"], "b1")[0].event_id, null);
+});
+
+test("N2 push message carries the driver's row id only when stored", () => {
+  const n = buildNotification({ type: "N-02" })!;
+  assert.equal(fcmMessage("t", n, UID).message.data.notification_id, UID);
+  assert.equal("notification_id" in fcmMessage("t", n).message.data, false);
+  assert.equal("notification_id" in n.data, false, "shared data is not changed");
+});
+
+test("N2 push status per driver", () => {
+  assert.deepEqual(
+    driversByStatus(["two", "bad", "dead", "none"], [
+      { driverId: "two", outcome: "failed" },
+      { driverId: "two", outcome: "sent" },
+      { driverId: "bad", outcome: "dead" },
+      { driverId: "bad", outcome: "failed" },
+      { driverId: "dead", outcome: "dead" },
+    ]),
+    { sent: ["two"], failed: ["bad"], no_device: ["dead", "none"] },
+  );
+});
+
+test("N2 list goes back 90 days", () => {
+  assert.equal(listSince(new Date("2026-12-25T10:00:00Z")), "2026-09-26T10:00:00.000Z");
+});
+
+test("N2 my-notifications body check", () => {
+  assert.deepEqual(parseMyNotificationsBody({ action: "count" }), { action: "count" });
+  assert.deepEqual(parseMyNotificationsBody({ action: "list" }), { action: "list", before: null });
+  const before = "2026-12-25T10:00:00.123456+00:00";
+  assert.deepEqual(parseMyNotificationsBody({ action: "list", before }), { action: "list", before });
+  assert.equal(parseMyNotificationsBody({ action: "list", before: "yesterday" }), null);
+  assert.equal(parseMyNotificationsBody({ action: "list", before: "2026-99-99T10:00:00Z" }), null);
+  assert.deepEqual(parseMyNotificationsBody({ action: "mark_read", ids: [UID] }), { action: "mark_read", ids: [UID] });
+  assert.equal(parseMyNotificationsBody({ action: "mark_read", ids: [] }), null);
+  assert.equal(parseMyNotificationsBody({ action: "mark_read", ids: [UID, "x"] }), null);
+  assert.equal(parseMyNotificationsBody({ action: "mark_read", ids: Array(MARK_READ_MAX + 1).fill(UID) }), null);
+  assert.equal(parseMyNotificationsBody({ action: "delete" }), null);
+  assert.equal(parseMyNotificationsBody(null), null);
 });

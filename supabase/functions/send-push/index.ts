@@ -2,9 +2,11 @@
 //
 // Called only by the database triggers (pg_net) with the shared secret in the
 // `x-race-notify-secret` header. Builds the notification text
-// (../_shared/push_core.ts, see docs/push-notifications.md), finds the
+// (../_shared/push_core.ts, see docs/push-notifications.md), stores one row per
+// driver in `public.user_notifications` (N2, 2026-12-25), finds the
 // drivers' devices in `public.device_tokens` and sends through Firebase Cloud
 // Messaging (HTTP v1) with a Google service account. Dead tokens are deleted.
+// A problem with the stored rows never stops the push itself.
 // Logs counts only, never names or tokens.
 //
 // Deploy (user): supabase functions deploy send-push --no-verify-jwt
@@ -19,9 +21,12 @@ import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
 import {
   buildNotification,
   chunk,
+  type DeviceResult,
   driverIdsOf,
+  driversByStatus,
   fcmMessage,
   isDeadTokenResponse,
+  notificationRows,
   type PushNotification,
   secretMatches,
 } from "../_shared/push_core.ts";
@@ -72,50 +77,109 @@ async function googleAccessToken(sa: ServiceAccount): Promise<string> {
   return cachedToken.value;
 }
 
-async function tokensFor(driverIds: string[]): Promise<string[]> {
-  const tokens = new Set<string>();
+/** Stores the message for every driver, before sending. Returns driver id ->
+ * row id; drivers missing from it could not be stored (logged, never thrown). */
+async function saveNotifications(
+  n: PushNotification,
+  driverIds: string[],
+  batchId: string,
+): Promise<Map<string, string>> {
+  const saved = new Map<string, string>();
+  for (const rows of chunk(notificationRows(n, driverIds, batchId), 500)) {
+    try {
+      const { data, error } = await supabase
+        .from("user_notifications")
+        .insert(rows)
+        .select("id, app_user_id");
+      if (error) throw new Error(error.message);
+      for (const row of data ?? []) saved.set(row.app_user_id, row.id);
+    } catch (e) {
+      console.error("send-push: not stored", n.type, String(e));
+    }
+  }
+  return saved;
+}
+
+/** Records the push result on the stored rows (logged, never thrown). */
+async function saveStatuses(batchId: string, driverIds: string[], results: DeviceResult[]) {
+  for (const [status, ids] of Object.entries(driversByStatus(driverIds, results))) {
+    for (const group of chunk(ids, 200)) {
+      try {
+        const { error } = await supabase
+          .from("user_notifications")
+          .update({ push_status: status })
+          .eq("batch_id", batchId)
+          .in("app_user_id", group);
+        if (error) throw new Error(error.message);
+      } catch (e) {
+        console.error("send-push: status not stored", status, String(e));
+      }
+    }
+  }
+}
+
+interface Device {
+  token: string;
+  driverId: string;
+}
+
+async function devicesFor(driverIds: string[]): Promise<Device[]> {
+  const devices: Device[] = [];
   for (const ids of chunk(driverIds, 200)) {
     const { data, error } = await supabase
       .from("device_tokens")
-      .select("token")
+      .select("token, app_user_id")
       .in("app_user_id", ids);
     if (error) throw new Error(`device_tokens: ${error.message}`);
-    for (const row of data ?? []) if (row.token) tokens.add(row.token);
+    for (const row of data ?? []) {
+      if (row.token) devices.push({ token: row.token, driverId: row.app_user_id });
+    }
   }
-  return [...tokens];
+  return devices;
 }
 
-async function sendAll(n: PushNotification, tokens: string[]) {
+async function sendAll(
+  n: PushNotification,
+  devices: Device[],
+  rowIds: Map<string, string>,
+): Promise<DeviceResult[]> {
   const sa = serviceAccount();
   const accessToken = await googleAccessToken(sa);
   const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
-  let sent = 0;
-  let failed = 0;
+  const results: DeviceResult[] = [];
   const dead: string[] = [];
-  // 20 at a time keeps well inside FCM and Edge Function limits.
-  for (const group of chunk(tokens, 20)) {
-    await Promise.all(group.map(async (token) => {
+
+  async function sendOne({ token, driverId }: Device): Promise<DeviceResult["outcome"]> {
+    try {
       const res = await fetch(url, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(fcmMessage(token, n)),
+        body: JSON.stringify(fcmMessage(token, n, rowIds.get(driverId))),
       });
-      if (res.ok) {
-        sent++;
-        return;
-      }
+      if (res.ok) return "sent";
       const body = await res.json().catch(() => null);
-      if (isDeadTokenResponse(res.status, body)) dead.push(token);
-      else failed++;
+      if (!isDeadTokenResponse(res.status, body)) return "failed";
+      dead.push(token);
+      return "dead";
+    } catch {
+      // One phone's network error must not stop the others.
+      return "failed";
+    }
+  }
+
+  // 20 at a time keeps well inside FCM and Edge Function limits.
+  for (const group of chunk(devices, 20)) {
+    await Promise.all(group.map(async (device) => {
+      results.push({ driverId: device.driverId, outcome: await sendOne(device) });
     }));
   }
   if (dead.length > 0) {
     await supabase.from("device_tokens").delete().in("token", dead);
   }
-  return { sent, failed, removed: dead.length };
+  return results;
 }
 
 Deno.serve(async (req) => {
@@ -129,15 +193,35 @@ Deno.serve(async (req) => {
   if (!notification || driverIds.length === 0) {
     return Response.json({ sent: 0, skipped: true });
   }
+  const batchId = crypto.randomUUID();
+  const rowIds = await saveNotifications(notification, driverIds, batchId);
+  let devices: Device[] | null = null;
   try {
-    const tokens = await tokensFor(driverIds);
-    const result = tokens.length === 0
-      ? { sent: 0, failed: 0, removed: 0 }
-      : await sendAll(notification, tokens);
-    console.log("send-push", notification.type, { drivers: driverIds.length, devices: tokens.length, ...result });
-    return Response.json(result);
+    devices = await devicesFor(driverIds);
+    const results = devices.length === 0 ? [] : await sendAll(notification, devices, rowIds);
+    await saveStatuses(batchId, driverIds, results);
+    const count = (outcome: string) => results.filter((r) => r.outcome === outcome).length;
+    const summary = {
+      sent: count("sent"),
+      failed: count("failed"),
+      removed: count("dead"),
+      stored: rowIds.size,
+    };
+    console.log("send-push", notification.type, {
+      drivers: driverIds.length,
+      devices: devices.length,
+      ...summary,
+    });
+    return Response.json(summary);
   } catch (e) {
     console.error("send-push failed", notification.type, String(e));
+    // Nothing went out: failed for drivers with a phone (all, if unknown).
+    const targets = devices ? devices.map((d) => d.driverId) : driverIds;
+    await saveStatuses(
+      batchId,
+      driverIds,
+      targets.map((driverId) => ({ driverId, outcome: "failed" as const })),
+    );
     return new Response("Failed", { status: 500 });
   }
 });

@@ -49,6 +49,8 @@ export '/pages/scruitneer_pages/scruitny_pages/with_a_drop_page/with_a_drop_page
     show WithADropPageWidget;
 export '/pages/scruitneer_pages/tyre_lots_page/tyre_lots_page_widget.dart'
     show TyreLotsPageWidget;
+export '/pages/user_pages/notifications_page/notifications_page_widget.dart'
+    show NotificationsPageWidget;
 export '/pages/user_pages/race_history/race_history_page/race_history_page_widget.dart'
     show RaceHistoryPageWidget;
 export '/pages/user_pages/race_history/past_event_page/past_event_page_widget.dart'

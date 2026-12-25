@@ -4,6 +4,21 @@ Newest first. Each entry: date, what changed, why, files, follow-ups.
 
 Older entries (2026-11-26 to 2026-12-10): [archive/project-log-2026-11-26_to_2026-12-10.md](archive/project-log-2026-11-26_to_2026-12-10.md).
 
+## 2026-12-25 — N2 bell + notifications list (uncommitted)
+- Live check: table applied and locked, `send-push` v2 = repo; `my-notifications` v1 deployed later the same day = repo (401 without a login, web preflight OK). Not yet tried with a real login.
+- `lib/backend/push/my_notifications.dart` (unread/arrivals notifiers, fetch, markRead), `lib/components/notifications_bell.dart` (Race Day AppBar), `lib/pages/user_pages/notifications_page/` (AppPage; driver-only route `/notifications`, 47 routes). `openPushRoute` shared by push tap and list; a tapped push marks its row read; sign-out clears the count.
+- Tests: `notifications_page_test.dart`; 1,301 passing; analyze 41.
+
+## 2026-12-25 — N2 stored notifications: SQL + functions written
+- `supabase/proposed/2026-12-25_n2_user_notifications.sql` (+ rollback); `send-push` stores rows first, then sends (a storage problem never stops the push; one phone's network error no longer stops the others); new `my-notifications`; `_shared/firebase_auth.ts`. Triggers and `register-device` unchanged.
+- Checked: 14 node tests; `deno check`; SQL + rollback on local PGlite; both functions against fakes.
+
+## 2026-12-25 — Turn notifications on later (N1b, uncommitted)
+- `push_notifications.dart`: `permission` notifier, `refresh()` (also on app resume, registers the device when just allowed), `turnOn()` (system box, or phone settings when the phone won't ask again), `remindAfterSubmit()`, card snooze. Sign-out now blocks a registration still in flight.
+- UI `lib/components/push_reminder.dart` (`PushSettingsRow`, `PushOffCard`): Profile, Notice Board. MECO/IAME/JK Submit call `remindAfterSubmit()` after the page change; submit data and messages unchanged.
+- Tests `push_reminder_test.dart`. The permission box and settings jump need a real phone (not covered by tests).
+- Don't run several `flutter test` processes at once (they clash in `build/test_cache`); one run with `-j 14` instead.
+
 ## 2026-12-23 — UP1 shared upload component; profile photos switched (uncommitted)
 - Inventory `.claude/memory/up1-upload-inventory.md`: 6 live upload spots (P1/P2 profile, J1 JK ID proof, J2 JK insurance PDF, I1 IAME payment proof, S1 engine seal photo).
 - Built `lib/backend/app_upload.dart`, `lib/components/app_file_upload.dart`, `app_file_upload_presets.dart` (per-spot presets = today's exact rules; user: no functional / no Supabase changes). QA PASS with notes; double-decode crash in `appUploadFileName` fixed. Dead IAME `upload_document/` deleted.

@@ -314,6 +314,13 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         ),
         // HI1 race history (2026-12-13): Driver only, read-only.
         FFRoute(
+          name: NotificationsPageWidget.routeName,
+          path: NotificationsPageWidget.routePath,
+          requireAuth: true,
+          allowedRoles: const {UserRole.Driver},
+          builder: (context, params) => NotificationsPageWidget(),
+        ),
+        FFRoute(
           name: RaceHistoryPageWidget.routeName,
           path: RaceHistoryPageWidget.routePath,
           requireAuth: true,

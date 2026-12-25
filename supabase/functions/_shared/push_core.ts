@@ -125,13 +125,14 @@ export function isDeadTokenResponse(status: number, body: unknown): boolean {
     details.some((d) => d && d.errorCode === "UNREGISTERED");
 }
 
-/** FCM v1 message for one device. */
-export function fcmMessage(token: string, n: PushNotification) {
+/** FCM v1 message for one device. [notificationId] = the driver's stored row,
+ * so a tap can mark it as read (older app versions ignore it). */
+export function fcmMessage(token: string, n: PushNotification, notificationId?: string) {
   return {
     message: {
       token,
       notification: { title: n.title, body: n.body },
-      data: n.data,
+      data: notificationId ? { ...n.data, notification_id: notificationId } : n.data,
       android: { priority: "HIGH", notification: { color: "#0A47A2" } },
       apns: { payload: { aps: { sound: "default" } } },
     },
@@ -159,4 +160,87 @@ export function parseRegisterBody(body: unknown):
   if (!token || token.length > 4096) return null;
   if (platform !== "Android" && platform !== "iOS") return null;
   return { action, token, platform };
+}
+
+// ---------------------------------------------------------------------------
+// N2: stored notifications (public.user_notifications)
+// ---------------------------------------------------------------------------
+
+export const LIST_PAGE_SIZE = 50;
+export const LIST_DAYS = 90;
+export const MARK_READ_MAX = 100;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** One row per driver for a message; the table fills in the other columns. */
+export function notificationRows(n: PushNotification, driverIds: string[], batchId: string) {
+  const eventId = n.data.event_id ?? "";
+  return driverIds.map((id) => ({
+    batch_id: batchId,
+    app_user_id: id,
+    type: n.type,
+    title: n.title,
+    body: n.body,
+    event_id: UUID.test(eventId) ? eventId : null,
+    data: n.data,
+  }));
+}
+
+export type PushStatus = "sent" | "failed" | "no_device";
+
+export interface DeviceResult {
+  driverId: string;
+  outcome: "sent" | "failed" | "dead";
+}
+
+/** Drivers grouped by push result. A driver with several phones counts as sent
+ * when one accepted it; only dead tokens (or none) = no device. */
+export function driversByStatus(
+  driverIds: string[],
+  results: DeviceResult[],
+): Record<PushStatus, string[]> {
+  const out: Record<PushStatus, string[]> = { sent: [], failed: [], no_device: [] };
+  for (const id of driverIds) {
+    const own = results.filter((r) => r.driverId === id).map((r) => r.outcome);
+    if (own.includes("sent")) out.sent.push(id);
+    else if (own.includes("failed")) out.failed.push(id);
+    else out.no_device.push(id);
+  }
+  return out;
+}
+
+/** Oldest send time the driver's list shows. */
+export function listSince(now: Date): string {
+  return new Date(now.getTime() - LIST_DAYS * 24 * 60 * 60 * 1000).toISOString();
+}
+
+export type MyNotificationsBody =
+  | { action: "list"; before: string | null }
+  | { action: "count" }
+  | { action: "mark_read"; ids: string[] };
+
+/** my-notifications body check; null = bad request. */
+export function parseMyNotificationsBody(body: unknown): MyNotificationsBody | null {
+  if (!body || typeof body !== "object") return null;
+  const b = body as Payload;
+  switch (text(b.action)) {
+    case "count":
+      return { action: "count" };
+    case "list": {
+      if (b.before === undefined || b.before === null) return { action: "list", before: null };
+      const before = text(b.before);
+      // Kept as sent: a JS Date would drop the microseconds and repeat a row.
+      return /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/.test(before) &&
+          !Number.isNaN(Date.parse(before))
+        ? { action: "list", before }
+        : null;
+    }
+    case "mark_read": {
+      if (!Array.isArray(b.ids) || b.ids.length === 0 || b.ids.length > MARK_READ_MAX) return null;
+      const ids = b.ids.map(text);
+      return ids.every((id) => UUID.test(id)) ? { action: "mark_read", ids } : null;
+    }
+    default:
+      return null;
+  }
 }

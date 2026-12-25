@@ -48,6 +48,7 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
 - `ScrutinyStatusBadge(status)` (`lib/components/scrutiny_status_badge.dart`, 2026-12-20): OK = `success`, In Progress = `tertiary`, Pending = orange `0xFFE67E22` (original hub colour, kept); white labelSmall w600. Use for every scrutiny status (hub cards, hub counts dots via `scrutinyStatusColor`, driver Race Day panel).
 - `StatusChip(type, icon, label, onTap?)` — status pills (success/error/info); tappable only with onTap.
 - `AppNavBar` — bottom bar for both roles (white, floating, gold pill + blue icon on the open tab).
+- `NotificationsBell` (Race Day, 2026-12-25): 48 dp IconButton, `tertiary` bell, `error` badge, '9+' above 9. `NotificationTile`: notice-card look; unread = gold badge, w600 title, `tertiary` dot; read = `primaryBackground` badge, w500.
 - `PullToRefresh` — pull-down reload in theme gold, mouse drag on web.
 
 ## Driver Home + Events look (user approved, 2026-12-21)

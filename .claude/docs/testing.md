@@ -14,6 +14,9 @@ Reference for CLAUDE.md. Read before writing or running tests.
 - Run `dart format` only on files you changed (formatting untouched files breaks source-pin tests).
 - Current test count and analyzer baseline: see the newest entry in `.claude/memory/project-log.md`.
 
+- GitHub runs the same checks on every push (`.github/workflows/checks.yml`, Linux, Indian time): tests, code
+  check (errors only), web build, notification rules. Changing the Flutter version? Change it there too.
+
 ## User: app testing in production
 - There is no test copy of the database: every local run uses PROD Supabase + Firebase.
 - The user tests the APK (emulator/phone) and the web build with the official test logins and the test

@@ -4,6 +4,9 @@ Newest first. Each entry: date, what changed, why, files, follow-ups.
 
 Older entries (2026-11-26 to 2026-12-10): [archive/project-log-2026-11-26_to_2026-12-10.md](archive/project-log-2026-11-26_to_2026-12-10.md).
 
+## 2026-12-26 — Automatic checks on GitHub (T2)
+- `.github/workflows/checks.yml`: four checks per push, no secrets, read-only, actions pinned by commit. Same commands pass in a fresh LF clone (1,345 tests, analyze 41 old issues).
+
 ## 2026-12-26 — Create Profile restyled (PF1)
 - One shared layout `lib/authentication/profile_form_view.dart` (`ProfileFormView`), used by `EditProfileView` and `CreateProfileView`; each page keeps its own model, checks and saving. Edit Profile renders pixel-identical to before.
 - `edit_profile_auth2_widget.dart` = load, photo, date picker, save + next page (code identical to before, compared by script). Role rule, `ensureAppUserRow`, `profileOK` and the splash redirect unchanged.

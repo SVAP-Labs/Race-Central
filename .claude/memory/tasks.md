@@ -63,7 +63,7 @@ Full rows: [tasks-detail.md § BACKLOG](tasks-detail.md#backlog).
 | T1b | Component tests for `lib/components/` + custom widgets | qa-reviewer | TODO |
 | T1d | Widget/integration tests for DB-heavy screens | qa-reviewer | TODO (after S2) |
 | T1e | Seams for custom actions (pure helpers out of private functions) | flutter-dev → qa | PARTIAL |
-| T2 | CI on push: analyze + test (+ web build) | release-platform | TODO |
+| T2 | CI on push: analyze + test + web build + notification rules (`.github/workflows/checks.yml`, 2026-12-26) | release-platform | CHECK (first run on GitHub) |
 | R3 | Split route table (auth / driver / scrutineer), route-name constants | flutter-dev | TODO |
 | R4 / R5 | go_router upgrade + dependency upgrade plan (small groups) | release-platform | TODO (after T2) |
 | Q1 | Clean up analyzer warnings (behaviour-neutral) | flutter-dev | TODO (low) |

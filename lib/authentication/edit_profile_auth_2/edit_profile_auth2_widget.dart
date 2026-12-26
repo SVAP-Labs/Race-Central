@@ -8,23 +8,25 @@ import '/components/app_empty_state.dart';
 import '/components/app_file_upload.dart';
 import '/components/app_file_upload_presets.dart';
 import '/components/app_message.dart';
-import '/flutter_flow/ff_builtin_enums.dart';
-import '/flutter_flow/flutter_flow_drop_down.dart';
-import '/flutter_flow/flutter_flow_icon_button.dart';
+import '/components/app_page.dart';
+import '/components/app_skeleton.dart';
+import '/components/event_visuals.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/flutter_flow/nav/role_guard.dart'
     show UserRoleSource, waitForUserLoaded;
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/index.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'create_profile_view.dart';
 import 'edit_profile_auth2_model.dart';
 export 'edit_profile_auth2_model.dart';
 
+/// The Create Profile form (first save after sign-up): loads the user, picks
+/// the photo and date of birth, saves and moves on. The layout is in
+/// `create_profile_view.dart`.
 class EditProfileAuth2Widget extends StatefulWidget {
   const EditProfileAuth2Widget({
     super.key,
@@ -96,9 +98,8 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
     });
   }
 
-  /// Fills the controllers and title once from [currentUserDocument] (the
-  /// blood group / gender dropdowns and the DOB label read it when the form
-  /// builds).
+  /// Fills the controllers and dropdowns once from [currentUserDocument] (the
+  /// DOB box reads it when the form builds).
   void _fillFromUserDocument() {
     if (_profileLoaded) {
       return;
@@ -138,6 +139,17 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
     _model.parentemailTextController ??= TextEditingController(
         text: valueOrDefault(currentUserDocument?.alternateEmail, ''));
     _model.parentemailFocusNode ??= FocusNode();
+
+    _model.dropDownValueController ??=
+        FormFieldController<String>(_model.dropDownValue);
+    _model.bloodDropDownValueController ??= FormFieldController<String>(
+      _model.bloodDropDownValue ??=
+          valueOrDefault(currentUserDocument?.bloodGroup, ''),
+    );
+    _model.genderDropDownValueController ??= FormFieldController<String>(
+      _model.genderDropDownValue ??=
+          valueOrDefault(currentUserDocument?.gender, ''),
+    );
   }
 
   @override
@@ -147,1407 +159,227 @@ class _EditProfileAuth2WidgetState extends State<EditProfileAuth2Widget> {
     super.dispose();
   }
 
-  /// Shown instead of the form until the user document is loaded (spinner),
-  /// or a styled message with "Try again" when it could not be loaded.
-  Widget _buildProfileLoading(BuildContext context) {
+  Future<void> _pickDateOfBirth() async {
+    final _dobFirstDate = DateTime(1900);
+    final _dobLastDate = getCurrentTimestamp;
+    final _datePickedDate = await showDatePicker(
+      context: context,
+      // Opens at the selected / already saved DOB.
+      initialDate: dobPickerInitialDate(
+        current: _model.datePicked ?? currentUserDocument?.dateOfBirth,
+        today: _dobLastDate,
+        firstDate: _dobFirstDate,
+        lastDate: _dobLastDate,
+      ),
+      firstDate: _dobFirstDate,
+      lastDate: _dobLastDate,
+      builder: (context, child) {
+        return wrapInMaterialDatePickerTheme(
+          context,
+          child!,
+          headerBackgroundColor: FlutterFlowTheme.of(context).primary,
+          headerForegroundColor: FlutterFlowTheme.of(context).info,
+          headerTextStyle: FlutterFlowTheme.of(context).headlineLarge.override(
+                font: GoogleFonts.interTight(
+                  fontWeight: FontWeight.w600,
+                  fontStyle:
+                      FlutterFlowTheme.of(context).headlineLarge.fontStyle,
+                ),
+                fontSize: 32.0,
+                letterSpacing: 0.0,
+                fontWeight: FontWeight.w600,
+                fontStyle: FlutterFlowTheme.of(context).headlineLarge.fontStyle,
+              ),
+          pickerBackgroundColor:
+              FlutterFlowTheme.of(context).secondaryBackground,
+          pickerForegroundColor: FlutterFlowTheme.of(context).primaryText,
+          selectedDateTimeBackgroundColor: FlutterFlowTheme.of(context).primary,
+          selectedDateTimeForegroundColor: FlutterFlowTheme.of(context).info,
+          actionButtonForegroundColor: FlutterFlowTheme.of(context).primaryText,
+          iconSize: 24.0,
+        );
+      },
+    );
+
+    // Cancel keeps the current DOB (PR1 C1).
+    _model.datePicked = dobAfterPicker(
+      picked: _datePickedDate,
+      current: _model.datePicked,
+    );
+    _model.csDOBDate = _model.datePicked;
+    safeSetState(() {});
+  }
+
+  Future<void> _save() async {
+    if (_model.formKey.currentState == null ||
+        !_model.formKey.currentState!.validate()) {
+      return;
+    }
+    if (_model.genderDropDownValue == null) {
+      return;
+    }
+    if (((_model.uploadedFileUrl_uploadData8edit != '') ||
+            (currentUserPhoto != '')) &&
+        ((_model.datePicked != null) ||
+            (currentUserDocument?.dateOfBirth != null)) &&
+        ((_model.bloodDropDownValue != null &&
+                _model.bloodDropDownValue != '') ||
+            (valueOrDefault(currentUserDocument?.bloodGroup, '') != '')) &&
+        ((_model.genderDropDownValue != null &&
+                _model.genderDropDownValue != '') ||
+            (valueOrDefault(currentUserDocument?.gender, '') != ''))) {
+      // Keep the user's existing role (Scrutineer stays
+      // Scrutineer); Driver only when there is none yet.
+      final roleToSave = currentUserDocument?.role ?? UserRole.Driver;
+      // Signup may have failed before creating the
+      // app_users row; add it so the update below lands.
+      await ensureAppUserRow(
+        firebaseUid: currentUserUid,
+        email: currentUserEmail,
+        role: roleToSave,
+      );
+      // New pick, else the DOB already stored (PR1 C1).
+      final dobValue = dobToSave(
+        picked: _model.datePicked,
+        stored: currentUserDocument?.dateOfBirth,
+      );
+      await AppUsersTable().update(
+        data: {
+          'dob': supaSerialize<DateTime>(dobValue),
+          'age': functions.calculateAge(dobValue),
+          'bloodGroup': _model.bloodDropDownValue,
+          'name':
+              '${_model.firstNameTextController.text} ${_model.lastNameTextController.text}',
+          'parentName': _model.parentNameTextController.text,
+          'parentContact':
+              '${_model.textController3.text}-${_model.primarycontactTextFieldTextController.text}',
+          'role': roleToSave.name,
+          'profileOK': true,
+          'alternate_email': _model.parentemailTextController.text,
+          'gender': _model.genderDropDownValue,
+        },
+        matchingRows: (rows) => rows.eqOrNull(
+          'firebase_uid',
+          currentUserReference?.id,
+        ),
+      );
+      _model.supabaseQueriedUID = await AppUsersTable().queryRows(
+        queryFn: (q) => q.eqOrNull(
+          'firebase_uid',
+          currentUserUid,
+        ),
+      );
+      // updateUserInfo
+
+      await currentUserReference!.update(createUsersRecordData(
+        displayName:
+            '${_model.firstNameTextController.text} ${_model.lastNameTextController.text}',
+        photoUrl: _model.uploadedFileUrl_uploadData8edit != ''
+            ? _model.uploadedFileUrl_uploadData8edit
+            : currentUserPhoto,
+        lastActiveTime: getCurrentTimestamp,
+        title: _model.dropDownValue,
+        role: roleToSave,
+        dateOfBirth: dobValue,
+        cuurentAge: functions.calculateAge(dobValue),
+        bloodGroup: _model.bloodDropDownValue,
+        parentName: _model.parentNameTextController.text,
+        emergencyContact:
+            '${_model.textController3.text}-${_model.primarycontactTextFieldTextController.text}',
+        supaBaseUID: _model.supabaseQueriedUID?.firstOrNull?.id,
+        firstName: _model.firstNameTextController.text,
+        lastName: _model.lastNameTextController.text,
+        alternateEmail: _model.parentemailTextController.text,
+        gender: _model.genderDropDownValue,
+      ));
+      showAppMessage(
+        context,
+        'Profile has been updated!',
+        type: AppMessageType.success,
+        duration: Duration(milliseconds: 4000),
+      );
+      await widget.navigateAction?.call();
+
+      context.goNamed(LandingSplashScreenWidget.routeName);
+    } else {
+      showAppMessage(
+        context,
+        'Profile Photo / DOB / Blood Group / Gender Missing !!',
+        type: AppMessageType.error,
+        duration: Duration(milliseconds: 4000),
+      );
+    }
+
+    safeSetState(() {});
+  }
+
+  // UP1: shared upload block; pick/upload rules in the preset.
+  Widget _photo() => AuthUserStreamWidget(
+        builder: (context) => AppFileUpload(
+          spec: kCreateProfilePhotoUpload,
+          // New upload, else the stored photo (same rule as Save).
+          url: _model.uploadedFileUrl_uploadData8edit != ''
+              ? _model.uploadedFileUrl_uploadData8edit
+              : currentUserPhoto,
+          onUploaded: (url, file) {
+            safeSetState(() {
+              _model.uploadedLocalFile_uploadData8edit = file;
+              _model.uploadedFileUrl_uploadData8edit = url;
+            });
+          },
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (_profileLoaded) {
+      return CreateProfileView(
+        title: widget.title,
+        saveText: widget.confirmButtonText,
+        model: _model,
+        dateOfBirth: _model.csDOBDate ?? currentUserDocument?.dateOfBirth,
+        photo: _photo(),
+        onTitleChanged: (val) => safeSetState(() => _model.dropDownValue = val),
+        onPickDateOfBirth: _pickDateOfBirth,
+        onBloodGroupChanged: (val) =>
+            safeSetState(() => _model.bloodDropDownValue = val),
+        onGenderChanged: (val) =>
+            safeSetState(() => _model.genderDropDownValue = val),
+        onSave: _save,
+      );
+    }
     if (_profileLoadFailed) {
-      return Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20.0),
-        child: Column(
+      return AppPage.message(
+        title: widget.title,
+        showBack: false,
+        message: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppEmptyState(
+            const AppEmptyState(
               icon: Icons.person_off_outlined,
               title: 'Profile not loaded',
               message:
                   'We could not load your profile. Please check your connection and try again.',
             ),
-            FFButtonWidget(
-              onPressed: () async {
-                safeSetState(() => _profileLoadFailed = false);
-                _loadProfile();
-              },
-              text: 'Try again',
-              options: FFButtonOptions(
-                height: 44.0,
-                padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                iconPadding:
-                    EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
-                color: FlutterFlowTheme.of(context).primary,
-                textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-                      font: GoogleFonts.interTight(
-                        fontWeight:
-                            FlutterFlowTheme.of(context).titleSmall.fontWeight,
-                        fontStyle:
-                            FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                      ),
-                      letterSpacing: 0.0,
-                      fontWeight:
-                          FlutterFlowTheme.of(context).titleSmall.fontWeight,
-                      fontStyle:
-                          FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                    ),
-                elevation: 0.0,
-                borderRadius: BorderRadius.circular(12.0),
+            SizedBox(
+              width: 220.0,
+              child: EventButton(
+                text: 'Try again',
+                kind: EventButtonKind.primary,
+                onPressed: () async {
+                  safeSetState(() => _profileLoadFailed = false);
+                  _loadProfile();
+                },
               ),
             ),
           ],
         ),
       );
     }
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: 48.0),
-      child: Center(
-        child: SizedBox(
-          width: 40.0,
-          height: 40.0,
-          child: CircularProgressIndicator(
-            valueColor: AlwaysStoppedAnimation<Color>(
-              FlutterFlowTheme.of(context).primary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_profileLoaded) {
-      return _buildProfileLoading(context);
-    }
-    return Form(
-      key: _model.formKey,
-      autovalidateMode: AutovalidateMode.disabled,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.max,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 0.0, 0.0),
-              child: Text(
-                widget.title,
-                style: FlutterFlowTheme.of(context).displaySmall.override(
-                      font: GoogleFonts.interTight(
-                        fontWeight: FlutterFlowTheme.of(context)
-                            .displaySmall
-                            .fontWeight,
-                        fontStyle:
-                            FlutterFlowTheme.of(context).displaySmall.fontStyle,
-                      ),
-                      fontSize: 28.0,
-                      letterSpacing: 0.0,
-                      fontWeight:
-                          FlutterFlowTheme.of(context).displaySmall.fontWeight,
-                      fontStyle:
-                          FlutterFlowTheme.of(context).displaySmall.fontStyle,
-                    ),
-              ),
-            ),
-            Align(
-              alignment: AlignmentDirectional(0.0, -1.0),
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(0.0, 12.0, 0.0, 32.0),
-                // UP1: shared upload block; pick/upload rules in the preset.
-                child: AuthUserStreamWidget(
-                  builder: (context) => AppFileUpload(
-                    spec: kCreateProfilePhotoUpload,
-                    // New upload, else the stored photo (same rule as Save).
-                    url: _model.uploadedFileUrl_uploadData8edit != ''
-                        ? _model.uploadedFileUrl_uploadData8edit
-                        : currentUserPhoto,
-                    onUploaded: (url, file) {
-                      safeSetState(() {
-                        _model.uploadedLocalFile_uploadData8edit = file;
-                        _model.uploadedFileUrl_uploadData8edit = url;
-                      });
-                    },
-                  ),
-                ),
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                FlutterFlowDropDown<String>(
-                  controller: _model.dropDownValueController ??=
-                      FormFieldController<String>(
-                    // Set from the saved title in _fillFromUserDocument.
-                    _model.dropDownValue ??=
-                        profileTitleInitial(currentUserDocument?.title),
-                  ),
-                  options: ['Mr.', 'Ms.'],
-                  onChanged: (val) =>
-                      safeSetState(() => _model.dropDownValue = val),
-                  width: 60.0,
-                  height: 44.0,
-                  textStyle: FlutterFlowTheme.of(context).bodyMedium.override(
-                        font: GoogleFonts.inter(
-                          fontWeight: FlutterFlowTheme.of(context)
-                              .bodyMedium
-                              .fontWeight,
-                          fontStyle:
-                              FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                        ),
-                        letterSpacing: 0.0,
-                        fontWeight:
-                            FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                        fontStyle:
-                            FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                      ),
-                  hintText: 'Mr.',
-                  icon: Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: FlutterFlowTheme.of(context).secondaryText,
-                    size: 24.0,
-                  ),
-                  fillColor: FlutterFlowTheme.of(context).primaryBackground,
-                  elevation: 2.0,
-                  borderColor: FlutterFlowTheme.of(context).alternate,
-                  borderWidth: 2.0,
-                  borderRadius: 8.0,
-                  margin: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 0.0, 4.0),
-                  hidesUnderline: true,
-                  isSearchable: false,
-                  isMultiSelect: false,
-                ),
-                Expanded(
-                  child: Padding(
-                    padding:
-                        EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 20.0, 0.0),
-                    child: AuthUserStreamWidget(
-                      builder: (context) => TextFormField(
-                        controller: _model.firstNameTextController,
-                        focusNode: _model.firstNameFocusNode,
-                        enabled: true,
-                        autofillHints: [AutofillHints.name],
-                        textCapitalization: TextCapitalization.characters,
-                        obscureText: false,
-                        decoration: InputDecoration(
-                          labelText: 'First Name as per Passport/ Govt ID',
-                          labelStyle:
-                              FlutterFlowTheme.of(context).labelMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontStyle,
-                                  ),
-                          hintText: 'Your full name...',
-                          hintStyle:
-                              FlutterFlowTheme.of(context).labelMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontStyle,
-                                  ),
-                          errorStyle:
-                              FlutterFlowTheme.of(context).bodyMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                                    color: FlutterFlowTheme.of(context).error,
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
-                          enabledBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).alternate,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).primary,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).error,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          focusedErrorBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).error,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          filled: true,
-                          fillColor:
-                              FlutterFlowTheme.of(context).primaryBackground,
-                          contentPadding: EdgeInsetsDirectional.fromSTEB(
-                              16.0, 12.0, 0.0, 12.0),
-                        ),
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(
-                              font: GoogleFonts.inter(
-                                fontWeight: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .fontWeight,
-                                fontStyle: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .fontStyle,
-                              ),
-                              letterSpacing: 0.0,
-                              fontWeight: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .fontWeight,
-                              fontStyle: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .fontStyle,
-                            ),
-                        cursorColor: FlutterFlowTheme.of(context).primary,
-                        validator: _model.firstNameTextControllerValidator
-                            .asValidator(context),
-                        inputFormatters: [
-                          if (!isAndroid && !isiOS)
-                            TextInputFormatter.withFunction(
-                                (oldValue, newValue) {
-                              return TextEditingValue(
-                                selection: newValue.selection,
-                                text: newValue.text.toCapitalization(
-                                    TextCapitalization.characters),
-                              );
-                            }),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ].addToStart(SizedBox(width: 20.0)),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding:
-                        EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 20.0, 0.0),
-                    child: AuthUserStreamWidget(
-                      builder: (context) => TextFormField(
-                        controller: _model.lastNameTextController,
-                        focusNode: _model.lastNameFocusNode,
-                        enabled: true,
-                        autofillHints: [AutofillHints.name],
-                        textCapitalization: TextCapitalization.characters,
-                        obscureText: false,
-                        decoration: InputDecoration(
-                          labelText: 'Last Name as per Passport/ Govt ID',
-                          labelStyle:
-                              FlutterFlowTheme.of(context).labelMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontStyle,
-                                  ),
-                          hintText: 'Your full name...',
-                          hintStyle:
-                              FlutterFlowTheme.of(context).labelMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontStyle,
-                                  ),
-                          errorStyle:
-                              FlutterFlowTheme.of(context).bodyMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                                    color: FlutterFlowTheme.of(context).error,
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
-                          enabledBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).alternate,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).primary,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).error,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          focusedErrorBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).error,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          filled: true,
-                          fillColor:
-                              FlutterFlowTheme.of(context).primaryBackground,
-                          contentPadding: EdgeInsetsDirectional.fromSTEB(
-                              16.0, 12.0, 0.0, 12.0),
-                        ),
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(
-                              font: GoogleFonts.inter(
-                                fontWeight: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .fontWeight,
-                                fontStyle: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .fontStyle,
-                              ),
-                              letterSpacing: 0.0,
-                              fontWeight: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .fontWeight,
-                              fontStyle: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .fontStyle,
-                            ),
-                        cursorColor: FlutterFlowTheme.of(context).primary,
-                        validator: _model.lastNameTextControllerValidator
-                            .asValidator(context),
-                        inputFormatters: [
-                          if (!isAndroid && !isiOS)
-                            TextInputFormatter.withFunction(
-                                (oldValue, newValue) {
-                              return TextEditingValue(
-                                selection: newValue.selection,
-                                text: newValue.text.toCapitalization(
-                                    TextCapitalization.characters),
-                              );
-                            }),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ].addToStart(SizedBox(width: 20.0)),
-            ),
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 20.0, 0.0),
-              child: Container(
-                width: MediaQuery.sizeOf(context).width * 1.0,
-                decoration: BoxDecoration(
-                  color: FlutterFlowTheme.of(context).primaryBackground,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Container(
-                        width: MediaQuery.sizeOf(context).width * 0.7,
-                        decoration: BoxDecoration(
-                          color: FlutterFlowTheme.of(context).primaryBackground,
-                        ),
-                        child: Padding(
-                          padding: EdgeInsetsDirectional.fromSTEB(
-                              10.0, 0.0, 0.0, 0.0),
-                          child: Text(
-                            (_model.csDOBDate ??
-                                        currentUserDocument?.dateOfBirth) !=
-                                    null
-                                ? dateTimeFormat(
-                                    "yMMMd",
-                                    _model.csDOBDate ??
-                                        currentUserDocument?.dateOfBirth)
-                                : 'Date Of Birth',
-                            style: FlutterFlowTheme.of(context)
-                                .bodyMedium
-                                .override(
-                                  font: GoogleFonts.inter(
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
-                                  letterSpacing: 0.0,
-                                  fontWeight: FlutterFlowTheme.of(context)
-                                      .bodyMedium
-                                      .fontWeight,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .bodyMedium
-                                      .fontStyle,
-                                ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    FlutterFlowIconButton(
-                      borderRadius: 8.0,
-                      fillColor: FlutterFlowTheme.of(context).primary,
-                      icon: Icon(
-                        Icons.calendar_month,
-                        color: FlutterFlowTheme.of(context).secondaryText,
-                        size: 24.0,
-                      ),
-                      onPressed: () async {
-                        final _dobFirstDate = DateTime(1900);
-                        final _dobLastDate = getCurrentTimestamp;
-                        final _datePickedDate = await showDatePicker(
-                          context: context,
-                          // Opens at the selected / already saved DOB.
-                          initialDate: dobPickerInitialDate(
-                            current: _model.datePicked ??
-                                currentUserDocument?.dateOfBirth,
-                            today: _dobLastDate,
-                            firstDate: _dobFirstDate,
-                            lastDate: _dobLastDate,
-                          ),
-                          firstDate: _dobFirstDate,
-                          lastDate: _dobLastDate,
-                          builder: (context, child) {
-                            return wrapInMaterialDatePickerTheme(
-                              context,
-                              child!,
-                              headerBackgroundColor:
-                                  FlutterFlowTheme.of(context).primary,
-                              headerForegroundColor:
-                                  FlutterFlowTheme.of(context).info,
-                              headerTextStyle: FlutterFlowTheme.of(context)
-                                  .headlineLarge
-                                  .override(
-                                    font: GoogleFonts.interTight(
-                                      fontWeight: FontWeight.w600,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .headlineLarge
-                                          .fontStyle,
-                                    ),
-                                    fontSize: 32.0,
-                                    letterSpacing: 0.0,
-                                    fontWeight: FontWeight.w600,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .headlineLarge
-                                        .fontStyle,
-                                  ),
-                              pickerBackgroundColor:
-                                  FlutterFlowTheme.of(context)
-                                      .secondaryBackground,
-                              pickerForegroundColor:
-                                  FlutterFlowTheme.of(context).primaryText,
-                              selectedDateTimeBackgroundColor:
-                                  FlutterFlowTheme.of(context).primary,
-                              selectedDateTimeForegroundColor:
-                                  FlutterFlowTheme.of(context).info,
-                              actionButtonForegroundColor:
-                                  FlutterFlowTheme.of(context).primaryText,
-                              iconSize: 24.0,
-                            );
-                          },
-                        );
-
-                        // Cancel keeps the current DOB (PR1 C1).
-                        _model.datePicked = dobAfterPicker(
-                          picked: _datePickedDate,
-                          current: _model.datePicked,
-                        );
-                        _model.csDOBDate = _model.datePicked;
-                        safeSetState(() {});
-                      },
-                    ),
-                  ].addToEnd(SizedBox(width: 10.0)),
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 20.0, 0.0),
-              child: Container(
-                width: MediaQuery.sizeOf(context).width * 1.0,
-                decoration: BoxDecoration(),
-                child: Row(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment:
-                      (FFMainAxisAlignment.spaceBetween).flutterValue,
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding:
-                            EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 20.0, 0.0),
-                        child: AuthUserStreamWidget(
-                          builder: (context) => FlutterFlowDropDown<String>(
-                            controller: _model.bloodDropDownValueController ??=
-                                FormFieldController<String>(
-                              _model.bloodDropDownValue ??= valueOrDefault(
-                                  currentUserDocument?.bloodGroup, ''),
-                            ),
-                            options: [
-                              'A+',
-                              'A-',
-                              'B+',
-                              'B-',
-                              'AB+',
-                              'AB-',
-                              'O+',
-                              'O-',
-                              'Other'
-                            ],
-                            onChanged: (val) => safeSetState(
-                                () => _model.bloodDropDownValue = val),
-                            width: 200.0,
-                            height: 42.0,
-                            textStyle: FlutterFlowTheme.of(context)
-                                .bodyMedium
-                                .override(
-                                  font: GoogleFonts.inter(
-                                    fontWeight: FontWeight.normal,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
-                                  color: Color(0xFF101518),
-                                  fontSize: 14.0,
-                                  letterSpacing: 0.0,
-                                  fontWeight: FontWeight.normal,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .bodyMedium
-                                      .fontStyle,
-                                ),
-                            hintText: 'Blood Group',
-                            icon: Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              color: Color(0xFF57636C),
-                              size: 24.0,
-                            ),
-                            fillColor:
-                                FlutterFlowTheme.of(context).primaryBackground,
-                            elevation: 2.0,
-                            borderColor: Color(0xFFDFEDEC),
-                            borderWidth: 1.0,
-                            borderRadius: 10.0,
-                            margin: EdgeInsets.all(10.0),
-                            hidesUnderline: true,
-                            isSearchable: false,
-                            isMultiSelect: false,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: AuthUserStreamWidget(
-                        builder: (context) => FlutterFlowDropDown<String>(
-                          controller: _model.genderDropDownValueController ??=
-                              FormFieldController<String>(
-                            _model.genderDropDownValue ??=
-                                valueOrDefault(currentUserDocument?.gender, ''),
-                          ),
-                          options: ['MALE', 'FEMALE'],
-                          onChanged: (val) => safeSetState(
-                              () => _model.genderDropDownValue = val),
-                          width: 100.0,
-                          height: 42.0,
-                          textStyle:
-                              FlutterFlowTheme.of(context).bodyMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FontWeight.normal,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                                    color: Color(0xFF101518),
-                                    fontSize: 14.0,
-                                    letterSpacing: 0.0,
-                                    fontWeight: FontWeight.normal,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
-                          hintText: 'Gender',
-                          icon: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: Color(0xFF57636C),
-                            size: 24.0,
-                          ),
-                          fillColor:
-                              FlutterFlowTheme.of(context).primaryBackground,
-                          elevation: 2.0,
-                          borderColor: Color(0xFFDFEDEC),
-                          borderWidth: 1.0,
-                          borderRadius: 10.0,
-                          margin: EdgeInsets.all(10.0),
-                          hidesUnderline: true,
-                          isSearchable: false,
-                          isMultiSelect: false,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 20.0, 0.0),
-              child: Container(
-                width: MediaQuery.sizeOf(context).width * 1.0,
-                decoration: BoxDecoration(),
-                child: Row(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment:
-                      (FFMainAxisAlignment.spaceBetween).flutterValue,
-                  children: [
-                    Expanded(
-                      flex: 30,
-                      child: AuthUserStreamWidget(
-                        builder: (context) => TextFormField(
-                          controller: _model.textController3,
-                          focusNode: _model.textFieldFocusNode,
-                          autofocus: false,
-                          enabled: true,
-                          obscureText: false,
-                          decoration: InputDecoration(
-                            isDense: true,
-                            labelText: 'Code',
-                            labelStyle: FlutterFlowTheme.of(context)
-                                .labelMedium
-                                .override(
-                                  font: GoogleFonts.inter(
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontStyle,
-                                  ),
-                                  letterSpacing: 0.0,
-                                  fontWeight: FlutterFlowTheme.of(context)
-                                      .labelMedium
-                                      .fontWeight,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .labelMedium
-                                      .fontStyle,
-                                ),
-                            hintText: '+91',
-                            hintStyle: FlutterFlowTheme.of(context)
-                                .labelMedium
-                                .override(
-                                  font: GoogleFonts.inter(
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontStyle,
-                                  ),
-                                  fontSize: 10.0,
-                                  letterSpacing: 0.0,
-                                  fontWeight: FlutterFlowTheme.of(context)
-                                      .labelMedium
-                                      .fontWeight,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .labelMedium
-                                      .fontStyle,
-                                ),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color: FlutterFlowTheme.of(context).alternate,
-                                width: 1.0,
-                              ),
-                              borderRadius: BorderRadius.circular(8.0),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color: FlutterFlowTheme.of(context).alternate,
-                                width: 1.0,
-                              ),
-                              borderRadius: BorderRadius.circular(8.0),
-                            ),
-                            errorBorder: OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color: FlutterFlowTheme.of(context).error,
-                                width: 1.0,
-                              ),
-                              borderRadius: BorderRadius.circular(8.0),
-                            ),
-                            focusedErrorBorder: OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color: FlutterFlowTheme.of(context).error,
-                                width: 1.0,
-                              ),
-                              borderRadius: BorderRadius.circular(8.0),
-                            ),
-                            filled: true,
-                            fillColor:
-                                FlutterFlowTheme.of(context).primaryBackground,
-                          ),
-                          style:
-                              FlutterFlowTheme.of(context).bodyMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
-                          maxLength: 5,
-                          buildCounter: (context,
-                                  {required currentLength,
-                                  required isFocused,
-                                  maxLength}) =>
-                              null,
-                          keyboardType:
-                              (FFKeyboardType.signedDecimal).flutterValue,
-                          cursorColor: FlutterFlowTheme.of(context).primaryText,
-                          enableInteractiveSelection: true,
-                          validator: _model.textController3Validator
-                              .asValidator(context),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 65,
-                      child: Align(
-                        alignment: AlignmentDirectional(0.0, 0.0),
-                        child: AuthUserStreamWidget(
-                          builder: (context) => Container(
-                            width: MediaQuery.sizeOf(context).width * 0.65,
-                            child: TextFormField(
-                              controller:
-                                  _model.primarycontactTextFieldTextController,
-                              focusNode:
-                                  _model.primarycontactTextFieldFocusNode,
-                              autofocus: false,
-                              enabled: true,
-                              obscureText: false,
-                              decoration: InputDecoration(
-                                isDense: true,
-                                labelText: 'Contact Number',
-                                labelStyle: FlutterFlowTheme.of(context)
-                                    .labelMedium
-                                    .override(
-                                      font: GoogleFonts.inter(
-                                        fontWeight: FlutterFlowTheme.of(context)
-                                            .labelMedium
-                                            .fontWeight,
-                                        fontStyle: FlutterFlowTheme.of(context)
-                                            .labelMedium
-                                            .fontStyle,
-                                      ),
-                                      fontSize: 12.0,
-                                      letterSpacing: 0.0,
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                hintStyle: FlutterFlowTheme.of(context)
-                                    .labelMedium
-                                    .override(
-                                      font: GoogleFonts.inter(
-                                        fontWeight: FlutterFlowTheme.of(context)
-                                            .labelMedium
-                                            .fontWeight,
-                                        fontStyle: FlutterFlowTheme.of(context)
-                                            .labelMedium
-                                            .fontStyle,
-                                      ),
-                                      fontSize: 10.0,
-                                      letterSpacing: 0.0,
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color:
-                                        FlutterFlowTheme.of(context).alternate,
-                                    width: 1.0,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8.0),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color:
-                                        FlutterFlowTheme.of(context).alternate,
-                                    width: 1.0,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8.0),
-                                ),
-                                errorBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: FlutterFlowTheme.of(context).error,
-                                    width: 1.0,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8.0),
-                                ),
-                                focusedErrorBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: FlutterFlowTheme.of(context).error,
-                                    width: 1.0,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8.0),
-                                ),
-                                filled: true,
-                                fillColor: FlutterFlowTheme.of(context)
-                                    .primaryBackground,
-                              ),
-                              style: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
-                              keyboardType:
-                                  (FFKeyboardType.signedDecimal).flutterValue,
-                              cursorColor:
-                                  FlutterFlowTheme.of(context).primaryText,
-                              enableInteractiveSelection: true,
-                              validator: _model
-                                  .primarycontactTextFieldTextControllerValidator
-                                  .asValidator(context),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ].divide(SizedBox(width: 10.0)),
-                ),
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding:
-                        EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 20.0, 0.0),
-                    child: AuthUserStreamWidget(
-                      builder: (context) => TextFormField(
-                        controller: _model.parentNameTextController,
-                        focusNode: _model.parentNameFocusNode,
-                        autofillHints: [AutofillHints.name],
-                        textCapitalization: TextCapitalization.words,
-                        obscureText: false,
-                        decoration: InputDecoration(
-                          labelText: 'Parent / Guardian Name',
-                          labelStyle:
-                              FlutterFlowTheme.of(context).labelMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontStyle,
-                                  ),
-                          hintText:
-                              'Father / Guardian Name  (in case of Minor)',
-                          hintStyle:
-                              FlutterFlowTheme.of(context).labelMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontStyle,
-                                  ),
-                          errorStyle:
-                              FlutterFlowTheme.of(context).bodyMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                                    color: FlutterFlowTheme.of(context).error,
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
-                          enabledBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).alternate,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).primary,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).error,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          focusedErrorBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).error,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          filled: true,
-                          fillColor:
-                              FlutterFlowTheme.of(context).primaryBackground,
-                          contentPadding: EdgeInsetsDirectional.fromSTEB(
-                              16.0, 12.0, 0.0, 12.0),
-                        ),
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(
-                              font: GoogleFonts.inter(
-                                fontWeight: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .fontWeight,
-                                fontStyle: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .fontStyle,
-                              ),
-                              letterSpacing: 0.0,
-                              fontWeight: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .fontWeight,
-                              fontStyle: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .fontStyle,
-                            ),
-                        cursorColor: FlutterFlowTheme.of(context).primary,
-                        validator: _model.parentNameTextControllerValidator
-                            .asValidator(context),
-                        inputFormatters: [
-                          if (!isAndroid && !isiOS)
-                            TextInputFormatter.withFunction(
-                                (oldValue, newValue) {
-                              return TextEditingValue(
-                                selection: newValue.selection,
-                                text: newValue.text
-                                    .toCapitalization(TextCapitalization.words),
-                              );
-                            }),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ].addToStart(SizedBox(width: 20.0)),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding:
-                        EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 20.0, 12.0),
-                    child: AuthUserStreamWidget(
-                      builder: (context) => TextFormField(
-                        controller: _model.parentemailTextController,
-                        focusNode: _model.parentemailFocusNode,
-                        autofillHints: [AutofillHints.name],
-                        textCapitalization: TextCapitalization.none,
-                        obscureText: false,
-                        decoration: InputDecoration(
-                          labelText: 'Parent / Alternate e-mail',
-                          labelStyle:
-                              FlutterFlowTheme.of(context).labelMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontStyle,
-                                  ),
-                          hintText:
-                              'Parent / Alternate e-mail  (in case of Minor)',
-                          hintStyle:
-                              FlutterFlowTheme.of(context).labelMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .labelMedium
-                                        .fontStyle,
-                                  ),
-                          errorStyle:
-                              FlutterFlowTheme.of(context).bodyMedium.override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                                    color: FlutterFlowTheme.of(context).error,
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
-                          enabledBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).alternate,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).primary,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).error,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          focusedErrorBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: FlutterFlowTheme.of(context).error,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          filled: true,
-                          fillColor:
-                              FlutterFlowTheme.of(context).primaryBackground,
-                          contentPadding: EdgeInsetsDirectional.fromSTEB(
-                              16.0, 12.0, 0.0, 12.0),
-                        ),
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(
-                              font: GoogleFonts.inter(
-                                fontWeight: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .fontWeight,
-                                fontStyle: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .fontStyle,
-                              ),
-                              letterSpacing: 0.0,
-                              fontWeight: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .fontWeight,
-                              fontStyle: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .fontStyle,
-                            ),
-                        cursorColor: FlutterFlowTheme.of(context).primary,
-                        validator: _model.parentemailTextControllerValidator
-                            .asValidator(context),
-                        inputFormatters: [
-                          if (!isAndroid && !isiOS)
-                            TextInputFormatter.withFunction(
-                                (oldValue, newValue) {
-                              return TextEditingValue(
-                                selection: newValue.selection,
-                                text: newValue.text
-                                    .toCapitalization(TextCapitalization.none),
-                              );
-                            }),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ].addToStart(SizedBox(width: 20.0)),
-            ),
-            Align(
-              alignment: AlignmentDirectional(0.0, 0.0),
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(20.0, 24.0, 20.0, 0.0),
-                child: FFButtonWidget(
-                  onPressed: () async {
-                    if (_model.formKey.currentState == null ||
-                        !_model.formKey.currentState!.validate()) {
-                      return;
-                    }
-                    if (_model.genderDropDownValue == null) {
-                      return;
-                    }
-                    if (((_model.uploadedFileUrl_uploadData8edit != '') ||
-                            (currentUserPhoto != '')) &&
-                        ((_model.datePicked != null) ||
-                            (currentUserDocument?.dateOfBirth != null)) &&
-                        ((_model.bloodDropDownValue != null &&
-                                _model.bloodDropDownValue != '') ||
-                            (valueOrDefault(
-                                        currentUserDocument?.bloodGroup, '') !=
-                                    '')) &&
-                        ((_model.genderDropDownValue != null &&
-                                _model.genderDropDownValue != '') ||
-                            (valueOrDefault(currentUserDocument?.gender, '') !=
-                                    ''))) {
-                      // Keep the user's existing role (Scrutineer stays
-                      // Scrutineer); Driver only when there is none yet.
-                      final roleToSave =
-                          currentUserDocument?.role ?? UserRole.Driver;
-                      // Signup may have failed before creating the
-                      // app_users row; add it so the update below lands.
-                      await ensureAppUserRow(
-                        firebaseUid: currentUserUid,
-                        email: currentUserEmail,
-                        role: roleToSave,
-                      );
-                      // New pick, else the DOB already stored (PR1 C1).
-                      final dobValue = dobToSave(
-                        picked: _model.datePicked,
-                        stored: currentUserDocument?.dateOfBirth,
-                      );
-                      await AppUsersTable().update(
-                        data: {
-                          'dob': supaSerialize<DateTime>(dobValue),
-                          'age': functions.calculateAge(dobValue),
-                          'bloodGroup': _model.bloodDropDownValue,
-                          'name':
-                              '${_model.firstNameTextController.text} ${_model.lastNameTextController.text}',
-                          'parentName': _model.parentNameTextController.text,
-                          'parentContact':
-                              '${_model.textController3.text}-${_model.primarycontactTextFieldTextController.text}',
-                          'role': roleToSave.name,
-                          'profileOK': true,
-                          'alternate_email':
-                              _model.parentemailTextController.text,
-                          'gender': _model.genderDropDownValue,
-                        },
-                        matchingRows: (rows) => rows.eqOrNull(
-                          'firebase_uid',
-                          currentUserReference?.id,
-                        ),
-                      );
-                      _model.supabaseQueriedUID =
-                          await AppUsersTable().queryRows(
-                        queryFn: (q) => q.eqOrNull(
-                          'firebase_uid',
-                          currentUserUid,
-                        ),
-                      );
-                      // updateUserInfo
-
-                      await currentUserReference!.update(createUsersRecordData(
-                        displayName:
-                            '${_model.firstNameTextController.text} ${_model.lastNameTextController.text}',
-                        photoUrl:
-                            _model.uploadedFileUrl_uploadData8edit != ''
-                                ? _model.uploadedFileUrl_uploadData8edit
-                                : currentUserPhoto,
-                        lastActiveTime: getCurrentTimestamp,
-                        title: _model.dropDownValue,
-                        role: roleToSave,
-                        dateOfBirth: dobValue,
-                        cuurentAge: functions.calculateAge(dobValue),
-                        bloodGroup: _model.bloodDropDownValue,
-                        parentName: _model.parentNameTextController.text,
-                        emergencyContact:
-                            '${_model.textController3.text}-${_model.primarycontactTextFieldTextController.text}',
-                        supaBaseUID: _model.supabaseQueriedUID?.firstOrNull?.id,
-                        firstName: _model.firstNameTextController.text,
-                        lastName: _model.lastNameTextController.text,
-                        alternateEmail: _model.parentemailTextController.text,
-                        gender: _model.genderDropDownValue,
-                      ));
-                      showAppMessage(
-                        context,
-                        'Profile has been updated!',
-                        type: AppMessageType.success,
-                        duration: Duration(milliseconds: 4000),
-                      );
-                      await widget.navigateAction?.call();
-
-                      context.goNamed(LandingSplashScreenWidget.routeName);
-                    } else {
-                      showAppMessage(
-                        context,
-                        'Profile Photo / DOB / Blood Group / Gender Missing !!',
-                        type: AppMessageType.error,
-                        duration: Duration(milliseconds: 4000),
-                      );
-                    }
-
-                    safeSetState(() {});
-                  },
-                  text: widget.confirmButtonText,
-                  options: FFButtonOptions(
-                    width: double.infinity,
-                    height: 44.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
-                    iconPadding:
-                        EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
-                    color: FlutterFlowTheme.of(context).primary,
-                    textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-                          font: GoogleFonts.interTight(
-                            fontWeight: FlutterFlowTheme.of(context)
-                                .titleSmall
-                                .fontWeight,
-                            fontStyle: FlutterFlowTheme.of(context)
-                                .titleSmall
-                                .fontStyle,
-                          ),
-                          letterSpacing: 0.0,
-                          fontWeight: FlutterFlowTheme.of(context)
-                              .titleSmall
-                              .fontWeight,
-                          fontStyle:
-                              FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                        ),
-                    elevation: 5.0,
-                    borderSide: BorderSide(
-                      color: Colors.transparent,
-                      width: 1.0,
-                    ),
-                    borderRadius: BorderRadius.circular(12.0),
-                  ),
-                ),
-              ),
-            ),
-          ].divide(SizedBox(height: 10.0)),
-        ),
-      ),
+    return AppPage.loading(
+      title: widget.title,
+      showBack: false,
+      skeleton: const AppSkeletonList(padding: EdgeInsets.zero),
     );
   }
 }

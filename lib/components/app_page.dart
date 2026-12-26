@@ -26,6 +26,7 @@ class AppPage extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.bannerUrl,
+    this.showBack = true,
     this.onBack,
     this.children = const [],
     this.body,
@@ -39,6 +40,7 @@ class AppPage extends StatelessWidget {
     required this.title,
     required Widget message,
     this.subtitle,
+    this.showBack = true,
     this.onBack,
   })  : bannerUrl = null,
         children = const [],
@@ -53,6 +55,7 @@ class AppPage extends StatelessWidget {
     required this.title,
     required Widget skeleton,
     this.subtitle,
+    this.showBack = true,
     this.onBack,
   })  : bannerUrl = null,
         children = const [],
@@ -71,6 +74,7 @@ class AppPage extends StatelessWidget {
     this.subtitle,
     this.onBack,
   })  : bannerUrl = null,
+        showBack = true,
         children = const [],
         body = child,
         animateEntrance = false,
@@ -81,6 +85,10 @@ class AppPage extends StatelessWidget {
 
   /// Photo behind the header (cover, over the racing backdrop). Null = none.
   final String? bannerUrl;
+
+  /// False on a page the user can't go back from (Create Profile): the header
+  /// shows the logo instead of the back button.
+  final bool showBack;
 
   /// Defaults to `context.safePop()`.
   final VoidCallback? onBack;
@@ -169,6 +177,7 @@ class AppPage extends StatelessWidget {
                 title: title,
                 subtitle: subtitle,
                 bannerUrl: bannerUrl,
+                showBack: showBack,
                 onBack: onBack,
               ),
               Center(
@@ -192,12 +201,14 @@ class AppPageHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.bannerUrl,
+    this.showBack = true,
     this.onBack,
   });
 
   final String title;
   final String? subtitle;
   final String? bannerUrl;
+  final bool showBack;
   final VoidCallback? onBack;
 
   static const double _bannerHeight = 150.0;
@@ -250,7 +261,8 @@ class AppPageHeader extends StatelessWidget {
       ],
     );
 
-    final backButton = AppBackButton(onPressed: onBack);
+    final Widget backButton =
+        showBack ? AppBackButton(onPressed: onBack) : const BrandLogo();
 
     final Widget inner;
     if (hasBanner) {
@@ -261,6 +273,14 @@ class AppPageHeader extends StatelessWidget {
           const SizedBox(height: _bannerHeight - 48.0),
           titleBlock,
         ],
+      );
+    } else if (!showBack) {
+      inner = SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [backButton, const SizedBox(height: 16.0), titleBlock],
+        ),
       );
     } else {
       inner = Row(

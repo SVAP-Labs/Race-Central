@@ -4,6 +4,12 @@ Newest first. Each entry: date, what changed, why, files, follow-ups.
 
 Older entries (2026-11-26 to 2026-12-10): [archive/project-log-2026-11-26_to_2026-12-10.md](archive/project-log-2026-11-26_to_2026-12-10.md).
 
+## 2026-12-26 — Create Profile restyled (PF1)
+- One shared layout `lib/authentication/profile_form_view.dart` (`ProfileFormView`), used by `EditProfileView` and `CreateProfileView`; each page keeps its own model, checks and saving. Edit Profile renders pixel-identical to before.
+- `edit_profile_auth2_widget.dart` = load, photo, date picker, save + next page (code identical to before, compared by script). Role rule, `ensureAppUserRow`, `profileOK` and the splash redirect unchanged.
+- `AppPage(showBack: false)`: logo instead of the back button (Create Profile has no way back, as before). The "Your full name..." hints are gone.
+- Tests: `create_profile_page_test.dart`, `app_page_test.dart`.
+
 ## 2026-12-26 — Edit Profile restyled (PF1)
 - `auth2_edit_profile_widget.dart` (1,904 → 342 lines) = load, photo, date picker, save (code identical to before, compared by script); layout in `edit_profile_view.dart` on `AppPage`, reusing `RegisterSheetField` / `RegisterSheetDropdown`. Only logic addition: no "saved" message if the page was closed while saving.
 - Labels sit above the boxes; "as on Racing License / Passport / Govt ID" and "in case of a minor" are notes on the card. The whole date box opens the picker.

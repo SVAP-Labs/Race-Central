@@ -38,7 +38,7 @@ Use the theme styles with `.override(...)`, not new `TextStyle`s.
   from `lib/components/app_message.dart` — floating rounded card, icon, accent from `error`/`success`/
   `tertiary`. Don't add new plain-text `SnackBar(content: Text(...))`.
 - Form field errors: `Form` + validators; `errorStyle` = `bodySmall` in theme `error`, `errorMaxLines: 2` (3 for half-width fields).
-- Profile-style forms (Edit Profile, 2026-12-26): label above a 50 dp box (`RegisterSheetField` / `RegisterSheetDropdown`, text boxes match: radius 12, `accent2` border, `tertiary` 2 dp focus), fields grouped in `AppCard`s under `AppSectionHeading`s, short pairs side by side and stacked when there is no room.
+- Profile-style forms (Edit / Create Profile share `ProfileFormView`, 2026-12-26): label above a 50 dp box (`RegisterSheetField` / `RegisterSheetDropdown`, text boxes match: radius 12, `accent2` border, `tertiary` 2 dp focus), fields grouped in `AppCard`s under `AppSectionHeading`s, short pairs side by side and stacked when there is no room.
 - Text links on white ("Create Account", "Forgot password?") use `tertiary` blue, w600 — not gold (low
   contrast). Checkbox tick on gold uses `primaryText`.
 - Messages are plain, polite sentences ("Please enter …"), no "Error:" prefix, no raw backend text.
@@ -74,6 +74,7 @@ look as a shell. First user: Track Info. Don't write a new AppBar/Scaffold for i
   gap `kAppPageGap` 16 between children (first 8 get `listEntrance`; skipped when motion is reduced).
 - `AppPage.message(title, message:)` for empty/error (pass `AppEmptyState` / `EventInfoErrorState`);
   `AppPage.loading(title, skeleton:)` for loading (pass `EventInfoLoading()`). Header + back stay visible.
+- `AppPage(showBack: false)` (2026-12-26): logo above the title instead of the back button, for pages you can't go back from.
 - `AppPageHeader`: `brandNavy`, bottom radius 32, `AppBackButton` (48 dp, white glass circle, default
   `context.safePop()`), title Inter Tight w600 italic white 28, subtitle Inter w500 white 80%. With `bannerUrl`
   an `EventPhoto` sits behind the header, faded into the navy.

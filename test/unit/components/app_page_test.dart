@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:race_central/components/app_page.dart';
+import 'package:race_central/components/event_visuals.dart';
 
 Future<void> pumpPage(WidgetTester tester, Widget page,
     {Size size = const Size(390, 800)}) async {
@@ -65,6 +66,21 @@ void main() {
     );
     expect(find.text('Nothing here'), findsOneWidget);
     expect(find.text('T'), findsOneWidget);
+  });
+
+  testWidgets('showBack: false shows the logo, left-aligned, and no back button',
+      (tester) async {
+    for (final page in const [
+      AppPage(title: 'T', showBack: false, children: [Text('body')]),
+      AppPage.message(title: 'T', showBack: false, message: Text('body')),
+      AppPage.loading(title: 'T', showBack: false, skeleton: Text('body')),
+    ]) {
+      await pumpPage(tester, page);
+      expect(find.text('body'), findsOneWidget);
+      expect(find.byType(AppBackButton), findsNothing);
+      expect(tester.getTopLeft(find.byType(BrandLogo)).dx, kAppPageMargin);
+      expect(tester.getTopLeft(find.text('T')).dx, kAppPageMargin);
+    }
   });
 
   testWidgets('wide screen: content is capped at kAppPageMaxWidth',

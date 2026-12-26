@@ -204,7 +204,7 @@ Development is done with [Claude Code](https://claude.com/claude-code). The main
 **orchestrator**: for multi-step work run `/orchestrate <task>`. It splits the task, hands parts to the
 agents below, and keeps the project memory current. Agent definitions are in [`.claude/agents/`](.claude/agents/).
 
-![The agents as a race paddock: championship reps, garage, scrutiny bay, race control, test lab and records, with the six steps a task goes through](docs/agents-office.svg)
+![The agents in a race office: a robot carries a task around the track, from the owner to the championship reps, the garage, the test lab, back to the owner and into the records](docs/agents-office.svg)
 
 **Builders** (change the code):
 

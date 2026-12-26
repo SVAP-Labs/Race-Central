@@ -6,6 +6,9 @@ The **main Claude Code session is the master orchestrator** (sub-agents can't st
 multi-step work, run `/orchestrate <task>` (`.claude/skills/orchestrate/SKILL.md`); small single-area
 tasks can be done directly. Agent definitions: `.claude/agents/<agent>.md`.
 
+Picture of the team: `docs/agents-office.svg` (shown in the README). After adding, renaming or removing an
+agent, update `tool/draw_agents_office.py` and run it.
+
 ## Builders and reviewers
 | Agent | Owns |
 |---|---|

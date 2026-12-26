@@ -355,7 +355,7 @@ with a pointer. Lines starting with ↳ are cross-reference notes added during t
   swipe (`BackToProfile` in `edit_profile_view.dart`). Replaces the old targets (Events / scrutineer landing, R6).
   With unsaved changes it asks first, Stay / Leave, same question as the scrutiny forms (user).
 - 2026-12-26 — Create Profile keeps its name rule: first and last name need at least 3 letters; one-letter last
-  names are not allowed (user). Don't relax it.
+  names are not allowed (user). Don't relax it. Edit Profile has no last name check and gets none (user).
 - 2026-12-26 — Profile version text (`kProfileVersionText` in `user_profile_page/profile_view.dart`) goes up by one on
   every deploy with `dart run tool/bump_version_text.dart` (user; replaces editing it by hand, 2026-11-29). It shows that
   the latest build is live — don't replace it with package_info. Profile's "Terms of Service" row is now "Privacy Policy"
